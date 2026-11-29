@@ -48,6 +48,12 @@ bar may indicate truncation or missing data, not an earlier expiry.
 
 Public contracts: https://github.com/hanzhichao2000/joseph-docs-public
 
+## Local hooks
+
+Run `pip install -e ".[dev]" && pre-commit install && pre-commit install --hook-type pre-push`.
+`keywords/public-boundary.txt` holds publishable markers only; private-term scanning runs in the
+private hub on the PR head.
+
 ## Reproduce the public boundary check
 
 Run `python3 tools/check_keywords.py keywords/public-boundary.txt .`.
