@@ -290,6 +290,7 @@ def test_ci_uses_isolated_python_environment():
         'python3 -c "import sys; assert sys.version_info >= (3, 11), sys.version"',
         "python3 -m venv .venv",
         ".venv/bin/pip install '.[dev,ux]'",
+        ".venv/bin/pre-commit run --all-files",
         ".venv/bin/ruff check src tests tools",
         ".venv/bin/ruff format --check src tests tools",
         ".venv/bin/mypy",

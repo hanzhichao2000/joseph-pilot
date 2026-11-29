@@ -21,6 +21,7 @@ pytest
 python tools/check_sources.py
 ```
 
+CI also runs `.venv/bin/pre-commit run --all-files` after installing the package.
 Run `python3 tools/check_keywords.py keywords/public-boundary.txt .` to reproduce the CI check
 for publishable boundary rules. The repository-local checker and list mirror the public docs
 checker and run without a separate documentation checkout. CI reports counts for findings.
