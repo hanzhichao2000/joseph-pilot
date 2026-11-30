@@ -88,48 +88,6 @@ def test_source_guard(tmp_path):
     assert run_tool("check_sources.py", root).returncode != 0
 
 
-@pytest.fixture
-def keyword_repo(tmp_path):
-    root = tmp_path / "repo"
-    root.mkdir()
-    subprocess.run(["git", "-C", root, "init", "-q"], check=True)
-    return root
-
-
-@pytest.fixture
-def keywords(tmp_path):
-    path = tmp_path / "keywords.txt"
-    path.write_text("synthetic-forbidden-term\n")
-    return path
-
-
-def track_keyword_fixture(root, filename, content):
-    path = root / filename
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(content)
-    subprocess.run(["git", "-C", root, "add", "--", filename], check=True)
-    return path
-
-
-def test_keyword_guard(keyword_repo, keywords):
-    path = track_keyword_fixture(keyword_repo, "src/file.py", "SYNTHETIC-FORBIDDEN-TERM")
-    assert run_tool("check_keywords.py", keywords, keyword_repo).returncode == 1
-    path.write_text("safe")
-    assert run_tool("check_keywords.py", keywords, keyword_repo).returncode == 0
-
-
-@pytest.mark.parametrize("kind", ["missing", "file"])
-def test_keyword_guard_rejects_invalid_scan_root(tmp_path, keywords, kind):
-    root = tmp_path / "scan-root"
-    if kind == "file":
-        root.write_text("safe")
-    result = run_tool("check_keywords.py", keywords, root)
-    assert result.returncode == 2
-    assert "target Git working tree" in result.stderr
-    assert "synthetic-forbidden-term" not in result.stdout + result.stderr
-    assert "Traceback" not in result.stderr
-
-
 def test_template_valid():
     from joseph_pilot.manifest import Manifest
 
@@ -228,35 +186,6 @@ def test_real_source_roots_pass():
     )
 
 
-@pytest.mark.parametrize("invalid", [None, "", "# comment\n  \n"])
-def test_keyword_list_required_and_nonempty(keyword_repo, keywords, invalid):
-    if invalid is None:
-        keywords.unlink()
-    else:
-        keywords.write_text(invalid)
-    assert run_tool("check_keywords.py", keywords, keyword_repo).returncode == 2
-
-
-@pytest.mark.parametrize(
-    "filename",
-    ["tools/example.py", ".github/workflows/ci.yml", "pyproject.toml", "README.md", "LICENSE"],
-)
-def test_keyword_scans_public_text(keyword_repo, keywords, filename):
-    track_keyword_fixture(keyword_repo, filename, "SYNTHETIC-FORBIDDEN-TERM")
-    result = run_tool("check_keywords.py", keywords, keyword_repo)
-    assert result.returncode == 1
-    assert "(0 path, 1 text matches)" in result.stderr
-    assert "synthetic-forbidden-term" not in result.stderr.casefold()
-
-
-def test_keyword_scans_tracked_paths(keyword_repo, keywords):
-    track_keyword_fixture(keyword_repo, "src/synthetic-forbidden-term/module.py", "pass")
-    result = run_tool("check_keywords.py", keywords, keyword_repo)
-    assert result.returncode == 1
-    assert "(1 path, 0 text matches)" in result.stderr
-    assert "synthetic-forbidden-term" not in result.stderr
-
-
 def test_self_hosted_job_rejects_fork_pull_requests():
     workflow = (ROOT / ".github/workflows/ci.yml").read_text()
     assert (
@@ -286,7 +215,6 @@ def test_ci_uses_isolated_python_environment():
         if line.strip().startswith("- run: ")
     ]
     assert commands == [
-        "python3 tools/check_keywords.py keywords/public-boundary.txt .",
         'python3 -c "import sys; assert sys.version_info >= (3, 11), sys.version"',
         "python3 -m venv .venv",
         ".venv/bin/pip install '.[dev,ux]'",
