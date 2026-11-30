@@ -22,11 +22,12 @@ python tools/check_sources.py
 ```
 
 CI also runs `.venv/bin/pre-commit run --all-files` after installing the package.
-Run `joseph-dev check-keywords keywords/public-boundary.txt .` to reproduce the CI check
-for publishable boundary rules. The installed checker uses the repository-local publishable list. CI reports counts for findings.
+The local pre-push hook runs `joseph-dev check-keywords keywords/public-boundary.txt .`
+for publishable boundary rules, warning and skipping if joseph-dev is not installed. CI does not run this check.
+Private-side scanning of public PRs is manual from the hub (`joseph-dev scan-pr`), plus the nightly default-branch scan.
 Keep internal roadmap and tracker details out of public documentation and examples.
 
-Run the checker from a clean checkout to reproduce CI. It reads paths from the
+Run the checker from a clean checkout. It reads paths from the
 Git index and content from the working tree. A run with local changes cannot
 verify the staged snapshot.
 
