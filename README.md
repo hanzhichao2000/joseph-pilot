@@ -14,8 +14,8 @@ design; results are hypotheses, not claims.
 ## What may never live here
 
 - **Our own money-making strategies**: any strategy whose edge depends on non-public rules,
-  parameters, signals, features or models. Those live in the private sandbox
-  (`joseph-sandbox-dx`), which may depend on this package; this package never depends on it.
+  parameters, signals, features or models. Those live in the private sandbox,
+  which may depend on this package; this package never depends on it.
 - Research results, tuned parameter sweeps, manifests or data that are not public.
 
 ## Boundary rule, one line
@@ -76,7 +76,7 @@ private hub on the PR head.
 
 ## Reproduce the public boundary check
 
-Run `joseph-dev check-keywords keywords/public-boundary.txt .`.
+Run the private dev CLI's `check-keywords keywords/public-boundary.txt .` command.
 Run the checker from a clean checkout to reproduce CI. It reads paths from the
 Git index and content from the working tree. A run with local changes cannot
 verify the staged snapshot.
