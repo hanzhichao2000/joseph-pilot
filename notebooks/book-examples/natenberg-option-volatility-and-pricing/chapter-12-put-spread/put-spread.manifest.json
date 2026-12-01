@@ -1,0 +1,31 @@
+{
+  "economic_conventions": {
+    "costs": "no fees, slippage, financing or margin",
+    "entry": "2025-12-01 option daily settlement marks, assumed fills",
+    "exchange_parameters_2025-11-28_sha256": "d9225bd011e0c681e746cf7d0b5b44cf2381953e4284d2581b1306946f33757b",
+    "exchange_parameters_2025-12-01_sha256": "3c9c432b69a164fed63fe737b91c8ea4e06c3fd882ae41e3f350dbeeabaf7109",
+    "expiry": "official underlying final settlement 4572.20",
+    "multiplier": "100 RMB per point per lot"
+  },
+  "experiment_id": "educational_put_spread_diagnostic",
+  "inputs": {
+    "index_bars": {
+      "content_digest": "759e389d0b7b050c3b283b14b2a6fd7af0d908f6c46b514952b6183f0fda4bb1",
+      "revision_id": "index_bars@lake:f8ee741273f245019b12fb65783b01cd",
+      "window": "2023-11-01..2026-11-26"
+    },
+    "option_bars": {
+      "content_digest": "6be92b070ec3ebb2ae1e73963977b306526b559a2ff37e69c53a84fe195f723c",
+      "revision_id": "option_bars@lake:dd97f8582206451f831c53f4cc6afce2",
+      "window": "2023-11-01..2026-11-26"
+    },
+    "trading_calendar": {
+      "content_digest": "959b10be5e39a288d8d9b52b0aa57cebc2189ea64be5a000b5f5a41c360d3881",
+      "revision_id": "trading_calendar@lake:4e1c2d0c672b428183106ba1b727ce75",
+      "window": "2023-11-26..2027-11-26"
+    }
+  },
+  "seed": 42,
+  "vectorbt_version": "none",
+  "window": "2025-12-01..2025-12-19"
+}
