@@ -1,0 +1,70 @@
+{
+  "experiment_id": "spot_dual_momentum_educational",
+  "result_label": "hypothesis_only",
+  "window": "2023-11-01..2026-11-30",
+  "vectorbt_version": "0.28.1",
+  "inputs": {
+    "index_bars": {
+      "revision_id": null,
+      "window": null,
+      "content_digest": null,
+      "source": null,
+      "required_fields": [
+        "date",
+        "symbol",
+        "close"
+      ],
+      "source_validation": null,
+      "usage_permission": null,
+      "source_methodology": null,
+      "evidence_reference": null,
+      "confirmation": null
+    },
+    "etf_adjusted_bars": {
+      "revision_id": null,
+      "window": null,
+      "content_digest": null,
+      "source": null,
+      "required_fields": [
+        "date",
+        "symbol",
+        "adjusted_close"
+      ],
+      "source_validation": null,
+      "usage_permission": null,
+      "source_methodology": null,
+      "evidence_reference": null,
+      "confirmation": null
+    },
+    "gc001_quotes": {
+      "revision_id": null,
+      "window": null,
+      "content_digest": null,
+      "source": null,
+      "required_fields": [
+        "date",
+        "annualized_percent"
+      ],
+      "source_validation": null,
+      "usage_permission": null,
+      "source_methodology": null,
+      "evidence_reference": null,
+      "confirmation": null
+    },
+    "trading_calendar": {
+      "revision_id": null,
+      "window": null,
+      "content_digest": null,
+      "source": null,
+      "required_fields": [
+        "date",
+        "is_open"
+      ],
+      "source_validation": null,
+      "usage_permission": null,
+      "source_methodology": null,
+      "evidence_reference": null,
+      "confirmation": null
+    }
+  }
+}
