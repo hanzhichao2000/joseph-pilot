@@ -46,7 +46,7 @@ python3 -m venv "$wheel_dir/venv"
 ```
 
 Keep the `joseph-api` dependency pinned to an immutable full commit SHA in `pyproject.toml`.
-The current API locked version is in `pyproject.toml`; do not duplicate the SHA here.
+Read the current pin from `pyproject.toml`, the authoritative dependency manifest.
 When this repository needs new API behavior, such as the option-row DTOs from
 [joseph-api PR #10](https://github.com/hanzhichao2000/joseph-api/pull/10),
 update the pin after the API PR merges, using the full SHA of the merged commit.
