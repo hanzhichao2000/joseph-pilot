@@ -1,0 +1,10 @@
+{
+  "rows": [
+    {"date": "2024-01-02", "symbol": "DEMO-A", "close": 100.0},
+    {"date": "2024-01-02", "symbol": "DEMO-B", "close": 200.0},
+    {"date": "2024-01-03", "symbol": "DEMO-A", "close": 110.0},
+    {"date": "2024-01-03", "symbol": "DEMO-B", "close": null},
+    {"date": "2024-01-04", "symbol": "DEMO-A", "close": 99.0},
+    {"date": "2024-01-04", "symbol": "DEMO-B", "close": 220.0}
+  ]
+}

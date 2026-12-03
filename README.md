@@ -32,14 +32,24 @@ chapter, and published parameters, with any example assumptions distinguished fr
 Label results as replication diagnostics, not evidence of strategy validity. Runtime rules live in
 [the public runtime conventions](https://github.com/hanzhichao2000/joseph-docs-public/blob/main/contracts/runtime-conventions.md).
 
+## Offline quickstart
+
+[Run the synthetic DAL quickstart](examples/quickstart/README.md) to calculate a small daily change table without live market data. Pilot obtains market data only through DAL.
+
 ## Index coverage and momentum diagnostic
 
-`tools/index_momentum_diagnostic.py` reads explicitly supplied Parquet files with `symbol`,
-`trade_date`, and `close` columns and emits JSON to standard output. For example:
+`tools/index_momentum_diagnostic.py` reads a verified DAL revision with `symbol`, `trade_date`,
+and `close` columns and emits JSON to standard output. The reader holds verified snapshots of all
+Parquet files in a revision in memory before decoding, in addition to decoded data and frames;
+large revisions therefore require memory for the entire compressed revision and its decoded form.
+Set `JOSEPH_PILOT_REVISION_ROOT` to the
+revision root, then run:
 
 ```sh
-python tools/index_momentum_diagnostic.py --symbols INDEX_A INDEX_B --lookback 12 -- bars.parquet
+python tools/index_momentum_diagnostic.py --revision bars --symbols INDEX_A INDEX_B --lookback 12
 ```
+
+This changes the CLI: standalone files and the former positional arguments are no longer accepted.
 
 The lookback is an independent diagnostic assumption, not a published book parameter. The tool
 reports input hashes, observed coverage, and trailing changes between the last observed close in
@@ -47,8 +57,11 @@ each month. Dates must be Parquet date values or exact `YYYY-MM-DD` strings; num
 timestamps, including midnight or timezone-bearing timestamps, are rejected. It requires aligned
 observation dates and consecutive observed months, and rejects invalid or duplicate selected rows
 and non-finite calculated returns. The first `lookback` months have null returns; if there are no
-more than `lookback` months, all returns are null. Supply only files belonging to the intended current snapshot;
-the tool does not resolve a catalog or delete files. Observed coverage does not establish trading
+more than `lookback` months, all returns are null. `input_sha256` lists the verified Parquet file
+SHA-256 digests in revision record order; `revision_content_digest` identifies the whole revision.
+The list includes every decoded Parquet file before symbol filtering, including files without selected
+symbols, and excludes non-Parquet files.
+The tool does not resolve a catalog or delete files. Observed coverage does not establish trading
 calendar completeness, point-in-time availability, adjustment, or investability. This is a data
 diagnostic, not a strategy, book replication, backtest, or investment claim.
 
