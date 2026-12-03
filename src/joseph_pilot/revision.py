@@ -6,11 +6,12 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
+from io import BytesIO
 
 import pandas as pd
 import pyarrow.parquet as pq
 from joseph_api import RevisionRecord
-from joseph_dal import verify_revision
+from joseph_dal.verify import admit_receipt_file
 
 from joseph_pilot.manifest import Pin
 from joseph_pilot.runtime import Settings, bootstrap
@@ -27,11 +28,13 @@ class RevisionData:
     pin: Pin
 
 
-def load_revision(capability: str, *, settings: Settings | None = None) -> RevisionData:
+def load_revision(
+    capability: str, *, settings: Settings | None = None, expected: RevisionRecord | None = None
+) -> RevisionData:
     """Load a capability's revision under `JOSEPH_PILOT_REVISION_ROOT`.
 
-    Verifies the whole revision against its receipt before reading any file; a missing file fails
-    by name and nothing is read partially.
+    Verify the revision, then snapshot every Parquet file before decoding any of them.
+    All compressed Parquet bytes are held in memory together, in addition to decoded data.
     """
     settings = settings or bootstrap()[0]
     root = settings.revision_root
@@ -40,13 +43,20 @@ def load_revision(capability: str, *, settings: Settings | None = None) -> Revis
             "JOSEPH_PILOT_REVISION_ROOT is not set; point it at the directory holding "
             f"{capability}.revision.json"
         )
-    receipt = root / f"{capability}.revision.json"
-    record = RevisionRecord.from_json(receipt.read_text(encoding="utf-8"))
-    verify_revision(root, record)
+    admitted = admit_receipt_file(root, f"{capability}.revision.json", expected)
+    record = admitted.record
+    if record.capability_id != capability:
+        raise ValueError(
+            f"revision capability {record.capability_id!r} does not match {capability!r}"
+        )
     parquet_files = [entry for entry in record.files if entry.path.endswith(".parquet")]
     if not parquet_files:
         raise ValueError(f"revision {record.revision_id!r} contains no Parquet data files")
-    frames = [pq.read_table(root / entry.path).to_pandas() for entry in parquet_files]
+    snapshots = [admitted.read_bytes(entry.path) for entry in parquet_files]
+    frames = []
+    for snapshot in snapshots:
+        with BytesIO(snapshot) as handle:
+            frames.append(pq.read_table(handle).to_pandas())
     rows = pd.concat(frames, ignore_index=True) if len(frames) > 1 else frames[0]
     window = f"{record.window.start}..{record.window.end}" if record.window else None
     pin = Pin(

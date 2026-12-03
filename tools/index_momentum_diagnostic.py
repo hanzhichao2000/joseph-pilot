@@ -1,31 +1,31 @@
 """Report observed index coverage and trailing monthly close changes."""
 
 import argparse
-import hashlib
 import json
 import math
+import re
 import sys
 from datetime import date, datetime
-from pathlib import Path
 
 import pandas as pd
+from joseph_dal import RevisionVerificationError
+
+from joseph_pilot.revision import load_revision
+from joseph_pilot.runtime import Settings
 
 
-def diagnose(files: list[Path], symbols: list[str], lookback: int) -> dict:
+def diagnose(
+    revision: str, symbols: list[str], lookback: int, *, settings: Settings | None = None
+) -> dict:
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", revision):
+        raise ValueError("revision must be a DAL capability name")
     if len(symbols) < 2 or len(set(symbols)) != len(symbols):
         raise ValueError("provide at least two distinct symbols")
     if lookback < 1:
         raise ValueError("lookback must be positive")
-    hashes = []
-    frames = []
-    for path in files:
-        digest = hashlib.sha256()
-        with path.open("rb") as stream:
-            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                digest.update(chunk)
-        hashes.append(digest.hexdigest())
-        frames.append(pd.read_parquet(path, columns=["symbol", "trade_date", "close"]))
-    bars = pd.concat(frames, ignore_index=True)
+    data = load_revision(revision, settings=settings)
+    hashes = [entry.digest for entry in data.record.files if entry.path.endswith(".parquet")]
+    bars = data.rows
     bars = bars[bars["symbol"].isin(symbols)].copy()
     if set(bars["symbol"]) != set(symbols):
         raise ValueError("each requested symbol must have observations")
@@ -82,6 +82,7 @@ def diagnose(files: list[Path], symbols: list[str], lookback: int) -> dict:
         "label": "diagnostic_only",
         "lookback_months": lookback,
         "input_sha256": hashes,
+        "revision_content_digest": data.record.content_digest,
         "coverage": coverage,
         "months": months,
         "limitations": "Observed closes only; calendar completeness, adjustment and point-in-time status are not established. Not a strategy or investment result.",
@@ -92,11 +93,18 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--symbols", nargs="+", required=True)
     parser.add_argument("--lookback", type=int, required=True)
-    parser.add_argument("files", nargs="+", type=Path)
+    parser.add_argument("--revision", required=True)
     args = parser.parse_args()
     try:
-        result = diagnose(args.files, args.symbols, args.lookback)
-    except (ValueError, TypeError, OSError, KeyError) as exc:
+        result = diagnose(args.revision, args.symbols, args.lookback)
+    except (
+        ValueError,
+        TypeError,
+        OSError,
+        KeyError,
+        RuntimeError,
+        RevisionVerificationError,
+    ) as exc:
         print(f"diagnostic failed: {exc}", file=sys.stderr)
         return 1
     print(json.dumps(result, allow_nan=False))

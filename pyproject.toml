@@ -10,10 +10,10 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "pydantic-settings==2.13.1",
-    "joseph-api @ git+https://github.com/hanzhichao2000/joseph-api.git@2e3dac1ecb3320acabb148289d8c892022a7b841",
-    "joseph-dal @ git+https://github.com/hanzhichao2000/joseph-dal.git@5a75ad97f792d2d5b9eb6c9be203b88078543f3f",
+    "joseph-api @ git+https://github.com/hanzhichao2000/joseph-api.git@a48acdc2bfc870726187c7306c200ac70608cb0d",
+    "joseph-dal @ git+https://github.com/hanzhichao2000/joseph-dal.git@abc4e0f23e4978d4fc8bbb805c07fe4f24083d78",
     "pandas>=2.2",
-    "pyarrow>=17",
+    "pyarrow==26.0.1",
 ]
 
 [project.optional-dependencies]
