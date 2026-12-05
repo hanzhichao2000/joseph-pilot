@@ -618,8 +618,12 @@ assert manifest['JOSEPH_SAMPLE_VALUE'] == 'extended'
 def test_dependency_constraints_match_validated_versions():
     with (ROOT / "pyproject.toml").open("rb") as file:
         project = tomllib.load(file)["project"]
-    assert "pydantic-settings==2.13.1" in project["dependencies"]
-    assert "rich==14.3.3" in project["optional-dependencies"]["ux"]
+    assert "pydantic-settings>=2.13.1" in project["dependencies"]
+    assert "rich>=14.3.3" in project["optional-dependencies"]["ux"]
+    with (ROOT / "uv.lock").open("rb") as file:
+        locked = {package["name"]: package["version"] for package in tomllib.load(file)["package"]}
+    assert locked["pydantic-settings"] == "2.13.1"
+    assert locked["rich"] == "14.3.3"
 
 
 def test_relative_xdg_uses_home_fallback_from_both_working_directories(tmp_path):
