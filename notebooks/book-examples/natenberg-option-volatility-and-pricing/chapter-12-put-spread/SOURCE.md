@@ -1,12 +1,18 @@
 # Source and scope
 
-Publication: Sheldon Natenberg, [Option Volatility and Pricing: Advanced Trading Strategies and Techniques](https://books.google.com/books?id=p9eoBAAAQBAJ), McGraw-Hill Education, 2015.
+Publication: Sheldon Natenberg, [Option Volatility and Pricing: Advanced Trading Strategies and Techniques](https://www.mheducation.com/highered/mhp/product/option-volatility-pricing-advanced-trading-strategies-techniques-2nd-edition.html), McGraw-Hill Education, 2015.
 
-Edition: Second edition.
+Edition: Second edition, ISBN 978-0-07-181877-3.
 
-Published parameters: The original textbook exercise and its numerical parameters have not been independently verified; the historical parameters below are substitutions and are not asserted to be published parameters.
+Chapter: 12, *Bull and Bear Spreads*, subsection *Vertical Spreads*, pp. 214 onward. The equivalent subsection in the [Chinese translation](https://ebooks.cmpbook.com/detail?id=24130) is §12.4. All page references here are to the English edition.
 
-Chapter: 12, directional spreads. This example applies a put vertical spread to a different market; it is not a reproduction of a verified numerical textbook example. The specific subsection, original example and its numerical parameters have not been independently verified and are not asserted here. The formulas below are standard payoff identities, not a quotation or a claim about a particular textbook exercise.
+Published parameters: The bull put example on p. 216 buys one June put with strike 100 and sells one June put with strike 105. The two puts have the same expiry. Figure 12-5 on p. 217 shows the bull spread's expiry P&L profile. The example leaves the entry premiums unspecified.
+
+## Textbook expiry check
+
+Let `C` be the net credit at entry and `S` the underlying price at expiry. For the book's 100/105 put spread, the gross expiry payoff in points is `max(100 - S, 0) - max(105 - S, 0)`. The expiry P&L adds `C`. At `S = 99, 100, 102, 105, 106`, the gross payoffs are `-5, -5, -3, 0, 0`. For `0 < C < 5`, the break-even is `105 - C`, the maximum profit is `C` and the maximum loss is `5 - C` points.
+
+The IO case below keeps the same leg directions and shared expiry. It substitutes local contracts, strikes, settlement marks and the contract multiplier. Its historical marks supply its own net credit.
 
 ## Historical example
 
@@ -26,7 +32,7 @@ The break-even is `K_H - C = 4554.2` points, the maximum profit is `m × C = RMB
 
 The exchange's [delivery notice](http://www.cffex.com.cn/cn/jystz/20251219/47012.html) reports an official IO2512 final settlement of 4572.20 points. The short put's intrinsic value is 27.8 points and the long put's is zero, yielding an illustrative settlement-mark P&L of `(45.8 - 27.8) × 100 = RMB 1,800` before costs. The underlying final settlement is distinct from each option's daily settlement and from the index close.
 
-The [Chapter 4 settlement diagnostic](../chapter-04-expiration-pnl/SOURCE.md) describes the exchange exercise-settlement rules and checks observed option settlements against intrinsic values in twelve sampled expiries. That separate sample supports the general expiry convention; it is not a complete reconciliation of this spread's daily marks, entry assumptions or actual executions.
+The [Chapter 4 settlement diagnostic](../chapter-04-expiration-pnl/SOURCE.md) describes the exchange exercise-settlement rules and checks observed option settlements against intrinsic values in twelve sampled expiries through November 2025. That sample supports the expiry convention. The December spread uses its own official delivery value and daily marks.
 
 ## Data revisions
 
