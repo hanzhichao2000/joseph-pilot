@@ -99,6 +99,7 @@ def compare_fixed_schedules(
     benchmark_return = benchmark_test.iat[-1] - 1
 
     results = []
+    selected_test = None
     for review, lookback in settings:
         signals, runs = run_tutorial(
             extended, lookback=lookback, review_every=review, costs_bp=(cost_bp,)
@@ -108,6 +109,8 @@ def compare_fixed_schedules(
         if not isclose(portfolio.nav.loc[selection_end] - 1, train_return, abs_tol=1e-12):
             raise ValueError("Extending the data changed the selection-period replay.")
         test = _holdout_values(portfolio, selection_end, test_end)
+        if (review, lookback) == chosen:
+            selected_test = test
         rank_ic, n_ic = _rank_ic(signals, prices, extended["sessions"], selection_end, lookback)
         results.append(
             {
@@ -122,7 +125,9 @@ def compare_fixed_schedules(
                 "IC observations": n_ic,
             }
         )
-    return pd.DataFrame(results), {
+    test_nav = pd.DataFrame({"Selected rotation": selected_test, "Equal weight": benchmark_test})
+    test_nav.loc[selection_end] = 1.0
+    summary = {
         "selected": chosen,
         "test_start": benchmark_test.index[0],
         "test_end": benchmark_test.index[-1],
@@ -131,3 +136,4 @@ def compare_fixed_schedules(
         "test_benchmark": float(benchmark_return),
         "test_benchmark_drawdown": float(drawdown(benchmark_test).min()),
     }
+    return pd.DataFrame(results), summary, test_nav.sort_index()

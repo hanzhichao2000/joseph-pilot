@@ -197,3 +197,10 @@ def plot_yearly(annual):
     return (annual[["Rotation", "Equal weight"]] * 100).plot.bar(
         figsize=(9, 3), ylabel="Return (%)", title="Returns by observed calendar year", rot=0
     )
+
+
+def plot_test_nav(nav, *, title):
+    dates = pd.to_datetime(nav.index)
+    axis = nav.set_axis(dates).plot(figsize=(10, 4), title=title, ylabel="Test NAV (starts at 1)")
+    axis.axhline(1, color="#707780", linestyle=":", linewidth=1)
+    return axis
