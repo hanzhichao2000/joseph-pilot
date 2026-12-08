@@ -10,7 +10,12 @@ NOTEBOOK = Path(
 
 
 def test_cn_etf_notebook_runs_offline_with_report(monkeypatch) -> None:
-    for variable in ("PILOT_ETF_DAL_ROOT", "PILOT_ETF_DAL_REVISION_ID", "PILOT_ETF_SNAPSHOT"):
+    for variable in (
+        "PILOT_ETF_DATA_MODE",
+        "PILOT_ETF_DAL_ROOT",
+        "PILOT_ETF_DAL_REVISION_ID",
+        "PILOT_ETF_SNAPSHOT",
+    ):
         monkeypatch.delenv(variable, raising=False)
     notebook = nbformat.read(NOTEBOOK, as_version=4)
     notebook.cells.append(

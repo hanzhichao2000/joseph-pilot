@@ -19,7 +19,7 @@ INSTRUMENTS = {
 CAPABILITY = "etf_daily_inputs"
 
 
-def read_revision(root, expected_id, lookback):
+def read_revision(root, expected_id, lookback, *, start=None):
     if not expected_id:
         raise ValueError("Set PILOT_ETF_DAL_REVISION_ID to the expected revision ID.")
     revision = admit_receipt_file(Path(root), f"{CAPABILITY}.revision.json")
@@ -44,6 +44,13 @@ def read_revision(root, expected_id, lookback):
     if len(sessions) <= lookback + 2 or len(set(sessions)) != len(sessions):
         raise ValueError(
             "The DAL calendar needs unique sessions and enough warm-up and replay days."
+        )
+
+    if start is None:
+        start = sessions[lookback + 1]
+    elif start not in sessions or sessions.index(start) <= lookback or start == sessions[-1]:
+        raise ValueError(
+            "The selected DAL replay start needs enough prior sessions and a later end."
         )
 
     bars = {symbol: {} for symbol in INSTRUMENTS}
@@ -93,7 +100,7 @@ def read_revision(root, expected_id, lookback):
     ]
     return {
         "sessions": sessions,
-        "start": sessions[lookback + 1],
+        "start": start,
         "end": sessions[-1],
         "bars": bars,
         "dividends": cash_events,
@@ -123,35 +130,63 @@ def fixture(lookback):
     }
 
 
-def load_input(lookback):
-    archive = os.environ.get("PILOT_ETF_SNAPSHOT")
-    dal_root = os.environ.get("PILOT_ETF_DAL_ROOT")
-    dal_id = os.environ.get("PILOT_ETF_DAL_REVISION_ID")
-    if dal_root:
-        if archive:
-            raise ValueError("Choose a DAL revision or a JSON archive.")
-        return read_revision(dal_root, dal_id, lookback), f"verified Joseph DAL revision {dal_id}"
-    if dal_id:
-        raise ValueError("Set PILOT_ETF_DAL_ROOT for the expected revision.")
-    payload = (
-        Path(archive).read_bytes()
-        if archive
-        else json.dumps(fixture(lookback), sort_keys=True).encode()
-    )
-    label = "local diagnostic archive" if archive else "synthetic demonstration"
-    return json.loads(payload), f"{label} · SHA-256 {hashlib.sha256(payload).hexdigest()}"
+def load_input(lookback, *, mode, start=None):
+    if os.environ.get("PILOT_ETF_SNAPSHOT"):
+        raise ValueError(
+            "The notebook requires a verified Joseph DAL revision for historical data."
+        )
+    root = os.environ.get("PILOT_ETF_DAL_ROOT")
+    expected_id = os.environ.get("PILOT_ETF_DAL_REVISION_ID")
+    if mode == "dal":
+        if not root or not expected_id:
+            raise ValueError(
+                "Set both PILOT_ETF_DAL_ROOT and PILOT_ETF_DAL_REVISION_ID in DAL mode."
+            )
+        snapshot = read_revision(root, expected_id, lookback, start=start)
+        return snapshot, f"verified Joseph DAL revision {expected_id}"
+    if mode != "synthetic":
+        raise ValueError("Choose the dal or synthetic data mode.")
+    if root or expected_id or start is not None:
+        raise ValueError("Choose DAL mode when configuring a revision or historical start.")
+    snapshot = fixture(lookback)
+    digest = hashlib.sha256(json.dumps(snapshot, sort_keys=True).encode()).hexdigest()
+    return snapshot, f"synthetic demonstration · SHA-256 {digest}"
 
 
 def market_series(snapshot):
     """Build marked prices and raw cash events. Check exported total returns when available."""
     bars, sessions = snapshot["bars"], snapshot["sessions"]
-    splits = {(symbol, day): float(ratio) for symbol, day, ratio in snapshot["splits"]}
-    distributions = {
-        (symbol, ex): float(amount) for symbol, ex, _, _, amount in snapshot["dividends"]
-    }
+    valid_sessions = set(sessions)
+    splits = {}
+    for symbol, day, value in snapshot["splits"]:
+        if day not in valid_sessions or day not in bars.get(symbol, {}):
+            raise ValueError(f"Missing bar for split: {symbol} {day}")
+        ratio = float(value)
+        if (symbol, day) in splits or not math.isfinite(ratio) or ratio <= 0:
+            raise ValueError(f"Invalid or duplicate split: {symbol} {day}")
+        splits[symbol, day] = ratio
+
+    distributions = {}
     records, ex_dates, payments = defaultdict(list), defaultdict(list), defaultdict(list)
-    for event_id, (symbol, ex, record, payment, amount) in enumerate(snapshot["dividends"]):
-        records[record].append((event_id, symbol, float(amount)))
+    for event_id, (symbol, ex, record, payment, value) in enumerate(snapshot["dividends"]):
+        if (
+            not record < ex <= payment
+            or record not in valid_sessions
+            or (payment <= sessions[-1] and payment not in valid_sessions)
+        ):
+            raise ValueError(
+                f"Unsupported dividend dates for {symbol}: require record < ex <= payment on sessions"
+            )
+        if ex not in valid_sessions or ex not in bars.get(symbol, {}):
+            raise ValueError(f"Missing bar for dividend ex-date: {symbol} {ex}")
+        key = (symbol, ex)
+        if key in distributions:
+            raise ValueError(f"Multiple cash dividends on one ex-date: {symbol} {ex}")
+        amount = float(value)
+        if key in splits or not math.isfinite(amount) or amount <= 0:
+            raise ValueError(f"Unsupported cash dividend or simultaneous split: {symbol} {ex}")
+        distributions[key] = amount
+        records[record].append((event_id, symbol, amount))
         ex_dates[ex].append(event_id)
         payments[payment].append(event_id)
 

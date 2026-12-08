@@ -7,13 +7,18 @@ Published parameters: The [author's public GEM description](https://www.optimalm
 
 This tutorial borrows the combination of relative ranking and an absolute hurdle. It uses four China equity ETFs and its own 180-session window, five-session review interval, zero return hurdle, and cash fallback. The optional study documents how the 5 × 180 rule was selected from fixed-session candidates and shows its later-period result separately. The next-session close and optional per-side costs are simulation conventions. The neighboring [GEM notebook](../chapter-08-global-equities-momentum/gem.ipynb) covers the published model's asset roles and documents its own implementation assumptions.
 
-Run the notebook in an installed Pilot environment with the `ux` extra. It runs offline on deterministic synthetic data by default. For real data, supply an authorized `etf_daily_inputs` revision via `PILOT_ETF_DAL_ROOT` and set `PILOT_ETF_DAL_REVISION_ID` to the expected revision ID. Verified native closes drive fills, verified total-return closes drive rankings, and the dividend ledger drives cash accounting. Use a complete four-symbol revision with no share conversions over its window. A local JSON archive remains available for independent diagnostics through `PILOT_ETF_SNAPSHOT`. Keep source bars and executed historical outputs outside the public repository. The diagnostic uses the revision as supplied and does not establish historical data availability or investment performance.
+Run the notebook in an installed Pilot environment with the `ux` extra. The default
+`synthetic` mode uses a deterministic teaching fixture. Historical data require `dal` mode and
+an explicitly pinned, authorized `etf_daily_inputs` revision. Verified native closes drive
+fills, verified total-return closes drive ranking, and verified CNY cash dividends drive
+cash accounting. Keep source bars and executed historical outputs outside the public repository.
+A fixed revision supports replay; point-in-time availability requires separate evidence.
 
 ## Acquire the DAL data
 
 You can use a fixed revision directory provided by your authorized data operator, or export one
 yourself from an authorized CNEquity lake. The export helper calls the Joseph DAL provider and
-prints the two environment variables to set **before** starting Jupyter. Keep the revision and
+prints the environment variables to set **before** starting Jupyter. Keep the revision and
 export configuration outside this repository.
 
 For an export, use the CNEquity provider and the compatible DAL/API versions in a separate
@@ -61,14 +66,14 @@ of warm-up and coverage through its full selection and later test periods.
 }
 ```
 
-Set the printed `PILOT_ETF_DAL_ROOT` and `PILOT_ETF_DAL_REVISION_ID` values in the
-notebook kernel environment. Run from the Pilot root or this example directory. The reader
-checks the exact revision and its files. DAL mode requires the full four-symbol calendar
-coverage and supports cash dividends; archive mode also accepts explicit share conversions.
+Set the printed `PILOT_ETF_DATA_MODE`, `PILOT_ETF_DAL_ROOT` and `PILOT_ETF_DAL_REVISION_ID`
+values in the notebook kernel environment. Run from the Pilot root or this example directory.
+The reader checks the exact revision and its files. It rejects an absent or mismatched pin
+and requires all four symbols across its calendar. The provider accepts cash dividends and
+rejects share conversions. The notebook requires a separate record session before ex, at most
+one cash dividend per ETF and ex-date, a native bar on the ex-date, and a payment session
+when payment falls inside the replay calendar.
 
-
-For archive mode, provide a JSON object with `sessions` (sorted unique ISO dates, including
-warm-up), `start`, `end`, and `bars` (symbol → date → `[unadjusted_close, volume]`). Also
-provide `dividends` rows as `[symbol, ex_date, record_date, payment_date, CNY_per_share]`
-and `splits` rows as `[symbol, effective_session, new_shares_per_old_share]`. Use empty arrays
-when there are no such events.
+The optional 2015–2026 comparison requires an approved DAL revision covering the full replay
+and warm-up. The current short revision supports only a teaching replay. Covering the earlier
+period also requires governed handling of listing dates and share conversions.

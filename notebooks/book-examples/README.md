@@ -17,6 +17,9 @@ components where the contracts match.
 
 ## Let the reader reproduce the data
 
+- Use a verified Joseph DAL revision for historical notebook data. Treat an offline synthetic
+  fixture as a separate teaching mode. If an input revision is missing or verification fails,
+  stop the historical run rather than falling back to a local archive or fixture.
 - Introduce the instruments, their exchange and role, the benchmark, the start and end
   dates, and the lookback or warm-up needed before trading.
 - Include copyable Joseph DAL acquisition commands or a runnable export script. State the
