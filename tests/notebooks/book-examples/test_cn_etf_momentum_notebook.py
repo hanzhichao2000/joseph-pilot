@@ -17,6 +17,7 @@ def test_cn_etf_notebook_runs_offline_with_report(monkeypatch) -> None:
         "PILOT_ETF_SNAPSHOT",
     ):
         monkeypatch.delenv(variable, raising=False)
+    monkeypatch.setenv("PILOT_ETF_DATA_MODE", "synthetic")
     notebook = nbformat.read(NOTEBOOK, as_version=4)
     notebook.cells.append(
         nbformat.v4.new_code_cell(
@@ -28,7 +29,6 @@ def test_cn_etf_notebook_runs_offline_with_report(monkeypatch) -> None:
             "and before[:7] != after[:7]]\n"
             "assert list(zip(signals.signal_date, signals.scheduled_fill)) == expected\n"
             "assert {'Sharpe', 'Calmar', 'Annualized turnover'} <= set(summary)\n"
-            "assert base['Rotation'].nav.iloc[-1] > base['Equal weight'].nav.iloc[-1]\n"
             "assert base['Rotation'].trades.symbol.nunique() > 1\n"
             "assert len(annual) >= 2\n"
             "assert len(costs) == 8\n"

@@ -11,10 +11,9 @@ unadjusted closes and proportional trading costs are simulation conventions. The
 [GEM notebook](../chapter-08-global-equities-momentum/gem.ipynb) describes the published model.
 
 Run the notebook in an installed Pilot environment with the `ux` extra. The default
-`synthetic` mode uses a deterministic teaching fixture with four successive leadership regimes,
-designed to illustrate why rotation can outperform in persistent trends. Its returns describe
-the constructed example. Historical data require `dal` mode and
-an explicitly pinned, authorized `etf_daily_inputs` revision. Verified native closes drive
+mode reads historical data from an explicitly pinned, authorized Joseph DAL
+`etf_daily_inputs` revision. To smoke-test the notebook offline, set
+`PILOT_ETF_DATA_MODE=synthetic` for generated data. Verified native closes drive
 fills, verified total-return closes drive ranking, and verified CNY cash dividends drive
 cash accounting. Keep source bars and executed historical outputs outside the public repository.
 A fixed revision supports replay; point-in-time availability requires separate evidence.

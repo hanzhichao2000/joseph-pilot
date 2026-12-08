@@ -105,21 +105,14 @@ def read_revision(root, expected_id, lookback):
 def fixture(lookback):
     import pandas as pd
 
-    regime_sessions = 170
-    sessions = pd.bdate_range("2023-01-02", periods=regime_sessions * len(INSTRUMENTS))
-    sessions = sessions.strftime("%Y-%m-%d").tolist()
+    sessions = pd.bdate_range("2023-01-02", periods=680).strftime("%Y-%m-%d").tolist()
     bars = {}
     for j, symbol in enumerate(INSTRUMENTS):
-        price = float(3 + j)
-        history = {}
-        for i, day in enumerate(sessions):
-            # Each synthetic asset leads one sustained trend regime.
-            leader = i // regime_sessions
-            drift = 0.0015 if j == leader else -0.0004
-            price *= math.exp(drift + 0.0005 * math.sin(i / 9 + j))
-            if j < 3 or i >= 90:
-                history[day] = (round(price, 6), 10_000)
-        bars[symbol] = history
+        bars[symbol] = {
+            day: [round((3 + j) * math.exp(0.09 * math.sin(i / 30 + j) + i * 0.0004), 6), 10000]
+            for i, day in enumerate(sessions)
+            if j < 3 or i >= 90
+        }
     return {
         "sessions": sessions,
         "start": sessions[max(130, lookback + 1)],
