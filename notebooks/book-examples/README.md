@@ -54,5 +54,6 @@ Make the selected dates and instruments visible in the resulting signal and fill
 
 Run the notebook from a clean kernel and check that the same pinned inputs and
 configuration reproduce the reported outputs. Label the data mode and the status of
-the results. Treat the outputs as replication diagnostics and follow the
-[public runtime conventions](https://github.com/hanzhichao2000/joseph-docs-public/blob/main/contracts/runtime-conventions.md).
+the results. Treat the outputs as replication diagnostics. Follow the public Joseph
+**Runtime conventions**. Keep credentials and sensitive configuration out of outputs, logs,
+and run manifests. Send progress and diagnostics to stderr when a helper emits JSON on stdout.
