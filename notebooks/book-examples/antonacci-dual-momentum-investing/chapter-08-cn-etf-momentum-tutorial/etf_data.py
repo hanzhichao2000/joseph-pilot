@@ -102,7 +102,7 @@ def read_revision(root, expected_id, lookback):
     }
 
 
-def fixture():
+def fixture(lookback):
     import pandas as pd
 
     sessions = pd.bdate_range("2023-01-02", periods=680).strftime("%Y-%m-%d").tolist()
@@ -115,7 +115,7 @@ def fixture():
         }
     return {
         "sessions": sessions,
-        "start": sessions[130],
+        "start": sessions[max(130, lookback + 1)],
         "end": sessions[-1],
         "bars": bars,
         "dividends": [],
@@ -134,7 +134,9 @@ def load_input(lookback):
     if dal_id:
         raise ValueError("Set PILOT_ETF_DAL_ROOT for the expected revision.")
     payload = (
-        Path(archive).read_bytes() if archive else json.dumps(fixture(), sort_keys=True).encode()
+        Path(archive).read_bytes()
+        if archive
+        else json.dumps(fixture(lookback), sort_keys=True).encode()
     )
     label = "local diagnostic archive" if archive else "synthetic demonstration"
     return json.loads(payload), f"{label} · SHA-256 {hashlib.sha256(payload).hexdigest()}"

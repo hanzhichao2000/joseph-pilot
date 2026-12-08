@@ -53,11 +53,13 @@ Make the selected dates and instruments visible in the resulting signal and fill
 
 - **Parameter selection.** If the example compares parameters, state which settings vary, the
   selection period, the metric and tie-break, and the price and cost assumptions. Show the
-  candidate grid and the chosen settings. Choose using only the selection period.
+  candidate grid and the chosen settings. Choose using only the selection period. Present the
+  selected configuration in the main report and label any other settings as comparisons.
 - **Out-of-sample replay.** If the example includes a later test, set its date boundaries and
   freeze the chosen settings first. State the warm-up, portfolio and schedule state at the
-  boundary, and the benchmark. Show the selected rule's results alongside the benchmark and
-  keep any comparison of other candidates descriptive. Disclose prior inspection of the period.
+  boundary, and the benchmark. Give the selected rule and benchmark a dedicated results table
+  and a NAV chart rebased at the test boundary. Keep comparisons of other candidates
+  descriptive. Disclose prior inspection of the period.
 
 Run the notebook from a clean kernel and check that the same pinned inputs and
 configuration reproduce the reported outputs. Label the data mode and the status of
