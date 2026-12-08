@@ -5,8 +5,9 @@ Edition: First edition.
 Chapter: 8, Global Equities Momentum.
 Published parameters: The [author's public GEM description](https://www.optimalmomentum.com/extended-backtest-of-global-equities-momentum/) uses 12-month momentum, monthly rebalancing, a US equity absolute momentum screen, relative momentum between US and non-US equities, and bonds as a defensive holding.
 
-This fixed teaching example uses four China equity ETFs, month-end reviews, a 120-session
-lookback, a zero return hurdle, and cash when no candidate is positive. Next-session
+This fixed teaching example reviews four China equity ETFs every five exchange sessions.
+It ranks 180-session total returns and holds cash when no candidate has a positive return.
+The equal-weight comparator keeps a 120-session eligibility lookback and monthly entry checks. Next-session
 unadjusted closes and proportional trading costs are simulation conventions. The neighboring
 [GEM notebook](../chapter-08-global-equities-momentum/gem.ipynb) describes the published model.
 
@@ -41,9 +42,9 @@ export PILOT_ETF_EXPORT_PYTHON="$ETF_EXPORT_ENV/bin/python"
 
 Set `ETF_EXPORT_ENV` to a new virtual environment directory and `ETF_EXPORT_CONFIG` to
 your local data-source JSON. Substitute the absolute paths, exact source revision IDs
-and inventory digest for your four-ETF window. The optional `source_cli` defaults to `cne`. Include at least 120 completed
-return intervals and choose an end date beyond the first eligible month-end review so its
-next-session execution is in the window.
+and inventory digest for your four-ETF window. The optional `source_cli` defaults to `cne`. Include at least 180 completed
+return intervals before the first scheduled execution. Use dates for which the source can
+supply all four ETFs and the required company actions.
 
 ```json
 {

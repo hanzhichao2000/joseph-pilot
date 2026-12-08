@@ -126,7 +126,7 @@ def cost_sensitivity(runs):
     )
 
 
-def plot_timing(lookback):
+def plot_timing(lookback, review_every):
     fig, ax = plt.subplots(figsize=(11, 2.7))
     ax.set_axis_off()
     boxes = [
@@ -155,7 +155,7 @@ def plot_timing(lookback):
     ax.text(
         0.5,
         0.19,
-        "Review at each month-end · Carry an unfilled switch forward",
+        f"Review every {review_every} exchange sessions · Carry an unfilled switch forward",
         ha="center",
         transform=ax.transAxes,
     )

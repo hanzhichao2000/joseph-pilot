@@ -23,11 +23,10 @@ def test_cn_etf_notebook_runs_offline_with_report(monkeypatch) -> None:
     notebook.cells.append(
         nbformat.v4.new_code_cell(
             "assert 'synthetic demonstration' in dataset\n"
-            "assert LOOKBACK == 120\n"
-            "assert len(signals) > 0\n"
-            "expected = [(before, after) for before, after in zip(snapshot['sessions'], "
-            "snapshot['sessions'][1:]) if snapshot['start'] <= after <= snapshot['end'] "
-            "and before[:7] != after[:7]]\n"
+            "assert (LOOKBACK, REVIEW_EVERY, BENCHMARK_LOOKBACK) == (180, 5, 120)\n"
+            "sessions = snapshot['sessions']\n"
+            "start, end = (sessions.index(snapshot[k]) for k in ('start', 'end'))\n"
+            "expected = [(sessions[i - 1], sessions[i]) for i in range(start, end + 1, 5)]\n"
             "assert list(zip(signals.signal_date, signals.scheduled_fill)) == expected\n"
             "assert {'Sharpe', 'Calmar', 'Annualized turnover'} <= set(summary)\n"
             "assert base['Rotation'].trades.symbol.nunique() > 1\n"

@@ -12,19 +12,27 @@ class Replay:
     trades: pd.DataFrame
 
 
-def run_tutorial(snapshot, *, lookback=120, costs_bp=(0, 5, 10, 20)):
+def run_tutorial(
+    snapshot, *, lookback=120, review_every=5, costs_bp=(0, 5, 10, 20), benchmark_lookback=None
+):
     sessions, bars = snapshot["sessions"], snapshot["bars"]
     if sessions != sorted(set(sessions)) or set(bars) != set(INSTRUMENTS):
         raise ValueError("Supply unique sorted exchange sessions and the four tutorial ETFs.")
     first, last = (sessions.index(snapshot[key]) for key in ("start", "end"))
-    if not 0 < lookback < first < last:
-        raise ValueError("Supply a valid lookback and replay window.")
+    if benchmark_lookback is None:
+        benchmark_lookback = lookback
+    if not (
+        0 < min(lookback, benchmark_lookback)
+        and max(lookback, benchmark_lookback) < first < last
+        and review_every > 0
+    ):
+        raise ValueError("Supply a valid lookback, review interval and replay window.")
     if not costs_bp or any(not 0 <= bp < 10_000 for bp in costs_bp):
         raise ValueError("Supply per-side cost scenarios in basis points, below 10,000.")
     marks, total_return, splits, records, ex_dates, payments = market_series(snapshot)
 
-    def momentum(signal_index):
-        past, signal = sessions[signal_index - lookback], sessions[signal_index]
+    def momentum(signal_index, horizon):
+        past, signal = sessions[signal_index - horizon], sessions[signal_index]
         return {
             symbol: prices[signal] / prices[past] - 1
             for symbol, prices in total_return.items()
@@ -35,15 +43,16 @@ def run_tutorial(snapshot, *, lookback=120, costs_bp=(0, 5, 10, 20)):
         return day in bars[symbol] and float(bars[symbol][day][1]) > 0
 
     signals = {}
-    benchmarks = {sessions[first]: tuple(momentum(first - 1))}
-    for i in range(first, last + 1):
-        day, previous = sessions[i], sessions[i - 1]
-        if previous[:7] == day[:7]:
-            continue
-        scores = momentum(i - 1)
+    for i in range(first, last + 1, review_every):
+        scores = momentum(i - 1, lookback)
         best = min(scores, key=lambda symbol: (-scores[symbol], symbol)) if scores else None
-        signals[day] = (previous, best if best and scores[best] > 0 else None)
-        benchmarks[day] = tuple(scores)
+        signals[sessions[i]] = (sessions[i - 1], best if best and scores[best] > 0 else None)
+
+    benchmarks = {
+        sessions[i]: tuple(momentum(i - 1, benchmark_lookback))
+        for i in range(first, last + 1)
+        if i == first or sessions[i - 1][:7] != sessions[i][:7]
+    }
 
     def backtest(*, rotate, fee):
         cash = 1.0
