@@ -29,8 +29,8 @@ or evaluated as a candidate for capital.
 Book examples belong under `notebooks/book-examples/<author-book>/chapter-<number>-<topic>/`.
 Each notebook must have a `SOURCE.md` in its chapter directory identifying publication, edition,
 chapter, and published parameters, with any example assumptions distinguished from the source.
-Label results as replication diagnostics, not evidence of strategy validity. Runtime rules live in
-[the public runtime conventions](https://github.com/hanzhichao2000/joseph-docs-public/blob/main/contracts/runtime-conventions.md).
+Label results as replication diagnostics, not evidence of strategy validity. See the
+[notebook authoring guide](notebooks/book-examples/README.md) for runtime and reporting requirements.
 
 ## Offline quickstart
 
@@ -78,8 +78,6 @@ revision window. The helper compares the expiry to the symbol's last bar date an
 dates if they differ. To validate the cross-check, provide a revision whose window covers the full
 contract lifetime through expiry and whose calendar covers the holiday adjustment; an earlier last
 bar may indicate truncation or missing data, not an earlier expiry.
-
-Public contracts: https://github.com/hanzhichao2000/joseph-docs-public
 
 ## Local hooks
 

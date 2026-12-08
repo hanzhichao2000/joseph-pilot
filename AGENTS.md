@@ -71,10 +71,8 @@ breaking change or a large rewrite. Never push a version bump to `main` directly
 - Use `codex/<topic>-<issue number>` for work branches.
 - Keep planning issues in the internal tracker. Public PRs require approval from the private
   project lead.
-- In `joseph-docs-public` only, add new public-layer Markdown files to `public-layer.allow`
-  in the same PR and keep each file at or below 200 lines.
 - Check all public changes for vendor names, private paths and URLs, credentials, and
   proprietary strategy identifiers.
-- Attach the tested commit SHA and CI run to the governing internal GitHub issue. Follow
-  [Evidence and claims](https://github.com/hanzhichao2000/joseph-docs-public/blob/main/contracts/evidence-and-claims.md).
+- Follow the public Joseph **Evidence and claims** contract. Attach a run manifest to the
+  governing internal GitHub issue with the tested commit SHAs, data revision IDs, and CI run URL.
   Keep raw logs and evidence bundles out of this repository.
