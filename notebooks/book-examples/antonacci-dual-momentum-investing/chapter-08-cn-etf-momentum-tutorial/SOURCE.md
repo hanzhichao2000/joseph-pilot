@@ -22,7 +22,9 @@ prints the environment variables to set **before** starting Jupyter. Keep the re
 export configuration outside this repository.
 
 For an export, use the CNEquity provider and the compatible DAL/API versions in a separate
-environment. The example below installs from the DAL commit that provides ETF bundle export.
+environment. The example below pins both packages to the DAL commit that supports calendar
+exports without a fixed historical start. The ETF bundle's requirements for listing coverage
+and corporate actions still apply.
 It assumes an existing CNEquity 0.25.0 source environment, populated lake, and access to all
 five source revision pins and the reviewed dividend inventory. Obtain these from your data
 operator or your own authorized source pipeline. Export reads those versions; it does not
@@ -31,8 +33,8 @@ populate an empty lake or provision source credentials.
 ```sh
 uv venv "$ETF_EXPORT_ENV"
 uv pip install --python "$ETF_EXPORT_ENV/bin/python" \
-  "joseph-dal @ git+https://github.com/hanzhichao2000/joseph-dal.git@6ab2da33073ac062daa14b2ee0ed5a02b8ba70f4" \
-  "joseph-dal-cnequity @ git+https://github.com/hanzhichao2000/joseph-dal.git@6ab2da33073ac062daa14b2ee0ed5a02b8ba70f4#subdirectory=providers/cnequity"
+  "joseph-dal @ git+https://github.com/hanzhichao2000/joseph-dal.git@18d5f2c76b56991b7ddd12a06e82bdcd6c930d97" \
+  "joseph-dal-cnequity @ git+https://github.com/hanzhichao2000/joseph-dal.git@18d5f2c76b56991b7ddd12a06e82bdcd6c930d97#subdirectory=providers/cnequity"
 "$ETF_EXPORT_ENV/bin/python" \
   notebooks/book-examples/antonacci-dual-momentum-investing/chapter-08-cn-etf-momentum-tutorial/download_dal.py \
   --config "$ETF_EXPORT_CONFIG" --output "$ETF_REVISION_DIR"
