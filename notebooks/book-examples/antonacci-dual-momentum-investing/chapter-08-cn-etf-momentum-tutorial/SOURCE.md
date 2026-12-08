@@ -11,8 +11,8 @@ unadjusted closes and proportional trading costs are simulation conventions. The
 [GEM notebook](../chapter-08-global-equities-momentum/gem.ipynb) describes the published model.
 
 Run the notebook in an installed Pilot environment with the `ux` extra. The default
-mode reads historical data from an explicitly pinned, authorized Joseph DAL
-`etf_daily_inputs` revision. To smoke-test the notebook offline, set
+mode requests historical `etf_daily_inputs` from Joseph DAL using the local source
+configuration. To smoke-test the notebook offline, set
 `PILOT_ETF_DATA_MODE=synthetic` for generated data. Verified native closes drive
 fills, verified total-return closes drive ranking, and verified CNY cash dividends drive
 cash accounting. Keep source bars and executed historical outputs outside the public repository.
@@ -20,34 +20,28 @@ A fixed revision supports replay; point-in-time availability requires separate e
 
 ## Acquire the DAL data
 
-You can use a fixed revision directory provided by your authorized data operator, or export one
-yourself from an authorized CNEquity lake. The export helper calls the Joseph DAL provider and
-prints the environment variables to set **before** starting Jupyter. Keep the revision and
-export configuration outside this repository.
+The Notebook invokes Joseph DAL when the data cell runs. Prepare the local configuration
+below and set `PILOT_ETF_SOURCE_CONFIG` to its path before starting Jupyter. Dates and
+source version pins live in that configuration. The Notebook handles the export, verification
+and temporary files.
 
-For an export, use the CNEquity provider and the compatible DAL/API versions in a separate
-environment. The example below pins both packages to the DAL commit that supports calendar
-exports without a fixed historical start. The ETF bundle's requirements for listing coverage
-and corporate actions still apply.
-It assumes an existing CNEquity 0.25.0 source environment, populated lake, and access to all
-five source revision pins and the reviewed dividend inventory. Obtain these from your data
-operator or your own authorized source pipeline. Export reads those versions; it does not
-populate an empty lake or provision source credentials.
+If the provider is in a separate environment, build it once and set
+`PILOT_ETF_EXPORT_PYTHON` to its Python executable, as shown below. This example pins the DAL
+version that supports calendar exports without a fixed historical start. The ETF bundle still
+requires an authorized populated CNEquity lake, listing coverage and a dividend inventory.
 
 ```sh
 uv venv "$ETF_EXPORT_ENV"
 uv pip install --python "$ETF_EXPORT_ENV/bin/python" \
   "joseph-dal @ git+https://github.com/hanzhichao2000/joseph-dal.git@18d5f2c76b56991b7ddd12a06e82bdcd6c930d97" \
   "joseph-dal-cnequity @ git+https://github.com/hanzhichao2000/joseph-dal.git@18d5f2c76b56991b7ddd12a06e82bdcd6c930d97#subdirectory=providers/cnequity"
-"$ETF_EXPORT_ENV/bin/python" \
-  notebooks/book-examples/antonacci-dual-momentum-investing/chapter-08-cn-etf-momentum-tutorial/download_dal.py \
-  --config "$ETF_EXPORT_CONFIG" --output "$ETF_REVISION_DIR"
+export PILOT_ETF_SOURCE_CONFIG="$ETF_EXPORT_CONFIG"
+export PILOT_ETF_EXPORT_PYTHON="$ETF_EXPORT_ENV/bin/python"
 ```
 
-Set `ETF_EXPORT_ENV` to a new virtual environment directory, `ETF_EXPORT_CONFIG` to your
-operator-supplied JSON, and `ETF_REVISION_DIR` to an output directory. The JSON accepts these
-fields. Substitute the absolute paths, exact source revision IDs and inventory digest for your
-four-ETF window. The optional `source_cli` defaults to `cne`. Include at least 120 completed
+Set `ETF_EXPORT_ENV` to a new virtual environment directory and `ETF_EXPORT_CONFIG` to
+your local data-source JSON. Substitute the absolute paths, exact source revision IDs
+and inventory digest for your four-ETF window. The optional `source_cli` defaults to `cne`. Include at least 120 completed
 return intervals and choose an end date beyond the first eligible month-end review so its
 next-session execution is in the window.
 
@@ -72,10 +66,9 @@ next-session execution is in the window.
 }
 ```
 
-Set the printed `PILOT_ETF_DATA_MODE`, `PILOT_ETF_DAL_ROOT` and `PILOT_ETF_DAL_REVISION_ID`
-values in the notebook kernel environment. Run from the Pilot root or this example directory.
-The reader checks the exact revision and its files. It rejects an absent or mismatched pin
-and requires all four symbols across its calendar. The provider accepts cash dividends and
-rejects share conversions. The notebook requires a separate record session before ex, at most
-one cash dividend per ETF and ex-date, a native bar on the ex-date, and a payment session
-when payment falls inside the replay calendar.
+Run from the Pilot root or this example directory. To replay a previously saved export, leave
+`PILOT_ETF_SOURCE_CONFIG` unset and set `PILOT_ETF_DAL_ROOT` and `PILOT_ETF_DAL_REVISION_ID`.
+The reader verifies the revision and its files in both modes. The provider requires all four
+symbols across its calendar and accepts cash dividends. The Notebook requires a separate
+record session before ex, at most one cash dividend per ETF and ex-date, a native bar on
+the ex-date, and a payment session when payment falls inside the replay calendar.

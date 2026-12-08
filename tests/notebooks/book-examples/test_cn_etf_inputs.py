@@ -69,7 +69,8 @@ def test_historical_mode_requires_dal_and_does_not_fall_back(inputs, monkeypatch
     monkeypatch.delenv("PILOT_ETF_DAL_ROOT", raising=False)
     monkeypatch.delenv("PILOT_ETF_DAL_REVISION_ID", raising=False)
     monkeypatch.delenv("PILOT_ETF_SNAPSHOT", raising=False)
-    with pytest.raises(ValueError, match="Set both PILOT_ETF_DAL_ROOT"):
+    monkeypatch.delenv("PILOT_ETF_SOURCE_CONFIG", raising=False)
+    with pytest.raises(ValueError, match="Set PILOT_ETF_SOURCE_CONFIG"):
         inputs.load_input(180, mode="dal")
     monkeypatch.setenv("PILOT_ETF_SNAPSHOT", "legacy.json")
     with pytest.raises(ValueError, match="requires a verified Joseph DAL revision"):

@@ -2,8 +2,6 @@
 
 import argparse
 import json
-import os
-import shlex
 from datetime import date
 from pathlib import Path
 
@@ -36,9 +34,7 @@ def main():
     provider = CnequityProvider(cne_bin=settings.get("source_cli", "cne"), etf_bundle=config)
     output = args.output.expanduser().resolve()
     record = provider.export(CAPABILITY, window, output)
-    print("export PILOT_ETF_DATA_MODE=dal")
-    print(f"export PILOT_ETF_DAL_ROOT={shlex.quote(os.fspath(output))}")
-    print(f"export PILOT_ETF_DAL_REVISION_ID={shlex.quote(record.revision_id)}")
+    print(record.revision_id)
 
 
 if __name__ == "__main__":

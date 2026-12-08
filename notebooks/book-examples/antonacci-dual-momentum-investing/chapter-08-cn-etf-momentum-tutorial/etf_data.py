@@ -4,6 +4,9 @@ import hashlib
 import json
 import math
 import os
+import subprocess
+import sys
+import tempfile
 from collections import defaultdict
 from pathlib import Path
 
@@ -123,24 +126,46 @@ def fixture(lookback):
     }
 
 
+def export_source(config, lookback):
+    exporter_python = os.environ.get("PILOT_ETF_EXPORT_PYTHON", sys.executable)
+    exporter = Path(__file__).with_name("download_dal.py")
+    with tempfile.TemporaryDirectory(prefix="pilot-etf-") as directory:
+        root = Path(directory) / "inputs"
+        export = subprocess.run(
+            [exporter_python, str(exporter), "--config", config, "--output", str(root)],
+            stdout=subprocess.PIPE,
+            text=True,
+            check=True,
+        )
+        revision_id = export.stdout.strip()
+        return read_revision(root, revision_id, lookback), revision_id
+
+
 def load_input(lookback, *, mode):
     if os.environ.get("PILOT_ETF_SNAPSHOT"):
         raise ValueError(
             "The notebook requires a verified Joseph DAL revision for historical data."
         )
+    config = os.environ.get("PILOT_ETF_SOURCE_CONFIG")
     root = os.environ.get("PILOT_ETF_DAL_ROOT")
     expected_id = os.environ.get("PILOT_ETF_DAL_REVISION_ID")
     if mode == "dal":
-        if not root or not expected_id:
+        if config:
+            if root or expected_id:
+                raise ValueError("Choose either a DAL source configuration or a saved export.")
+            snapshot, expected_id = export_source(config, lookback)
+        elif root and expected_id:
+            snapshot = read_revision(root, expected_id, lookback)
+        else:
             raise ValueError(
-                "Set both PILOT_ETF_DAL_ROOT and PILOT_ETF_DAL_REVISION_ID in DAL mode."
+                "Set PILOT_ETF_SOURCE_CONFIG to export from your data source, or set both "
+                "PILOT_ETF_DAL_ROOT and PILOT_ETF_DAL_REVISION_ID to replay a saved export."
             )
-        snapshot = read_revision(root, expected_id, lookback)
         return snapshot, f"verified Joseph DAL revision {expected_id}"
     if mode != "synthetic":
         raise ValueError("Choose the dal or synthetic data mode.")
-    if root or expected_id:
-        raise ValueError("Choose DAL mode when configuring a revision.")
+    if config or root or expected_id:
+        raise ValueError("Choose DAL mode when configuring a historical data source.")
     snapshot = fixture(lookback)
     digest = hashlib.sha256(json.dumps(snapshot, sort_keys=True).encode()).hexdigest()
     return snapshot, f"synthetic demonstration · SHA-256 {digest}"
