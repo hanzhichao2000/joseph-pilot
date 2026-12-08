@@ -19,7 +19,7 @@ INSTRUMENTS = {
 CAPABILITY = "etf_daily_inputs"
 
 
-def read_revision(root, expected_id, lookback, *, start=None):
+def read_revision(root, expected_id, lookback):
     if not expected_id:
         raise ValueError("Set PILOT_ETF_DAL_REVISION_ID to the expected revision ID.")
     revision = admit_receipt_file(Path(root), f"{CAPABILITY}.revision.json")
@@ -44,13 +44,6 @@ def read_revision(root, expected_id, lookback, *, start=None):
     if len(sessions) <= lookback + 2 or len(set(sessions)) != len(sessions):
         raise ValueError(
             "The DAL calendar needs unique sessions and enough warm-up and replay days."
-        )
-
-    if start is None:
-        start = sessions[lookback + 1]
-    elif start not in sessions or sessions.index(start) <= lookback or start == sessions[-1]:
-        raise ValueError(
-            "The selected DAL replay start needs enough prior sessions and a later end."
         )
 
     bars = {symbol: {} for symbol in INSTRUMENTS}
@@ -100,7 +93,7 @@ def read_revision(root, expected_id, lookback, *, start=None):
     ]
     return {
         "sessions": sessions,
-        "start": start,
+        "start": sessions[lookback + 1],
         "end": sessions[-1],
         "bars": bars,
         "dividends": cash_events,
@@ -130,7 +123,7 @@ def fixture(lookback):
     }
 
 
-def load_input(lookback, *, mode, start=None):
+def load_input(lookback, *, mode):
     if os.environ.get("PILOT_ETF_SNAPSHOT"):
         raise ValueError(
             "The notebook requires a verified Joseph DAL revision for historical data."
@@ -142,12 +135,12 @@ def load_input(lookback, *, mode, start=None):
             raise ValueError(
                 "Set both PILOT_ETF_DAL_ROOT and PILOT_ETF_DAL_REVISION_ID in DAL mode."
             )
-        snapshot = read_revision(root, expected_id, lookback, start=start)
+        snapshot = read_revision(root, expected_id, lookback)
         return snapshot, f"verified Joseph DAL revision {expected_id}"
     if mode != "synthetic":
         raise ValueError("Choose the dal or synthetic data mode.")
-    if root or expected_id or start is not None:
-        raise ValueError("Choose DAL mode when configuring a revision or historical start.")
+    if root or expected_id:
+        raise ValueError("Choose DAL mode when configuring a revision.")
     snapshot = fixture(lookback)
     digest = hashlib.sha256(json.dumps(snapshot, sort_keys=True).encode()).hexdigest()
     return snapshot, f"synthetic demonstration · SHA-256 {digest}"

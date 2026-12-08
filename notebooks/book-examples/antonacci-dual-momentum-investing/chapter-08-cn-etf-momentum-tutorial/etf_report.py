@@ -126,7 +126,7 @@ def cost_sensitivity(runs):
     )
 
 
-def plot_timing(lookback, review_every):
+def plot_timing(lookback):
     fig, ax = plt.subplots(figsize=(11, 2.7))
     ax.set_axis_off()
     boxes = [
@@ -155,7 +155,7 @@ def plot_timing(lookback, review_every):
     ax.text(
         0.5,
         0.19,
-        f"Repeat every {review_every} exchange sessions · Carry an unfilled switch forward",
+        "Review at each month-end · Carry an unfilled switch forward",
         ha="center",
         transform=ax.transAxes,
     )
@@ -197,10 +197,3 @@ def plot_yearly(annual):
     return (annual[["Rotation", "Equal weight"]] * 100).plot.bar(
         figsize=(9, 3), ylabel="Return (%)", title="Returns by observed calendar year", rot=0
     )
-
-
-def plot_test_nav(nav, *, title):
-    dates = pd.to_datetime(nav.index)
-    axis = nav.set_axis(dates).plot(figsize=(10, 4), title=title, ylabel="Test NAV (starts at 1)")
-    axis.axhline(1, color="#707780", linestyle=":", linewidth=1)
-    return axis

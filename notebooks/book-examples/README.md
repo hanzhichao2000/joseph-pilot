@@ -52,20 +52,7 @@ Make the selected dates and instruments visible in the resulting signal and fill
 - Show the drawdown curve and identify the largest distinct drawdown episodes with peak,
   trough, depth and recovery date. Mark episodes still open at the end of the window.
 
-## Optional research sections
-
-- **Parameter selection.** If the example compares parameters, state which settings vary, the
-  selection period, the metric and tie-break, and the price and cost assumptions. Show the
-  candidate grid and the chosen settings. Choose using only the selection period. Present the
-  selected configuration in the main report and label any other settings as comparisons.
-- **Out-of-sample replay.** If the example includes a later test, set its date boundaries and
-  freeze the chosen settings first. State the warm-up, portfolio and schedule state at the
-  boundary, and the benchmark. Give the selected rule and benchmark a dedicated results table
-  and a NAV chart rebased at the test boundary. Keep comparisons of other candidates
-  descriptive. Disclose prior inspection of the period.
-
 Run the notebook from a clean kernel and check that the same pinned inputs and
 configuration reproduce the reported outputs. Label the data mode and the status of
 the results. Treat the outputs as replication diagnostics and follow the
-[public runtime conventions](https://github.com/hanzhichao2000/joseph-docs-public/blob/main/contracts/runtime-conventions.md)
-and [evidence and claims rules](https://github.com/hanzhichao2000/joseph-docs-public/blob/main/contracts/evidence-and-claims.md).
+[public runtime conventions](https://github.com/hanzhichao2000/joseph-docs-public/blob/main/contracts/runtime-conventions.md).

@@ -5,7 +5,10 @@ Edition: First edition.
 Chapter: 8, Global Equities Momentum.
 Published parameters: The [author's public GEM description](https://www.optimalmomentum.com/extended-backtest-of-global-equities-momentum/) uses 12-month momentum, monthly rebalancing, a US equity absolute momentum screen, relative momentum between US and non-US equities, and bonds as a defensive holding.
 
-This tutorial borrows the combination of relative ranking and an absolute hurdle. It uses four China equity ETFs and its own 180-session window, five-session review interval, zero return hurdle, and cash fallback. The optional study documents how the 5 × 180 rule was selected from fixed-session candidates and shows its later-period result separately. The next-session close and optional per-side costs are simulation conventions. The neighboring [GEM notebook](../chapter-08-global-equities-momentum/gem.ipynb) covers the published model's asset roles and documents its own implementation assumptions.
+This fixed teaching example uses four China equity ETFs, month-end reviews, a 120-session
+lookback, a zero return hurdle, and cash when no candidate is positive. Next-session
+unadjusted closes and proportional trading costs are simulation conventions. The neighboring
+[GEM notebook](../chapter-08-global-equities-momentum/gem.ipynb) describes the published model.
 
 Run the notebook in an installed Pilot environment with the `ux` extra. The default
 `synthetic` mode uses a deterministic teaching fixture. Historical data require `dal` mode and
@@ -43,9 +46,9 @@ uv pip install --python "$ETF_EXPORT_ENV/bin/python" \
 Set `ETF_EXPORT_ENV` to a new virtual environment directory, `ETF_EXPORT_CONFIG` to your
 operator-supplied JSON, and `ETF_REVISION_DIR` to an output directory. The JSON accepts these
 fields. Substitute the absolute paths, exact source revision IDs and inventory digest for your
-four-ETF window. The optional `source_cli` defaults to `cne`. Include at least 180 completed return intervals before the first execution and at least two
-execution days in the export window. The optional parameter study needs 240 return intervals
-of warm-up and coverage through its full selection and later test periods.
+four-ETF window. The optional `source_cli` defaults to `cne`. Include at least 120 completed
+return intervals and choose an end date beyond the first eligible month-end review so its
+next-session execution is in the window.
 
 ```json
 {
@@ -75,7 +78,3 @@ and requires all four symbols across its calendar. The provider accepts cash div
 rejects share conversions. The notebook requires a separate record session before ex, at most
 one cash dividend per ETF and ex-date, a native bar on the ex-date, and a payment session
 when payment falls inside the replay calendar.
-
-The optional 2015–2026 comparison requires an approved DAL revision covering the full replay
-and warm-up. The current short revision supports only a teaching replay. Covering the earlier
-period also requires governed handling of listing dates and share conversions.
