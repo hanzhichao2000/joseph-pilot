@@ -7,13 +7,13 @@ notebook or strategy module.
 ## Local checks
 
 Use Python 3.11 or newer. From the repository root, install the locked development environment
-into a temporary directory. CI uses `uv sync --locked --no-editable --extra dev --extra ux` for
+into a temporary directory. CI adds `--no-editable` to the locked sync below for
 a non-editable install from the lock.
 
 ```sh
 dev_env="$(mktemp -d)"
 uv lock --check
-UV_PROJECT_ENVIRONMENT="$dev_env" uv sync --locked --extra dev --extra ux
+UV_PROJECT_ENVIRONMENT="$dev_env" uv sync --locked --extra dev --extra ux --extra research
 "$dev_env/bin/ruff" check src tests tools
 "$dev_env/bin/ruff" format --check src tests tools
 "$dev_env/bin/mypy"

@@ -217,7 +217,7 @@ def test_ci_uses_isolated_python_environment():
     assert commands == [
         'python3 -c "import sys; assert sys.version_info >= (3, 11), sys.version"',
         "uv lock --check",
-        "uv sync --locked --no-editable --extra dev --extra ux",
+        "uv sync --locked --no-editable --extra dev --extra ux --extra research",
         ".venv/bin/pre-commit run --all-files",
         ".venv/bin/ruff check src tests tools",
         ".venv/bin/ruff format --check src tests tools",

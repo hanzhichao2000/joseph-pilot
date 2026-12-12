@@ -927,6 +927,9 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
 ]
+research = [
+    { name = "scikit-learn" },
+]
 ux = [
     { name = "ipykernel" },
     { name = "matplotlib" },
@@ -952,9 +955,10 @@ requires-dist = [
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
     { name = "rich", marker = "extra == 'ux'", specifier = ">=14.3.3" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.17.6" },
+    { name = "scikit-learn", marker = "extra == 'research'", specifier = ">=1.9.1" },
     { name = "vectorbt", marker = "extra == 'ux'", specifier = ">=0.28.1" },
 ]
-provides-extras = ["dev", "ux"]
+provides-extras = ["dev", "research", "ux"]
 
 [[package]]
 name = "jsonschema"
