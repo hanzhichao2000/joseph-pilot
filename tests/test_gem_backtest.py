@@ -2,6 +2,120 @@ import pandas as pd
 import pytest
 
 
+def test_replay_freezes_each_month_close_against_later_revisions():
+    from joseph_pilot.strategies.gem.backtest import run_vintage_gem
+
+    dates = pd.date_range("2020-01-31", periods=4, freq="ME")
+    rows = pd.DataFrame(
+        [
+            (date, ticker, value, date)
+            for date, value in zip(dates, [100, 110, 121, 133.1], strict=True)
+            for ticker in ("SPY", "ACWX", "BIL", "AGG")
+        ],
+        columns=["date", "input", "value", "available_at"],
+    )
+    revised = pd.concat(
+        [
+            rows,
+            pd.DataFrame(
+                [(dates[0], "SPY", 50.0, dates[2]), (dates[1], "SPY", 55.0, dates[3])],
+                columns=rows.columns,
+            ),
+        ],
+        ignore_index=True,
+    )
+    signals = pd.DataFrame({"holding": ["SPY"] * 4}, index=dates)
+    signals.attrs.update(timing="idealized month-end", executable_pit=False)
+    original = run_vintage_gem(rows, signals, month_ends=dates, initial_cash=100)
+    actual = run_vintage_gem(revised, signals, month_ends=dates, initial_cash=100)
+    assert actual["value"].tolist() == pytest.approx([100, 110, 121, 133.1])
+    pd.testing.assert_frame_equal(actual, original)
+    assert actual.attrs == {"timing": "idealized month-end", "executable_pit": False}
+
+
+@pytest.mark.parametrize("bps", [0, 5, 10, 25, 50])
+def test_ledger_charges_entry_and_both_sides_of_switch(bps):
+    from joseph_pilot.strategies.gem.backtest import run_gem
+
+    dates = pd.date_range("2020-01-31", periods=4, freq="ME")
+    closes = pd.DataFrame(100.0, index=dates, columns=["SPY", "ACWX", "BIL", "AGG"])
+    signals = pd.DataFrame({"holding": ["SPY", "AGG", "AGG", "AGG"]}, index=dates)
+    ledger = run_gem(
+        closes,
+        signals,
+        month_ends=dates,
+        initial_cash=100,
+        one_way_bps=bps,
+        charge_initial_entry=True,
+    )
+    rate = bps / 10000
+    assert ledger["value"].tolist() == pytest.approx(
+        [
+            100,
+            100 / (1 + rate),
+            100 * (1 - rate) / (1 + rate) ** 2,
+            100 * (1 - rate) / (1 + rate) ** 2,
+        ]
+    )
+    assert ledger["turnover"].tolist() == pytest.approx(
+        [0, 1 / (1 + rate), 1 + (1 - rate) / (1 + rate), 0]
+    )
+
+
+@pytest.mark.parametrize(
+    "bps", [-1, 10000, float("nan"), float("inf"), -float("inf"), True, "5", None]
+)
+def test_invalid_one_way_rates_are_rejected(bps):
+    from joseph_pilot.strategies.gem.backtest import run_gem
+
+    dates = pd.date_range("2020-01-31", periods=2, freq="ME")
+    closes = pd.DataFrame(100.0, index=dates, columns=["SPY", "ACWX", "BIL", "AGG"])
+    signals = pd.DataFrame({"holding": ["SPY", "SPY"]}, index=dates)
+    with pytest.raises(ValueError, match="one_way_bps"):
+        run_gem(closes, signals, month_ends=dates, one_way_bps=bps)
+
+
+@pytest.mark.parametrize("entry", [None, "false", 0, 1])
+def test_entry_policy_requires_boolean(entry):
+    from joseph_pilot.strategies.gem.backtest import run_gem
+
+    dates = pd.date_range("2020-01-31", periods=2, freq="ME")
+    closes = pd.DataFrame(100.0, index=dates, columns=["SPY", "ACWX", "BIL", "AGG"])
+    signals = pd.DataFrame({"holding": ["SPY", "SPY"]}, index=dates)
+    with pytest.raises(ValueError, match="charge_initial_entry"):
+        run_gem(closes, signals, month_ends=dates, charge_initial_entry=entry)
+
+
+def test_free_entry_switch_costs_net_summary_and_repeatability():
+    from joseph_pilot.strategies.gem.backtest import run_gem, summarize_gem
+
+    dates = pd.date_range("2020-01-31", periods=4, freq="ME")
+    closes = pd.DataFrame(
+        {
+            "SPY": [100, 110, 110, 110],
+            "ACWX": [100] * 4,
+            "BIL": [100] * 4,
+            "AGG": [100, 100, 90, 90],
+        },
+        index=dates,
+    )
+    signals = pd.DataFrame({"holding": ["SPY", "AGG", "AGG", "SPY"]}, index=dates)
+    ledger = run_gem(closes, signals, month_ends=dates, initial_cash=100, one_way_bps=50)
+    pd.testing.assert_frame_equal(
+        ledger, run_gem(closes, signals, month_ends=dates, initial_cash=100, one_way_bps=50)
+    )
+    assert ledger["value"].tolist() == pytest.approx(
+        [100, 110, 98.01492537313433, 98.01492537313433]
+    )
+    assert ledger["turnover"].tolist() == pytest.approx([0, 1, 1.9900497512437811, 0])
+    summary = summarize_gem(ledger, initial_cash=100)
+    assert summary["ending_value"] == pytest.approx(98.01492537313433)
+    assert summary["profit_usd"] == pytest.approx(-1.98507462686567)
+    assert summary["total_return"] == pytest.approx(-0.0198507462686567)
+    assert summary["max_drawdown"] == pytest.approx(-0.108955223880597)
+    assert summary["sharpe"] == pytest.approx(-0.098944047501596, abs=1e-8)
+
+
 def test_hand_calculated_signals_and_lagged_ledger():
     from joseph_pilot.strategies.gem.backtest import build_monthly_signals, run_gem, summarize_gem
 
