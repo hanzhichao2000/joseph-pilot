@@ -1,22 +1,23 @@
 # China ETF rotation
 
-[02 · Native replication](02_independent_replication.ipynb) and
-[03 · Joseph DAL experiment](03_joseph_dal.ipynb) each cover 2015–2024 with
-2014 warm-up. Open either notebook for the saved after-cost summary, yearly
-returns, unit NAV and drawdown. Each runs independently. 03 uses the same
-pandas cash model to isolate the reader change and Joseph Copilot to verify
-the evaluation. Read the [sources and assumptions](SOURCE.md) first.
+[01 · Hand calculation](01_strategy_idea.ipynb) illustrates one decision on
+generated weekdays by default. Its prices and dates differ from the decade.
 
-[01 · Hand calculation](01_strategy_idea.ipynb) and
-[04 · Joseph cash engine](04_joseph_full.ipynb) remain separate lessons
-using generated weekdays by default. Their results cannot be compared
-directly with the decade experiment. The cash engine in 04 supports integer
-forward splits. The decade includes fractional unit conversions.
+Run the same 2015–2024 experiment with 2014 warm-up in three ways.
+
+| Lesson | What changes | What to check |
+|---|---|---|
+| [02 · Native replication](02_independent_replication.ipynb) | Direct CNE read and pandas | Factor ranking, target weights and account P&L |
+| [03 · Joseph DAL](03_joseph_dal.ipynb) | CNE plugin and Copilot | Native vs. verified inputs, every signal and daily account |
+| [04 · Joseph Mini](04_joseph_full.ipynb) | Mini cash settlement | Daily pandas agreement at 0, 5, 10 and 20 basis points |
+
+Open any of the three for saved summaries, annual returns, unit NAV and
+drawdowns. Read the [sources and assumptions](SOURCE.md) first.
 
 ## Reproduce the decade
 
 Follow the [base environment setup](../README.md). Use Python 3.12 and the
-reference kernel for 02, full kernel for 03. Install CNE and the calendar
+reference kernel for 02, full kernel for 03 and 04. Install CNE and the calendar
 in both, and the matching authorized plugin in the full kernel.
 
 ```sh
@@ -72,7 +73,7 @@ Start Jupyter from the same shell. Set `download = True` in the first
 notebook you run only after confirming download, storage and display rights.
 CNE backfills daily prices. The distribution pages are downloaded separately.
 The DAL plugin exports from the populated lake. Set `download = False` for
-the second notebook and repeats. A partial status requires checking the
+subsequent notebooks and repeats. A partial status requires checking the
 exact session grid. Unexpected gaps stop the calculation.
 
 Inspect `result.receipt` locally for native revision identity. 03 checks the
@@ -81,8 +82,24 @@ accounts daily. The input tolerance is 1e-12, money 1e-7 and metrics 1e-10,
 all absolute. Verify the same calendar, distributions and revisions before
 attributing a difference to the reader. A new download may change past data.
 
-## Optional short-window replay in 01 and 04
+## Optional short-window replay in 01
 
 Use a reviewed ETF bundle without unit changes. Set `PILOT_ETF_DAL_ROOT`,
 `PILOT_ETF_DAL_REVISION_ID` and `ETF_RECEIPT_SHA256` from the trusted
 revision, then select `mode = "local"`. Clear all three for generated runs.
+
+For an optional Mini replay on that same short window, use the full kernel
+from this folder with those variables set. Keep all results local.
+
+```python
+import sys
+from pathlib import Path
+sys.path[:0] = [str(Path.cwd().parent), str(Path.cwd().parents[2] / "src")]
+from china_inputs import lesson
+from compare import compare
+from reference import run
+from replay import run_full
+
+bars = lesson("local", dal=True)
+compare(run(bars, "china"), run_full(bars, "china"))
+```

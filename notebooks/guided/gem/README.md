@@ -10,6 +10,11 @@ Use 5 bp per side, then compare 0, 5, 10 and 20 bp.
 3. [DAL transport](03_joseph_dal.ipynb) · full kernel
 4. [Joseph backtest and Joseph Copilot report](04_joseph_full.ipynb) · full kernel
 
+In 01 follow one entry to the next monthly switch. In 02–04 rank the two
+equity proxies, compare full exposure with and without the BIL hurdle, then
+reconcile those returns with cash accounts before and after fees. The last
+decision still trades even though its forward month is incomplete.
+
 Copy this folder alongside the original. Change `months = 12` to `months = 6`
 in all four copies and restart each. Keep the original worked example as the
 12-month control. Explain how the first choice and fee change.

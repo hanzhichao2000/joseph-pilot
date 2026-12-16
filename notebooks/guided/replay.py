@@ -10,7 +10,15 @@ from joseph_pilot.strategies.gem.signals import select_holding
 
 
 def run_full(frame, case, months=12, bp=5, interval=5, benchmark=False):
-    dates, start = window(frame, case)
+    if case == "china" and "tradable" in frame:
+        from china_history import FIRST
+
+        dates = frame.index.unique("date")
+        start = dates.searchsorted(FIRST)
+        if start < 181 or start == len(dates):
+            raise ValueError("Insufficient warm-up or missing evaluation window.")
+    else:
+        dates, start = window(frame, case)
     if months not in (6, 12) or interval < 1:
         raise ValueError("Use 6 or 12 months and a positive review interval.")
     prices = frame.total.unstack()
@@ -29,7 +37,7 @@ def run_full(frame, case, months=12, bp=5, interval=5, benchmark=False):
             return {"us": "SPY", "international": "ACWX", "bonds": "AGG"}[choice]
         if case == "china" and (i - start + 1) % interval == 0:
             score = prices.iloc[i] / prices.iloc[i - 180] - 1
-            best = max(POOLS[case], key=score.get)
+            best = score.reindex(POOLS[case]).dropna().idxmax()
             return best if score[best] > 0 else ""
         return None
 
@@ -39,12 +47,21 @@ def run_full(frame, case, months=12, bp=5, interval=5, benchmark=False):
             payments = {}
             if "payment" in bars:
                 payments = {s: d.date() for s, d in bars.payment.dropna().items()}
+            rounding, suspended = {}, frozenset()
+            if "tradable" in bars:
+                suspended = frozenset(bars.index[~bars.tradable])
+                rounding = {
+                    s: "up" if up else "down"
+                    for s, up in bars.loc[bars.split.ne(1), "round_up"].items()
+                }
             yield CashSession(
                 day.date(),
                 bars.close.to_dict(),
                 bars.dividend.to_dict(),
                 bars.split.to_dict(),
                 payments,
+                split_rounding=rounding,
+                suspended=suspended,
             )
 
     batch = run_cash_batch(

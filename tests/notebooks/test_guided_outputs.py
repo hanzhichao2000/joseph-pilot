@@ -11,6 +11,7 @@ def test_guided_notebooks_save_executed_examples(market):
     root = Path(__file__).resolve().parents[2] / "notebooks/guided" / market
     paths = sorted(root.glob("*.ipynb"))
     assert [p.name[:2] for p in paths] == ["01", "02", "03", "04"]
+    reconciliations = []
     for path in paths:
         cells = json.loads(path.read_text())["cells"]
         code = [cell for cell in cells if cell["cell_type"] == "code"]
@@ -18,12 +19,31 @@ def test_guided_notebooks_save_executed_examples(market):
         outputs = [out for cell in code for out in cell["outputs"]]
         assert all(out["output_type"] != "error" for out in outputs), path
         assert any("image/png" in out.get("data", {}) for out in outputs), path
-        if market == "china" and path.name.startswith(("02", "03")):
+        headings = [
+            line.strip()
+            for cell in cells
+            if cell["cell_type"] == "markdown"
+            for line in cell["source"]
+            if line.startswith(("## 1 ·", "## 2 ·", "## 3 ·"))
+        ]
+        stages = ("Factor signal", "Simplified trading", "End-to-end trading")
+        assert len(headings) == 3 and all(
+            stage in heading for stage, heading in zip(stages, headings, strict=True)
+        ), path
+        if not path.name.startswith("01"):
+            tables = ["".join(o.get("data", {}).get("text/plain", [])) for o in outputs]
+            (reconciliation,) = [t for t in tables if "Change in P&L" in t]
+            assert "Target weights" in reconciliation and "Account with fees" in reconciliation
+            reconciliations.append(reconciliation.split())
+        if market == "china" and not path.name.startswith("01"):
             text = "".join("".join(o.get("data", {}).get("text/plain", [])) for o in outputs)
             assert all(key in text for key in ("Sharpe", "Calmar", "Buy and hold")), path
             assert all(str(year) in text for year in range(2015, 2025)), path
             assert "synthetic" not in json.dumps(cells).lower(), path
-            assert not any("trade_date" in str(o.get("data", {}).get("text/html")) for o in outputs)
+            assert not any(
+                key in str(outputs) for key in ("trade_date", "<th>shares</th>", "<th>close</th>")
+            )
         elif market == "china":
             assert 'mode = "synthetic"' in "".join(code[0]["source"]), path
             assert "Synthetic weekdays only" in "".join(code[0]["outputs"][0]["text"]), path
+    assert reconciliations[0] == reconciliations[1] == reconciliations[2]

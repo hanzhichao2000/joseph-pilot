@@ -13,7 +13,7 @@ The separate 120-session horizon is not used. The example assumes whole
 shares, no board lots, taxes or trading restrictions and immediate trade settlement.
 Local dividends accrue on the ex-date and become spendable on the payment date.
 
-## 2015–2024 experiment in 02 and 03
+## 2015–2024 experiment in 02 through 04
 
 The four names are a retrospective teaching selection. CNE 0.25.0 supplied
 unadjusted daily bars. The Shanghai calendar uses XSHG in exchange-calendars
@@ -40,6 +40,7 @@ even when the account owns no shares.
 | 510500 | 2022-08-29 | [1.14539, up](https://www.sse.com.cn/disclosure/fund/announcement/c/new/2022-08-23/510500_20220823_1_aMMa3ZNB.pdf) | None |
 | 512100 | 2022-09-05 | [0.36555, up](https://www.sse.com.cn/disclosure/fund/announcement/c/new/2022-09-05/512100_20220905_1_UJdHwEYe.pdf) | September 2 |
 
-Both paths share the event inputs, timing assumptions and cash simulation.
-Their agreement tests transport and computation. Historical data availability
+All three lessons share the events and timing assumptions. Lessons 02 and 03
+share a pandas cash simulation to isolate transport. Lesson 04 compares Mini
+settlement against that simulation. Historical data availability
 at each decision and actual closing execution remain unverified.
