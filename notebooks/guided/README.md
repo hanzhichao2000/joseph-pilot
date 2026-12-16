@@ -1,0 +1,51 @@
+# Guided ETF research
+
+Start with [GEM](gem/README.md) or try the [China adaptation](china/README.md).
+These lessons generate fictional weekday sessions only. Never treat a synthetic
+comparison as historical evidence or investment advice.
+
+## Standalone reference boundary
+
+Only the independent 02 outside the Pilot runtime may use a direct third-party
+API after explicit authorization and verification of access, retention and
+display rights. Never pass credentials into a notebook. If storage is forbidden,
+do not run a saving notebook, cache results or persist outputs. These examples
+implement synthetic mode only. Historical Pilot runs still require verified DAL
+revisions, exchange calendars, availability timestamps and corporate actions.
+Stop if any are missing. Never substitute sample data for a failed request.
+
+## Run in a clean workspace
+
+Use Python 3.12, Git and uv on Linux or macOS. Keep this entire Pilot checkout
+including `src`. Run from its root in a fresh directory. Environment names are
+local. Do not install the Pilot distribution alongside Mini because their DAL
+pins differ. The last notebook imports just the pure signal function from this
+checkout. The following commands use the public Mini settlement review snapshot
+from [#69](https://github.com/hanzhichao2000/joseph-mini/pull/69).
+
+```sh
+uv venv --python 3.12 .venv-reference
+uv pip install --python .venv-reference/bin/python pandas matplotlib ipykernel
+uv venv --python 3.12 .venv-guided
+uv pip install --python .venv-guided/bin/python matplotlib ipykernel jupyterlab \
+  "git+https://github.com/hanzhichao2000/joseph-mini.git@72f0e78999d840139e86fcc84a8e6d315cf6218b" \
+  "git+https://github.com/hanzhichao2000/joseph-copilot.git@d011615d9335f6899bc99b8f642a04df0bec7496"
+.venv-reference/bin/python -m ipykernel install --prefix="$PWD/.venv-guided" --name reference
+.venv-guided/bin/python -m ipykernel install --prefix="$PWD/.venv-guided" --name full
+.venv-guided/bin/jupyter lab notebooks/guided
+```
+
+Open a strategy folder, select **reference** for 01 and 02, **full** for 03
+and 04. Restart Kernel and Run All separately in each notebook. Start kernels
+in the notebook's directory. No prior cell output or downloaded data is needed.
+Keep executed copies local. Record `git rev-parse HEAD`, the printed synthetic
+digest and parameter cells before comparing runs. Mini supplies DAL
+`bba8aaaa347a1b9c3ee5d8a88629fd063060a9b8`. The digest identifies generated
+bytes for this run. It does not certify a vendor or a historical snapshot.
+
+## Adapt the lesson
+
+Keep the four files and source notes together. Declare the universe, synthetic
+calendar and actions in `sample.py`. Write independent selection in
+`reference.py` and `replay.py`. Reuse the ledger comparison and metrics.
+Compare a full rotation and an action day before interpreting aggregate returns.
