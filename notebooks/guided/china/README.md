@@ -9,7 +9,7 @@ Run the same 2015–2024 experiment with 2014 warm-up in three ways.
 |---|---|---|
 | [02 · Native replication](02_independent_replication.ipynb) | Direct CNE read and pandas | Factor ranking, target weights and account P&L |
 | [03 · Joseph DAL](03_joseph_dal.ipynb) | CNE plugin and Copilot | Native vs. verified inputs, every signal and daily account |
-| [04 · Joseph Mini](04_joseph_full.ipynb) | Mini cash settlement | Daily pandas agreement at 0, 5, 10 and 20 basis points |
+| [04 · Joseph Mini](04_joseph_full.ipynb) | Mini cash settlement | Copilot factor report, target weights, Mini trades and after-fee performance |
 
 Open any of the three for saved summaries, annual returns, unit NAV and
 drawdowns. Read the [sources and assumptions](SOURCE.md) first.

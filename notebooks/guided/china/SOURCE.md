@@ -41,6 +41,6 @@ even when the account owns no shares.
 | 512100 | 2022-09-05 | [0.36555, up](https://www.sse.com.cn/disclosure/fund/announcement/c/new/2022-09-05/512100_20220905_1_UJdHwEYe.pdf) | September 2 |
 
 All three lessons share the events and timing assumptions. Lessons 02 and 03
-share a pandas cash simulation to isolate transport. Lesson 04 compares Mini
-settlement against that simulation. Historical data availability
+share a pandas cash simulation to isolate transport. Lesson 04 uses Mini
+for settlement and Copilot for factor and performance reports. Historical data availability
 at each decision and actual closing execution remain unverified.

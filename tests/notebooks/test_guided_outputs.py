@@ -30,7 +30,16 @@ def test_guided_notebooks_save_executed_examples(market):
         assert len(headings) == 3 and all(
             stage in heading for stage, heading in zip(stages, headings, strict=True)
         ), path
-        if not path.name.startswith("01"):
+        if market == "china" and path.name.startswith("04"):
+            source = "".join("".join(cell["source"]) for cell in code)
+            assert all(
+                call in source for call in ("evaluate_factor(", "run_cash_batch(", "evaluate_nav(")
+            )
+            assert not any(
+                module in source for module in ("from reference", "from compare", "from metrics")
+            )
+            assert "Change in P&L" not in str(outputs)
+        elif not path.name.startswith("01"):
             tables = ["".join(o.get("data", {}).get("text/plain", [])) for o in outputs]
             (reconciliation,) = [t for t in tables if "Change in P&L" in t]
             assert "Target weights" in reconciliation and "Account with fees" in reconciliation
@@ -46,4 +55,4 @@ def test_guided_notebooks_save_executed_examples(market):
         elif market == "china":
             assert 'mode = "synthetic"' in "".join(code[0]["source"]), path
             assert "Synthetic weekdays only" in "".join(code[0]["outputs"][0]["text"]), path
-    assert reconciliations[0] == reconciliations[1] == reconciliations[2]
+    assert all(table == reconciliations[0] for table in reconciliations[1:])

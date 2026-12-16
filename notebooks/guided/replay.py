@@ -6,7 +6,46 @@ import pandas as pd
 from joseph_mini.cash_batch import CashSession, run_cash_batch
 from sample import CAPITAL, POOLS, window
 
-from joseph_pilot.strategies.gem.signals import select_holding
+
+def cash_sessions(frame, dates):
+    for day in dates:
+        bars = frame.loc[day]
+        payments = {}
+        if "payment" in bars:
+            payments = {s: d.date() for s, d in bars.payment.dropna().items()}
+        rounding, suspended = {}, frozenset()
+        if "tradable" in bars:
+            suspended = frozenset(bars.index[~bars.tradable])
+            rounding = {
+                s: "up" if up else "down"
+                for s, up in bars.loc[bars.split.ne(1), "round_up"].items()
+            }
+        yield CashSession(
+            day.date(),
+            bars.close.to_dict(),
+            bars.dividend.to_dict(),
+            bars.split.to_dict(),
+            payments,
+            split_rounding=rounding,
+            suspended=suspended,
+        )
+
+
+def cash_ledger(batch):
+    rows = []
+    for day in batch:
+        row = asdict(day.settlement)
+        row["nav"] += day.receivable
+        rows.append(
+            dict(
+                date=pd.Timestamp(day.day),
+                signal=pd.Timestamp(day.signal) if day.signal else pd.NaT,
+                target=day.target,
+                receivable=day.receivable,
+                **row,
+            )
+        )
+    return pd.DataFrame(rows).set_index("date")
 
 
 def run_full(frame, case, months=12, bp=5, interval=5, benchmark=False):
@@ -21,6 +60,9 @@ def run_full(frame, case, months=12, bp=5, interval=5, benchmark=False):
         dates, start = window(frame, case)
     if months not in (6, 12) or interval < 1:
         raise ValueError("Use 6 or 12 months and a positive review interval.")
+    if case == "gem":
+        from joseph_pilot.strategies.gem.signals import select_holding
+
     prices = frame.total.unstack()
 
     def decide(previous_day, day):
@@ -41,42 +83,11 @@ def run_full(frame, case, months=12, bp=5, interval=5, benchmark=False):
             return best if score[best] > 0 else ""
         return None
 
-    def sessions():
-        for day in dates[start:]:
-            bars = frame.loc[day]
-            payments = {}
-            if "payment" in bars:
-                payments = {s: d.date() for s, d in bars.payment.dropna().items()}
-            rounding, suspended = {}, frozenset()
-            if "tradable" in bars:
-                suspended = frozenset(bars.index[~bars.tradable])
-                rounding = {
-                    s: "up" if up else "down"
-                    for s, up in bars.loc[bars.split.ne(1), "round_up"].items()
-                }
-            yield CashSession(
-                day.date(),
-                bars.close.to_dict(),
-                bars.dividend.to_dict(),
-                bars.split.to_dict(),
-                payments,
-                split_rounding=rounding,
-                suspended=suspended,
-            )
-
     batch = run_cash_batch(
-        sessions(), decide, previous_day=dates[start - 1].date(), capital=CAPITAL, fee_bp=bp
+        cash_sessions(frame, dates[start:]),
+        decide,
+        previous_day=dates[start - 1].date(),
+        capital=CAPITAL,
+        fee_bp=bp,
     )
-    rows = []
-    for day in batch:
-        row = asdict(day.settlement)
-        row["nav"] += day.receivable
-        rows.append(
-            dict(
-                signal=pd.Timestamp(day.signal) if day.signal else pd.NaT,
-                target=day.target,
-                receivable=day.receivable,
-                **row,
-            )
-        )
-    return pd.DataFrame(rows, index=dates[start:])
+    return cash_ledger(batch)

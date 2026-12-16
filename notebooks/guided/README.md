@@ -11,7 +11,7 @@ comparison as historical evidence or investment advice.
 2. **Simplified trading** — compound the adjusted returns of the target
    weights. Compare against a version without the defensive rule.
 3. **End-to-end trading** — simulate whole units, cash, costs and distributions.
-   Compare the fee-free ledger with target weights, then turn on fees.
+   Use account NAV to measure the outcome after fees.
 
 01 works through a single decision. In 02–04 each lesson repeats the full
 experiment from a fresh kernel. Compare the same row across lessons.
@@ -20,7 +20,7 @@ experiment from a fresh kernel. Compare the same row across lessons.
 |---|---|---|---|
 | 02 | Direct | pandas | pandas |
 | 03 | Joseph DAL | pandas with Copilot rank and NAV checks | pandas ledger, Copilot performance |
-| 04 | Joseph DAL | Same as 03 | Joseph Mini ledger checked against pandas, Copilot performance |
+| 04 | Joseph DAL | Pilot weights and Copilot evaluation | Joseph Mini settlement, Copilot performance |
 
 Pilot constructs the forward returns and target weights. Copilot's
 `evaluate_factor` checks each cross-sectional rank correlation.
