@@ -92,3 +92,13 @@ def test_performance_includes_first_fee_and_uses_zero_rate(inputs):
     assert result["max_drawdown"] == pytest.approx(-0.01)
     assert result["sharpe"] == pytest.approx(0.005 / pd.Series([-0.01, 0.02]).std() * 252**0.5)
     assert result["calmar"] == pytest.approx(result["cagr"] / 0.01)
+
+
+def test_china_selection():
+    from joseph_pilot.strategies.china_rotation.signals import select_holding
+
+    assert select_holding({"B": 0.1, "A": 0.1}) == "B"
+    assert select_holding({"B": 0, "A": -0.2}) == ""
+    assert select_holding({"B": 0.05, "A": 0.1}) == "A"
+    with pytest.raises(ValueError):
+        select_holding({"A": float("nan")})

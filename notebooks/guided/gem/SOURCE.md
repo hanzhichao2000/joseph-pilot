@@ -20,8 +20,8 @@ Use the XNYS calendar from exchange-calendars 4.13.4 as the common US
 session grid. The [Tiingo daily endpoint](https://www.tiingo.com/documentation/end-of-day)
 provides adjusted closes for momentum and ideal returns, raw closes for
 settlement, and cash distributions and split factors for action checks.
-The [plugin](https://github.com/hanzhichao2000/joseph-dal/blob/bba8aaaa347a1b9c3ee5d8a88629fd063060a9b8/providers/tiingo/README.md)
-supplies prices in memory. Native requests provide the action fields.
+The [plugin](https://github.com/hanzhichao2000/joseph-dal/blob/43d17f17ea8b267f077a56299c7baab467bee621/providers/tiingo/README.md)
+supplies prices and actions in memory via `include_actions=True`.
 
 Freeze the signal at the last session of each month. Trade at the following
 session close. The final December 2024 holding contributes to account returns
@@ -31,7 +31,7 @@ a traded instrument requires review before proceeding.
 
 The ideal portfolio reinvests distributions via adjusted returns. The
 cash model credits opening shares on the ex-date, which can make dividends
-spendable earlier than the actual payment. Cash earns zero. Both GEM and
-buy-and-hold SPY use whole shares, immediate settlement, no taxes or slippage
+spendable earlier than the actual payment. Cash earns zero. GEM, monthly equal weight and
+individual holdings of SPY, ACWX and AGG use whole shares, immediate settlement, no taxes or slippage
 and no forced final sale. Retrospective prices and the assumed closing fills
 do not establish point-in-time availability or actual execution.

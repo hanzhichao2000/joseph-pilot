@@ -8,9 +8,9 @@ Published parameters: The [author's public GEM description](https://www.optimalm
 This fixed teaching example reviews four China equity ETFs every five exchange sessions.
 The 180-session teaching horizon follows the
 [existing tutorial](../../book-examples/antonacci-dual-momentum-investing/chapter-08-cn-etf-momentum-tutorial/SOURCE.md).
-The single-ETF comparator here simplifies its equal-weight benchmark.
+Reset equal weights every five sessions. Hold each fund separately from its first eligible review.
 The separate 120-session horizon is not used. The example assumes whole
-shares, no board lots, taxes or trading restrictions and immediate trade settlement.
+shares, immediate settlement, no board lots or taxes, and no trading during suspensions.
 Local dividends accrue on the ex-date and become spendable on the payment date.
 
 ## 2015–2024 experiment in 02 through 04

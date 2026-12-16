@@ -12,7 +12,7 @@ def test_guided_notebooks_save_executed_examples(market):
     paths = sorted(root.glob("*.ipynb"))
     assert [p.name[:2] for p in paths] == ["01", "02", "03", "04"]
     reconciliations = []
-    returns = []
+    reports = []
     for path in paths:
         cells = json.loads(path.read_text())["cells"]
         code = [cell for cell in cells if cell["cell_type"] == "code"]
@@ -20,6 +20,7 @@ def test_guided_notebooks_save_executed_examples(market):
         outputs = [out for cell in code for out in cell["outputs"]]
         assert all(out["output_type"] != "error" for out in outputs), path
         assert any("image/png" in out.get("data", {}) for out in outputs), path
+        tables = ["".join(o.get("data", {}).get("text/plain", [])) for o in outputs]
         headings = [
             line.strip()
             for cell in cells
@@ -37,8 +38,16 @@ def test_guided_notebooks_save_executed_examples(market):
             assert "gem_history" in source and "fixture(" not in source
             assert "synthetic" not in source.lower()
             if path.name.startswith(("03", "04")):
-                assert "provider.daily(" in source
+                assert "provider.daily(mapping, days, include_actions=True)" in source
+                if path.name.startswith("04"):
+                    assert "daily(ticker)" not in source
+        if path.name.startswith("02"):
+            assert "from joseph_" not in source and "from reference import run" in source
+        if path.name.startswith("03"):
+            assert "from joseph_dal" in source and "from reference import run" in source
+            assert "from joseph_mini" not in source
         if path.name.startswith("04"):
+            assert "from joseph_pilot.strategies." in source
             assert "from joseph_mini.experimental.analytics import" in source
             assert all(
                 call in source
@@ -46,6 +55,8 @@ def test_guided_notebooks_save_executed_examples(market):
                     "evaluate_factor(",
                     "evaluate_portfolio(",
                     "run_cash_batch(",
+                    "evaluate_equal_weight(",
+                    "run_equal_weight(",
                     "evaluate_nav(",
                 )
             )
@@ -54,20 +65,39 @@ def test_guided_notebooks_save_executed_examples(market):
             )
             assert "Change in P&L" not in str(outputs)
         elif not path.name.startswith("01"):
-            tables = ["".join(o.get("data", {}).get("text/plain", [])) for o in outputs]
             (reconciliation,) = [t for t in tables if "Change in P&L" in t]
             assert "Target weights" in reconciliation and "Account with fees" in reconciliation
             reconciliations.append(reconciliation.split())
         if not path.name.startswith("01"):
-            text = "".join("".join(o.get("data", {}).get("text/plain", [])) for o in outputs)
+            text = "\n".join(tables)
             # Both gross and funded results must match the independent path.
-            # The extra diagnostic portfolio, when present, sits between the two.
             rows = [
                 line.split() for line in text.splitlines() if line.startswith("Total return (%)")
             ]
             assert len(rows) == 2, path
-            returns.append([(float(row[3]), float(row[-1])) for row in rows])
-            assert all(key in text for key in ("Sharpe", "Calmar", "Buy and hold")), path
+            assets = (
+                ("SPY", "ACWX", "AGG")
+                if market == "gem"
+                else ("510050.SH", "510300.SH", "510500.SH", "512100.SH")
+            )
+            assert len(rows[0]) == 5 and len(rows[1]) == 5 + len(assets)
+            # Compare the full displayed signal, both risk tables and annual results.
+            markers = ("Mean Rank IC", "Total return (%)", "Calendar year (%)")
+            reports.append([t.split() for t in tables if any(key in t for key in markers)])
+            assert len(reports[-1]) == 4
+            assert all(asset in text for asset in assets)
+            messages = "".join("".join(o.get("text", [])) for o in outputs)
+            assert all(
+                stage in messages
+                for stage in (
+                    "Ranking and full rule",
+                    "Exact-weight return",
+                    "Funded return and downside",
+                )
+            )
+            if path.name.startswith("03"):
+                assert "All funded benchmark paths agree" in messages
+            assert all(key in text for key in ("Sharpe", "Calmar", "Equal weight")), path
             assert all(str(year) in text for year in range(2015, 2025)), path
             assert "synthetic" not in json.dumps(cells).lower(), path
             assert not any(
@@ -76,5 +106,5 @@ def test_guided_notebooks_save_executed_examples(market):
         elif market == "china":
             assert 'mode = "synthetic"' in "".join(code[0]["source"]), path
             assert "Synthetic weekdays only" in "".join(code[0]["outputs"][0]["text"]), path
-    assert returns[0] == returns[1] == returns[2]
+    assert reports[0] == reports[1] == reports[2]
     assert all(table == reconciliations[0] for table in reconciliations[1:])

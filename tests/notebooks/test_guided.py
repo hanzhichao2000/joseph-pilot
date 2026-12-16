@@ -80,3 +80,20 @@ def test_gem_month_end_decisions_follow_configured_start(monkeypatch):
     choices = signals(levels.stack().to_frame("total"), "gem", 12, dates, 13, 5)
     assert choices.index.equals(dates[12:-1])
     assert choices.tolist() == ["SPY", "ACWX", "AGG"]
+
+
+def test_benchmarks_wait_for_eligibility_and_drift_between_reviews(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT.resolve()))
+    from benchmarks import funded_basket, ideal_basket
+    from sample import CAPITAL
+
+    dates = pd.date_range("2024-01-01", periods=4)
+    marks = pd.DataFrame({"A": [10, 10, 20, 30], "B": [None, 10, 10, 10]}, index=dates)
+    members = pd.DataFrame({"A": [True, True], "B": [False, True]}, index=dates[:2])
+    expected = [CAPITAL, CAPITAL, 1.5 * CAPITAL, 2 * CAPITAL]
+    assert ideal_basket(marks, members).tolist() == pytest.approx(expected)
+    bars = marks.stack().to_frame("close")
+    plan = {dates[0]: ["A"], dates[1]: ["A", "B"]}
+    assert funded_basket(bars, dates, plan, 0).tolist() == pytest.approx(expected)
+    single = funded_basket(bars, dates, {dates[0]: ["A"]}, 0)
+    assert single.iloc[-1] == pytest.approx(3 * CAPITAL)

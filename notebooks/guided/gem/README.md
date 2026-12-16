@@ -8,7 +8,7 @@ Read the [source notes](SOURCE.md) for the calendar and dividend assumptions.
 | Lesson | Question | Kernel |
 |---|---|---|
 | [01 · Strategy idea](01_strategy_idea.ipynb) | When do bonds replace the leading equity? | reference |
-| [02 · Independent replication](02_independent_replication.ipynb) | How much does the defensive rule change returns? | reference |
+| [02 · Independent replication](02_independent_replication.ipynb) | Does GEM beat monthly equal weighting after costs? | reference |
 | [03 · Joseph DAL](03_joseph_dal.ipynb) | Does the plugin reproduce the native daily accounts? | full |
 | [04 · Joseph Mini](04_joseph_full.ipynb) | What do Mini analytics and cash settlement report? | full |
 
@@ -21,13 +21,13 @@ the full environment. Run from the Pilot root.
 ```sh
 uv pip install --python .venv-reference/bin/python 'exchange-calendars==4.13.4'
 uv pip install --python .venv-guided/bin/python 'exchange-calendars==4.13.4' \
-  'git+https://github.com/hanzhichao2000/joseph-dal.git@bba8aaaa347a1b9c3ee5d8a88629fd063060a9b8#subdirectory=providers/tiingo'
+  'git+https://github.com/hanzhichao2000/joseph-dal.git@43d17f17ea8b267f077a56299c7baab467bee621#subdirectory=providers/tiingo'
 ```
 
 Start Jupyter with an authorized `TIINGO_TOKEN` supplied privately in the
 environment. Never paste it into a notebook. Restart the selected kernel
-and run all cells. The native reader makes four live requests. The DAL
-lessons also request prices through the plugin. These requests use memory
+and run all cells. Each lesson makes four requests. Only 03 adds four native
+requests for independent checks. These requests use memory
 only. Errors or incomplete coverage stop the run. Later vendor revisions
 can change the results.
 

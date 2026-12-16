@@ -21,8 +21,8 @@ Follow the same three questions in order.
    and the delay between dividend entitlement and payment?
 
 In 04, `joseph_mini.experimental.analytics` supplies `evaluate_factor`,
-`evaluate_portfolio` and `evaluate_nav`. Mini's `run_cash_batch` settles the
-trades. Both the ideal portfolio and the funded account use `evaluate_nav`.
+`evaluate_portfolio`, `evaluate_equal_weight` and `evaluate_nav`. Mini's `run_cash_batch` settles the
+trades. `run_equal_weight` settles the funded benchmarks. Both the ideal portfolio and the funded account use `evaluate_nav`.
 
 Open any of the three for saved summaries, annual returns, unit NAV and
 drawdowns. Read the [sources and assumptions](SOURCE.md) first.
@@ -90,8 +90,8 @@ subsequent notebooks and repeats. A partial status requires checking the
 exact session grid. Unexpected gaps stop the calculation.
 
 Inspect `result.receipt` locally for native revision identity. 03 checks the
-plugin revision against its independent native control and compares both
-accounts daily. The input tolerance is 1e-12, money 1e-7 and metrics 1e-10,
+plugin revision against its independent native control and compares the strategy and all
+benchmark accounts daily. The input tolerance is 1e-12, money 1e-7 and metrics 1e-10,
 all absolute. Verify the same calendar, distributions and revisions before
 attributing a difference to the reader. A new download may change past data.
 

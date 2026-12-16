@@ -6,17 +6,43 @@ uses generated weekdays by default. China 02–04 use historical exchange sessio
 Open the saved results without credentials. Review the market-specific setup
 before executing code.
 
-## Three questions in every lesson
+## Pilot teaching standard
+
+Use four standalone, executed notebooks per strategy. Lead with the trading
+idea in 01. Draw the choice, information cutoff and earliest fill. Use a
+handwritten or third-party implementation throughout 02. In 03 change only
+data access to Joseph DAL and check both inputs and daily account results
+against the native reader. In 04 use Joseph components for data, strategy,
+analytics and settlement. Keep independent comparisons in tests.
+
+### Three questions in every lesson
 
 1. **Factor signal** — freeze the score before looking at returns from the
    next entry close through the next switch. Only complete windows qualify.
 2. **Simplified trading** — compound the adjusted returns of the target
    weights. Apply each closing weight to the following return without fees, slippage or lot rounding.
 3. **End-to-end trading** — simulate whole units, cash, costs and distributions.
-   Use account NAV to measure the outcome after fees.
+   Use account Net Asset Value (NAV) to measure the outcome after fees.
 
 01 works through a single decision. In 02–04 each lesson repeats the full
 experiment from a fresh kernel. Compare the same row across lessons.
+
+### Reading the evidence
+
+Declare success criteria before showing results. Only consider a strategy
+a candidate for further validation when **all three stages** support it.
+Explain weak or missing evidence even when the final return is positive.
+The ETF examples ask whether mean rank correlation and the complete rule’s
+mean advantage are positive, whether exact weights beat equal weighting and
+whether the funded account still wins with no deeper maximum drawdown.
+A positive historical result alone cannot establish future performance.
+
+Use the same eligible basket at the same review frequency. Plot rotation
+and equal weight prominently, each individual buy-and-hold path lightly,
+and drawdowns only for rotation and equal weight. Include all funded paths
+in annual returns. Label shorter histories and leave unavailable years blank.
+BIL sets the GEM hurdle. Only SPY, ACWX and AGG are investable.
+China starts with three ETFs and adds the fourth after a complete lookback.
 
 ### Both ETF walkthroughs
 
@@ -35,7 +61,7 @@ decisions based on the prior close. Only retrospective scoring sees future retur
 ## Standalone reference boundary
 
 For GEM, 01 and 02 read Tiingo directly. In 03 and 04 the DAL plugin supplies
-prices and the native endpoint supplies distributions and splits. These live
+prices, distributions and splits together. Only 03 also makes a native control request per fund. These live
 requests produce no retained revision. The independent China 02 reads CNE directly. In 03 the native query supplies
 only the 02 control. China 03 and 04 read daily prices through the Joseph DAL
 CNE plugin. All three offer an explicit CNE backfill before the read.
@@ -50,7 +76,7 @@ Stop if any are missing. Never substitute sample data for a failed request.
 Use Python 3.12, Git and uv on Linux or macOS. Keep this entire Pilot checkout
 including `src`. Run from its root in a fresh directory. Environment names are
 local. Do not install the Pilot distribution alongside Mini because their DAL
-pins differ. The final GEM lesson imports the pure signal function from this checkout. The following commands use the public Mini cash batch review snapshot
+pins differ. Both final lessons import their signal functions from this checkout. The following commands use the public Mini cash batch review snapshot
 from [#70](https://github.com/hanzhichao2000/joseph-mini/pull/70).
 
 ```sh
@@ -58,7 +84,7 @@ uv venv --python 3.12 .venv-reference
 uv pip install --python .venv-reference/bin/python pandas pyarrow matplotlib ipykernel
 uv venv --python 3.12 .venv-guided
 uv pip install --python .venv-guided/bin/python pandas matplotlib ipykernel jupyterlab \
-  "git+https://github.com/hanzhichao2000/joseph-mini.git@021c420ba9f63f6921ebed313bdbc0c65afc9b23"
+  "git+https://github.com/hanzhichao2000/joseph-mini.git@b20c3f1dc44231d7d3fa86028a144436b30fc0aa"
 .venv-reference/bin/python -m ipykernel install --prefix="$PWD/.venv-guided" --name reference
 .venv-guided/bin/python -m ipykernel install --prefix="$PWD/.venv-guided" --name full
 .venv-guided/bin/jupyter lab notebooks/guided
