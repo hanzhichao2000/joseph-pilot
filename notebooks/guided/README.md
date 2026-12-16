@@ -87,8 +87,10 @@ uv venv --python 3.12 .venv-reference
 uv pip install --python .venv-reference/bin/python pandas pyarrow matplotlib ipykernel
 uv venv --python 3.12 .venv-guided
 uv pip install --python .venv-guided/bin/python pandas matplotlib ipykernel jupyterlab \
-  "git+https://github.com/hanzhichao2000/joseph-mini.git@cf079f4354bf4d8d545eb9323f491237ef9e4ee2"
-uv pip install --python .venv-guided/bin/python "git+https://github.com/hanzhichao2000/joseph-alpha.git@9ae8c445c563d8c2cdc87f30e360e4e781cf0722"
+  "git+https://github.com/hanzhichao2000/joseph-mini.git@173f4ecfa73077de4d7009644bcface5628f953d"
+uv pip install --python .venv-guided/bin/python "git+https://github.com/hanzhichao2000/joseph-alpha.git@3ec516c53947f856a901373337159ae88d3730ff"
+# The reviewed bar plugin extends the version installed with Mini.
+uv pip install --python .venv-guided/bin/python --no-deps "git+https://github.com/hanzhichao2000/joseph-trading-gw.git@ad045476ae087622dd78911b06870035dfc13199#subdirectory=plugins/bar"
 .venv-reference/bin/python -m ipykernel install --prefix="$PWD/.venv-guided" --name reference
 .venv-guided/bin/python -m ipykernel install --prefix="$PWD/.venv-guided" --name full
 .venv-guided/bin/jupyter lab notebooks/guided
@@ -104,6 +106,24 @@ Save each lesson after a fresh Run All. Publish only authorized summaries,
 annual returns, unit NAV and drawdown charts. Keep raw observations, individual
 fills and credentials outside Git. Record the Git commit and parameters for
 each replay. Mini supplies DAL `bba8aaaa347a1b9c3ee5d8a88629fd063060a9b8`.
+
+## How 05 assembles the account
+
+Run only trusted configurations. The command imports each module in
+`plugins`. Alpha supplies the factors, TopK and portfolio classes. Pilot
+registers GEM and prepares daily inputs. The trading gateway quotes net
+orders. Mini sizes whole units, settles cash and writes the daily results.
+
+Each lesson supports the source combination shown in its YAML. The DAL
+plugin supplies daily bars. Pilot uses exchange calendars and checks
+corporate actions against the configured source. China uses local notices
+and GEM receives actions with the Tiingo bars. Index names describe ETF
+exposure. All trades use the listed ETF symbols.
+
+To test friction, set `trading_gateway.execution_costs.commission_bp` to
+zero or change `slippage_bp` and rerun 05. The Fees column shows commissions.
+Slippage changes the execution price and therefore account P&L.
+The only supported timing here is the next session's close.
 
 ## Adapt the lesson
 

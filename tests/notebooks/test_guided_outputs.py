@@ -36,14 +36,27 @@ def test_guided_notebooks_save_executed_examples(market):
             assert '"batch", "--path-config"' in source and "cash_daily.json" in source
             assert "evaluate_factor" not in source and "evaluate_portfolio" not in source
             messages = "".join("".join(o.get("text", [])) for o in outputs)
-            assert (root / "batch.yaml").read_text().strip() in messages
+            config = (root / "batch.yaml").read_text().strip()
+            assert config in messages
+            for field in (
+                "plugins",
+                "dal",
+                "universe",
+                "factors",
+                "strategies",
+                "account",
+                "trading_gateway",
+            ):
+                assert f"\n{field}:" in config
+            assert "  execution_costs:" in config
+            assert "cash_plugin:" not in config and "market:" not in config
             text = "\n".join(tables)
             assert all(key in text for key in ("Net P&L", "Sharpe", "Calmar", "Equal weight"))
             if market == "china":
                 assert "Top2 inverse vol" in text
                 assert "main = strategies" in source
                 assert "chart(values, drawdowns, main)" in source
-                assert 'settings["alpha"]["strategies"]' in source
+                assert 'settings["strategies"]' in source
             assert funded[0] == funded[1]
             assert all(str(year) in text for year in range(2015, 2025))
             assert "<th>close</th>" not in str(outputs)
@@ -76,7 +89,9 @@ def test_guided_notebooks_save_executed_examples(market):
         if path.name.startswith("04"):
             assert "from joseph_alpha." in source
             if market == "china":
-                assert "positive_top_k(" in source and "inverse_volatility_weight(" in source
+                assert "TopK(" in source and "InverseVolatility(" in source
+                assert "rule.select(" in source and "portfolio.allocate(" in source
+                assert "CashBarGateway(" in source
             assert "from joseph_mini.experimental.analytics import" in source
             assert all(
                 call in source

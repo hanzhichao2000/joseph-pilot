@@ -1,18 +1,43 @@
-cash_plugin: guided_batch:build
-market: china
-provider: cnequity
 start: 2015-01-01
 end: 2024-12-31
-alpha:
-  universe: [510050.SH, 510300.SH, 510500.SH, 512100.SH]
-  momentum_sessions: 180
-  volatility_sessions: 60
-  review_sessions: 5
-  minimum_return: 0.0
-  strategies:
-    Top1: {k: 1, weighting: equal}
-    Top2 equal: {k: 2, weighting: equal}
-    Top2 inverse vol: {k: 2, weighting: inverse_volatility}
+plugins:
+  - joseph_alpha.components
+  - guided_batch
+  - joseph_trading_gw_bar.cash
+
+dal:
+  sources:
+    daily_bars: [cnequity]
+    trading_calendar: [exchange_calendars]
+    corporate_actions: [archived_notices]
+
+universe:
+  - {symbol: 510050.SH, name: ChinaAMC SSE 50 ETF, index: SSE 50}
+  - {symbol: 510300.SH, name: Huatai-PineBridge CSI 300 ETF, index: CSI 300}
+  - {symbol: 510500.SH, name: Southern CSI 500 ETF, index: CSI 500}
+  - {symbol: 512100.SH, name: Southern CSI 1000 ETF, index: CSI 1000}
+
+factors:  # exchange sessions
+  - {id: trend, klass: Momentum, params: {lookback: 180}}
+  - {id: risk, klass: Volatility, params: {lookback: 60}}
+
+strategies:
+  - id: Top1
+    klass: TopK
+    params: {factor: trend, k: 1, threshold: 0.0, rebalance_interval: 5}
+    portfolio: {klass: EqualWeight, params: {}}
+  - id: Top2 equal
+    klass: TopK
+    params: {factor: trend, k: 2, threshold: 0.0, rebalance_interval: 5}
+    portfolio: {klass: EqualWeight, params: {}}
+  - id: Top2 inverse vol
+    klass: TopK
+    params: {factor: trend, k: 2, threshold: 0.0, rebalance_interval: 5}
+    portfolio: {klass: InverseVolatility, params: {factor: risk}}
+
 account:
   initial_capital: 100000
-fee_bp: 5
+trading_gateway:
+  klass: CashBarGateway
+  params: {fill_timing: next_close}
+  execution_costs: {commission_bp: 5, slippage_bp: 0}

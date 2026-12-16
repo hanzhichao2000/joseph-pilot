@@ -33,15 +33,22 @@ Top1, Top2 equal and Top2 inverse vol share the same three tests in 02–04.
 Their funded results appear alongside equal weight in both panels and in
 the annual table in 02–05. The benchmark includes all eligible funds.
 
-In [batch.yaml](batch.yaml), `alpha.universe` sets the eligible symbols and
-their tie order within this dataset. `minimum_return` is an exclusive cutoff
-in decimal units. The two lookbacks and review interval count exchange sessions.
-Each entry under `alpha.strategies` creates an account. Its label controls
-display only. Set `k` to the maximum number of holdings and `weighting` to
-`equal` or `inverse_volatility`. For example, add this entry and rerun 05.
+In [batch.yaml](batch.yaml), `universe` lists eligible symbols and their
+tie order. Each `strategies` entry creates an independent account. Its ID
+labels the report. `TopK` selects up to `k` funds strictly above `threshold`
+in decimal units. The factor lookbacks and review interval count exchange
+sessions. All accounts share one trend factor and review schedule so the
+equal-weight benchmark remains comparable. The risk window must fit within
+the momentum window.
+
+To try Top3, append this item under `strategies` and rerun 05. The Python
+experiment in 04 keeps the original three strategies.
 
 ```yaml
-    Top3 equal: {k: 3, weighting: equal}
+  - id: Top3 equal
+    klass: TopK
+    params: {factor: trend, k: 3, threshold: 0.0, rebalance_interval: 5}
+    portfolio: {klass: EqualWeight, params: {}}
 ```
 
 ## Reproduce the decade
