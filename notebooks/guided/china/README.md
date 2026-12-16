@@ -1,0 +1,11 @@
+# Synthetic ETF walkthrough
+
+Follow [environment setup](../README.md) and read [the source notes](SOURCE.md).
+The 2019-12-31 start provides warm-up for the first 2020-12-31 signal.
+Replay 2021–2025 with fictional weekdays and 100,000 starting capital.
+Use 5 bp per side, then compare 0, 5, 10 and 20 bp.
+
+1. [Hand calculation](01_strategy_idea.ipynb) · reference kernel
+2. [Independent cash book](02_independent_replication.ipynb) · reference kernel
+3. [DAL transport](03_joseph_dal.ipynb) · full kernel
+4. [Mini and Copilot reconciliation](04_joseph_full.ipynb) · full kernel
