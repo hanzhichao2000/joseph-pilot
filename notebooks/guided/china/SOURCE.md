@@ -10,4 +10,5 @@ The 180-session teaching horizon follows the
 [existing tutorial](../../book-examples/antonacci-dual-momentum-investing/chapter-08-cn-etf-momentum-tutorial/SOURCE.md).
 The single-ETF comparator here simplifies its equal-weight benchmark.
 The separate 120-session horizon is not used. The example assumes whole
-shares, no board lots, taxes or trading restrictions and immediate settlement.
+shares, no board lots, taxes or trading restrictions and immediate trade settlement.
+Local dividends accrue on the ex-date and become spendable on the payment date.

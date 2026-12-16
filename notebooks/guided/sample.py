@@ -45,15 +45,29 @@ def fixture(case):
     return pd.concat(frames).set_index(["date", "symbol"]).sort_index()
 
 
+def window(frame, case):
+    validate(frame, case)
+    if "calendar" in frame.attrs:
+        return pd.DatetimeIndex(frame.attrs["calendar"]), 181
+    return DATES, START
+
+
 def validate(frame, case):
-    expected = pd.MultiIndex.from_product([DATES, sorted(POOLS[case])], names=["date", "symbol"])
+    local = "calendar" in frame.attrs
+    dates = pd.DatetimeIndex(frame.attrs["calendar"]) if local else DATES
+    expected = pd.MultiIndex.from_product([dates, sorted(POOLS[case])], names=["date", "symbol"])
     if not frame.index.is_unique:
         raise ValueError("Duplicate date/symbol. Resolve competing rows at source.")
     if not frame.index.equals(expected):
         raise ValueError("Check universe mapping, sorted dates and gaps including warm-up.")
     if (
-        list(frame) != ["close", "total", "dividend", "split"]
-        or not np.isfinite(frame.values).all()
+        set(frame)
+        != (
+            {"close", "total", "dividend", "split", "payment"}
+            if local
+            else {"close", "total", "dividend", "split"}
+        )
+        or not np.isfinite(frame.drop(columns="payment", errors="ignore").values).all()
     ):
         raise ValueError("Restore all finite price and action fields.")
     if (
@@ -64,6 +78,8 @@ def validate(frame, case):
         raise ValueError("Check raw prices, total returns and actions.")
     prior = frame.groupby(level=1).shift()
     implied = (frame.close * frame.split + frame.dividend) / prior.close
+    if local:
+        implied = frame.close / (prior.close - frame.dividend)
     if not np.allclose(implied, frame.total / prior.total, equal_nan=True, rtol=0, atol=1e-12):
         raise ValueError("Conflicting prices and corporate actions. Reconcile before replay.")
 

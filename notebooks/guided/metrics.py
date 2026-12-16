@@ -2,14 +2,12 @@
 
 import numpy as np
 import pandas as pd
-from joseph_copilot.strategy import evaluate_nav
 from sample import CAPITAL
 
 
-def compare_metrics(ledger):
+def compare_metrics(ledger, result):
     """Check calendar CAGR, 252-session sample risk and zero-rate ratios."""
     nav = ledger.nav
-    result = evaluate_nav(nav / CAPITAL)
     previous = nav.shift(fill_value=CAPITAL)
     returns = nav / previous - 1
     span = (nav.index[-1] - nav.index[0]).days + 1
@@ -34,7 +32,7 @@ def compare_metrics(ledger):
 
     # All buys start a new holding. Infer its value from closing equity, then
     # recover gross proceeds from cash movements, including both side costs.
-    bought = (nav - ledger.cash).where(ledger.bought > 0, 0)
+    bought = (nav - ledger.cash - ledger.receivable).where(ledger.bought > 0, 0)
     delta = ledger.cash - ledger.cash.shift(fill_value=CAPITAL)
     sold = delta + bought + ledger.fee + ledger.slippage - ledger.dividend
     gross = (ledger.sale + ledger.purchase) / previous
