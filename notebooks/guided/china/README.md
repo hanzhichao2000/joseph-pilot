@@ -7,13 +7,13 @@ Use 5 bp per side, then compare 0, 5, 10 and 20 bp.
 
 1. [Hand calculation](01_strategy_idea.ipynb) · reference kernel
 2. [Independent cash book](02_independent_replication.ipynb) · reference kernel
-3. [DAL transport](03_joseph_dal.ipynb) · full kernel
-4. [Mini and Copilot reconciliation](04_joseph_full.ipynb) · full kernel
+3. [Read daily prices with Joseph DAL](03_joseph_dal.ipynb) · full kernel
+4. [Joseph backtest and Joseph Copilot report](04_joseph_full.ipynb) · full kernel
 
 ## Local diagnostic
 
 Use an authorized, pinned daily export for the four ETFs in SOURCE.md.
-Check storage and display rights first. Keep data, settings and executed
+Check storage and display rights first. Keep local data, settings and locally executed
 copies outside Git. Use only a reviewed window without unit changes, with
 complete trading sessions and record dates immediately before ex-dates.
 This exercise assumes fills at positive-volume raw closes and cannot

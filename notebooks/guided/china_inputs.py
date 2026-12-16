@@ -116,15 +116,21 @@ def load(*, dal):
     return verified(root) if dal else independent(root)
 
 
-def lesson(mode, *, dal):
-    from sample import dal_sample, fixture
-
+def check_mode(mode):
     keys = ("PILOT_ETF_DAL_ROOT", "PILOT_ETF_DAL_REVISION_ID", "ETF_RECEIPT_SHA256")
     if mode == "local":
         if not all(os.environ.get(key) for key in keys):
             raise ValueError("Set the three local input variables in china/README.md.")
-        return load(dal=dal)
+        return
     if mode != "synthetic" or any(key in os.environ for key in keys):
         raise ValueError("Select local mode or clear local settings for the synthetic lesson.")
     print("Synthetic weekdays only")
+
+
+def lesson(mode, *, dal):
+    from sample import dal_sample, fixture
+
+    check_mode(mode)
+    if mode == "local":
+        return load(dal=dal)
     return dal_sample("china") if dal else fixture("china")

@@ -84,9 +84,8 @@ def validate(frame, case):
         raise ValueError("Conflicting prices and corporate actions. Reconcile before replay.")
 
 
-def dal_sample(case):
+def write_sample(root, case):
     from joseph_api import RevisionFile, RevisionRecord
-    from joseph_dal.verify import admit_receipt_file
 
     data = fixture(case).to_csv().encode()
     digest = hashlib.sha256(data).hexdigest()
@@ -99,10 +98,17 @@ def dal_sample(case):
         files=files,
         content_digest=RevisionRecord.compute_content_digest("daily", "1", "synthetic", files),
     )
+    (root / "daily.csv").write_bytes(data)
+    (root / "receipt").write_text(pin.to_json())
+    return pin
+
+
+def dal_sample(case):
+    from joseph_dal.verify import admit_receipt_file
+
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        (root / "daily.csv").write_bytes(data)
-        (root / "receipt").write_text(pin.to_json())
+        pin = write_sample(root, case)
         raw = admit_receipt_file(root, "receipt", pin=pin).read_bytes("daily.csv")
     frame = pd.read_csv(
         io.BytesIO(raw),
@@ -110,5 +116,5 @@ def dal_sample(case):
         index_col=["date", "symbol"],
     )
     validate(frame, case)
-    print("Synthetic DAL revision", digest, len(frame), "rows")
+    print("Synthetic DAL revision", pin.revision_id, len(frame), "rows")
     return frame
