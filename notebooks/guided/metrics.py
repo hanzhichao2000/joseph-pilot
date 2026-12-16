@@ -5,7 +5,7 @@ import pandas as pd
 from sample import CAPITAL
 
 
-def compare_metrics(ledger, result):
+def performance(ledger):
     """Check calendar CAGR, 252-session sample risk and zero-rate ratios."""
     nav = ledger.nav
     previous = nav.shift(fill_value=CAPITAL)
@@ -24,9 +24,16 @@ def compare_metrics(ledger, result):
         "sharpe": returns.mean() * 252 / vol if vol > 0 else np.nan,
         "calmar": cagr / -worst if worst < 0 else np.nan,
     }
-    other = {name: result.metrics.at[0, name] for name in manual}
     annual = (1 + returns).groupby(nav.index.year).prod() - 1
     manual.update({f"return {year}": value for year, value in annual.items()})
+    return manual
+
+
+def compare_metrics(ledger, result):
+    nav = ledger.nav
+    previous = nav.shift(fill_value=CAPITAL)
+    manual = performance(ledger)
+    other = {name: result.metrics.at[0, name] for name in manual if not name.startswith("return ")}
     other.update({f"return {row.year}": row.total for row in result.annual.itertuples()})
     table = pd.DataFrame({"independent": manual, "comparison": other, "source": "Copilot"})
 

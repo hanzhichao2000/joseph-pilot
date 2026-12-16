@@ -39,8 +39,10 @@ uv pip install --python .venv-guided/bin/python matplotlib ipykernel jupyterlab 
 Open a strategy folder, select **reference** for 01 and 02, **full** for 03
 and 04. Restart Kernel and Run All separately in each notebook. Start kernels
 in the notebook's directory. Synthetic mode needs no prior output or downloaded data.
-Save each published notebook with all synthetic outputs after a fresh Run All.
-Keep local market data and its executed outputs outside Git. Record `git rev-parse HEAD`, the printed synthetic
+Save each lesson after a fresh Run All. China 02 and 03 require the extra
+[ten-year setup](china/README.md). Publish only authorized summaries, annual
+returns, unit NAV and drawdown charts. Keep raw observations, individual
+fills and credentials outside Git. Record `git rev-parse HEAD`, the printed synthetic
 digest and parameter cells before comparing runs. Mini supplies DAL
 `bba8aaaa347a1b9c3ee5d8a88629fd063060a9b8`. The digest identifies generated
 bytes for this run. It does not certify a vendor or a historical snapshot.

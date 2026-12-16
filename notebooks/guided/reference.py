@@ -9,7 +9,7 @@ from sample import CAPITAL, POOLS, window
 def signals(frame, case, months, dates, start, interval):
     levels = frame.total.unstack()[POOLS[case]]
     if case == "china":
-        scores = levels.pct_change(180).iloc[start - 1 : -1 : interval]
+        scores = levels.pct_change(180, fill_method=None).iloc[start - 1 : -1 : interval]
         return scores.idxmax(axis=1).where(scores.max(axis=1) > 0, "")
     ends = levels.groupby(dates.to_period("M")).tail(1)
     scores = ends.pct_change(months).loc["2020-12":].iloc[:-1]
@@ -18,7 +18,15 @@ def signals(frame, case, months, dates, start, interval):
 
 
 def run(frame, case, months=12, bp=5, benchmark=False, interval=5):
-    dates, start = window(frame, case)
+    if case == "china" and "tradable" in frame:
+        from china_history import FIRST
+
+        dates = frame.index.unique("date")
+        start = dates.searchsorted(FIRST)
+        if start < 181 or start == len(dates):
+            raise ValueError("Insufficient warm-up or missing evaluation window.")
+    else:
+        dates, start = window(frame, case)
     if months not in (6, 12):
         raise ValueError("Use 12 months or the exploratory 6 months.")
     orders = signals(frame, case, months, dates, start, interval).to_dict()
@@ -41,9 +49,17 @@ def run(frame, case, months=12, bp=5, benchmark=False, interval=5):
         receivable = sum((amount for _, amount in pending), 0.0)
         cash += income
         if held:
-            units *= int(bars.at[held, "split"])
+            ratio = bars.at[held, "split"]
+            if ratio != 1:
+                up = "round_up" in bars and bars.at[held, "round_up"]
+                units = math.ceil(units * ratio) if up else math.floor(units * ratio)
+                if not units:
+                    held = ""
         sale = purchase = sold = bought = 0
-        if target != held:
+        blocked = "tradable" in bars and any(
+            s and not bars.at[s, "tradable"] for s in (held, target)
+        )
+        if target != held and not blocked:
             if held:
                 sold = units
                 sale = sold * bars.at[held, "close"]

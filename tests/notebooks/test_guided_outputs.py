@@ -1,4 +1,4 @@
-"""Readers should see a complete generated example without starting a kernel."""
+"""Readers should see a complete example without starting a kernel."""
 
 import json
 from pathlib import Path
@@ -18,6 +18,12 @@ def test_guided_notebooks_save_executed_examples(market):
         outputs = [out for cell in code for out in cell["outputs"]]
         assert all(out["output_type"] != "error" for out in outputs), path
         assert any("image/png" in out.get("data", {}) for out in outputs), path
-        if market == "china":
+        if market == "china" and path.name.startswith(("02", "03")):
+            text = "".join("".join(o.get("data", {}).get("text/plain", [])) for o in outputs)
+            assert all(key in text for key in ("Sharpe", "Calmar", "Buy and hold")), path
+            assert all(str(year) in text for year in range(2015, 2025)), path
+            assert "synthetic" not in json.dumps(cells).lower(), path
+            assert not any("trade_date" in str(o.get("data", {}).get("text/html")) for o in outputs)
+        elif market == "china":
             assert 'mode = "synthetic"' in "".join(code[0]["source"]), path
             assert "Synthetic weekdays only" in "".join(code[0]["outputs"][0]["text"]), path

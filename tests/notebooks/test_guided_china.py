@@ -49,19 +49,46 @@ def test_warmup_and_deferred_income(inputs):
         inputs.panel(frame.copy(), dates[:181], [])
 
 
-def test_native_read_requires_explicit_config_and_matching_universe(inputs, monkeypatch):
-    import json
+def test_late_listing_needs_181_closes(inputs):
+    from reference import signals
 
-    monkeypatch.delenv("CNE_CONFIG", raising=False)
-    with pytest.raises(ValueError, match="CNE_CONFIG"):
-        inputs.check_mode("cne")
-    request = {"symbols": inputs.POOLS["china"], "start": "2024-01-02", "end": "2025-01-02"}
-    monkeypatch.setattr(
-        inputs,
-        "snapshot_reader",
-        lambda root: lambda name: json.dumps({"source_receipt": {"request": request}}),
+    dates = pd.bdate_range("2015-01-01", periods=365)
+    symbols = inputs.POOLS["china"]
+    levels = pd.DataFrame(100.0, index=dates, columns=symbols)
+    levels.iloc[:182, -1] = float("nan")
+    levels.iloc[182:, -1] = range(100, 283)
+    decisions = signals(levels.stack().to_frame("total"), "china", 12, dates, 181, 1)
+    assert decisions.loc[dates[361]] == ""
+    assert decisions.loc[dates[362]] == symbols[-1]
+
+
+@pytest.mark.parametrize("round_up,expected", [(True, 4), (False, 3)])
+def test_blocked_switch_and_conversion(inputs, monkeypatch, round_up, expected):
+    import reference
+
+    dates = pd.bdate_range(end="2015-01-05", periods=184)
+    a, b = inputs.POOLS["china"][:2]
+    index = pd.MultiIndex.from_product([dates, [a, b]], names=["date", "symbol"])
+    frame = pd.DataFrame(
+        {"close": 10000, "dividend": 0, "split": 1.0, "tradable": True, "round_up": round_up},
+        index=index,
     )
-    assert inputs.cne_window(None) == ("2024-01-02", "2025-01-02")
-    request["symbols"] = request["symbols"][:-1]
-    with pytest.raises(ValueError, match="universe"):
-        inputs.cne_window(None)
+    frame.loc[(dates[-2], a), "tradable"] = False
+    frame.loc[(dates[-1], a), "split"] = 0.36555
+    orders = pd.Series([a, b], index=dates[-4:-2])
+    monkeypatch.setattr(reference, "signals", lambda *args: orders)
+    ledger = reference.run(frame, "china", bp=0)
+    assert ledger.symbol.tolist() == [a, a, a]
+    assert ledger.shares.tolist() == [10, 10, expected]
+    assert ledger.sold.sum() == 0
+
+
+def test_performance_includes_first_fee_and_uses_zero_rate(inputs):
+    from metrics import performance
+
+    nav = pd.Series([99000, 100980], index=pd.to_datetime(["2015-01-05", "2015-01-06"]))
+    result = performance(nav.to_frame("nav"))
+    assert result["return 2015"] == pytest.approx(0.0098)
+    assert result["max_drawdown"] == pytest.approx(-0.01)
+    assert result["sharpe"] == pytest.approx(0.005 / pd.Series([-0.01, 0.02]).std() * 252**0.5)
+    assert result["calmar"] == pytest.approx(result["cagr"] / 0.01)

@@ -1,117 +1,88 @@
-# China ETF walkthrough
+# China ETF rotation
 
-Follow [environment setup](../README.md) and read [the source notes](SOURCE.md).
-In synthetic mode the 2019-12-31 start provides warm-up for the first 2020-12-31 signal.
-Replay 2021–2025 with fictional weekdays and 100,000 starting capital.
-Use 5 bp per side, then compare 0, 5, 10 and 20 bp.
+[02 · Native replication](02_independent_replication.ipynb) and
+[03 · Joseph DAL experiment](03_joseph_dal.ipynb) each cover 2015–2024 with
+2014 warm-up. Open either notebook for the saved after-cost summary, yearly
+returns, unit NAV and drawdown. Each runs independently. 03 uses the same
+pandas cash model to isolate the reader change and Joseph Copilot to verify
+the evaluation. Read the [sources and assumptions](SOURCE.md) first.
 
-1. [Hand calculation](01_strategy_idea.ipynb) · reference kernel
-2. [Independent cash book](02_independent_replication.ipynb) · reference kernel
-3. [Read daily prices with Joseph DAL](03_joseph_dal.ipynb) · full kernel
-4. [Joseph backtest and Joseph Copilot report](04_joseph_full.ipynb) · full kernel
+[01 · Hand calculation](01_strategy_idea.ipynb) and
+[04 · Joseph cash engine](04_joseph_full.ipynb) remain separate lessons
+using generated weekdays by default. Their results cannot be compared
+directly with the decade experiment. The cash engine in 04 supports integer
+forward splits. The decade includes fractional unit conversions.
 
-## Local inputs for 02 and 03
+## Reproduce the decade
 
-Use an authorized, pinned daily export for the four ETFs in SOURCE.md.
-Check storage and display rights first. Keep local data, settings and locally executed
-copies outside Git. Use only a reviewed window without unit changes, with
-complete trading sessions and record dates immediately before ex-dates.
-This exercise assumes fills at positive-volume raw closes and cannot
-establish what data was available at each historical decision.
-
-Before starting Jupyter, set these variables from your trusted receipt and
-export location. For offline replay set `mode = "local"`. To return to
-generated data, clear all three settings and select `"synthetic"`.
-
-* `PILOT_ETF_DAL_ROOT` points to the directory containing the revision.
-* `PILOT_ETF_DAL_REVISION_ID` pins its expected identity.
-* `ETF_RECEIPT_SHA256` pins the bytes of `etf_daily_inputs.revision.json`.
-
-## Native prices and Joseph DAL
-
-The published charts use generated prices. For the online experiment use a
-dedicated lake and the three trusted settings above. The supporting bundle
-provides the universe, window, exchange calendar and reviewed dividend terms.
-Only daily prices are downloaded. Both paths reconstruct total returns using
-the same events. A shared source error could affect both results.
-
-After the [base setup](../README.md), install CNE in both kernels and the
-matching DAL plugin in the full kernel. Use an authorized plugin installation.
-From the checkout root, create a new local directory outside Git.
+Follow the [base environment setup](../README.md). Use Python 3.12 and the
+reference kernel for 02, full kernel for 03. Install CNE and the calendar
+in both, and the matching authorized plugin in the full kernel.
 
 ```sh
-uv pip install --python .venv-reference/bin/python 'cnequity==0.25.0'
-uv pip install --python .venv-guided/bin/python 'cnequity==0.25.0' \
+uv pip install --python .venv-reference/bin/python 'cnequity==0.25.0' 'exchange-calendars==4.13.4'
+uv pip install --python .venv-guided/bin/python 'cnequity==0.25.0' 'exchange-calendars==4.13.4' \
   'git+https://github.com/hanzhichao2000/joseph-dal.git@bba8aaaa347a1b9c3ee5d8a88629fd063060a9b8#subdirectory=providers/cnequity'
+```
+
+For an existing dedicated CNE lake set `CNE_CONFIG` to its absolute config
+path and `ETF_EVENTS` to a protected directory with the four distribution
+pages named by six-digit ticker, e.g. `510050.html`. Retain the same files
+and daily revision for both runs. Keep all inputs outside Git.
+
+For a fresh run first set `ETF_INSTRUMENTS` to an authorized native CNE
+instruments Parquet file with the four listed ETFs and their listing dates.
+The following creates a dedicated lake with only reference data. It never
+initializes a market-wide download. Run from the checkout root.
+
+```sh
 umask 077
 work=$(mktemp -d "$HOME/etf-lesson.XXXXXXXX")
-export CNE_CONFIG="$work/config.toml"
+export CNE_CONFIG="$work/config.toml" ETF_EVENTS="$work/events"
 .venv-reference/bin/cne config create --config "$CNE_CONFIG" --data-root "$work/lake"
 PYTHONPATH=notebooks/guided .venv-reference/bin/python - <<'PY'
 import os
 from pathlib import Path
-
+import exchange_calendars as xc
+import pandas as pd
 import polars as pl
 from cnequity.config import load_config
+from cnequity.domain.schemas import with_provenance
 from cnequity.storage.lake_write import publish_frames
 from cnequity.storage.layout import init_data_layout
-from china_inputs import snapshot_reader
+from china_history import SYMBOLS, START, END
 
 cfg = load_config(Path(os.environ["CNE_CONFIG"]))
 if cfg.data_root.exists():
     raise ValueError("Use a new teaching lake.")
-read = snapshot_reader(Path(os.environ["PILOT_ETF_DAL_ROOT"]))
-frames = {
-    "instruments": pl.read_parquet(read("instruments.parquet")),
-    "trading_calendar": pl.read_parquet(read("trading-calendar.parquet")),
-}
+instruments = pl.read_parquet(os.environ["ETF_INSTRUMENTS"]).filter(pl.col("symbol").is_in(SYMBOLS))
+if sorted(instruments["symbol"].to_list()) != sorted(SYMBOLS):
+    raise ValueError("Check the ETF instrument list.")
+sessions = xc.get_calendar("XSHG", start=START, end=END).sessions
+days = pd.date_range(START, END)
+calendar = pl.DataFrame({"trade_date": days.date.tolist(), "is_trading": days.isin(sessions)})
+frames = {"instruments": instruments, "trading_calendar": with_provenance(
+    calendar, source="exchange_calendars", data_version=xc.__version__)}
 init_data_layout(cfg)
-publish_frames(cfg, frames, run_id="etf-reference", message="Reviewed instruments and calendar")
-PY
-.venv-guided/bin/jupyter lab notebooks/guided
-```
-
-1. In 02 select `mode = "cne"` and `download = True` to backfill four daily
-   series. The native query prints the resulting revision. Check row counts,
-   dates and the first fill. Keep this lake unchanged for comparison.
-2. In 03 select `mode = "cne"` with `download = False`. The plugin invokes
-   the CNE storage export, then DAL verifies the receipt and files. The
-   revision after `daily_bars@lake:` should match 02. To start from 03
-   on a newly prepared lake, enable its download cell first.
-3. Compare the two ledgers and NAV gap. 03 repeats the native read and stops
-   if the daily version changes within the experiment. Use 04 separately
-   with its supported offline inputs to compare trading engines.
-
-## Offline comparison
-
-01 and 02 read raw files directly in the reference kernel. 02 compounds
-close divided by (previous close minus ex-date cash per share). 03 and 04
-read the verified DAL revision. 03 repeats the independent read and compares its result with the
-supplied adjusted series normalized to one. Both readers use one export,
-so they cannot detect errors common to the underlying source.
-
-To compare both readers separately, run from this checkout's root in the
-full environment with the same settings. No output files are required.
-
-```sh
-PYTHONPATH=notebooks/guided:src .venv-guided/bin/python - <<'PY'
-from china_inputs import lesson
-from compare import compare
-from reference import run
-from replay import run_full
-
-raw = lesson("local", dal=False)
-verified = lesson("local", dal=True)
-compare(raw, verified, 1e-12)
-for bp in (0, 5, 10, 20):
-    control = run(verified, "china", bp=bp)
-    compare(run(raw, "china", bp=bp), control)
-    compare(control, run_full(verified, "china", bp=bp))
+publish_frames(cfg, frames, run_id="etf-decade", message="ETF instruments and XSHG calendar")
 PY
 ```
 
-Allow 181 closes for the first 180-session signal. Replay from session 182
-through the last complete close. Compare exact dates, symbols and share
-counts, with absolute tolerances of 1e-12 for prices, 1e-7 for ledger
-amounts and 1e-10 for metrics. Try changing `interval` from 5 to 10 sessions
-in 02–04. Keep the lookback unchanged and compare decision counts.
+Start Jupyter from the same shell. Set `download = True` in the first
+notebook you run only after confirming download, storage and display rights.
+CNE backfills daily prices. The distribution pages are downloaded separately.
+The DAL plugin exports from the populated lake. Set `download = False` for
+the second notebook and repeats. A partial status requires checking the
+exact session grid. Unexpected gaps stop the calculation.
+
+Inspect `result.receipt` locally for native revision identity. 03 checks the
+plugin revision against its independent native control and compares both
+accounts daily. The input tolerance is 1e-12, money 1e-7 and metrics 1e-10,
+all absolute. Verify the same calendar, distributions and revisions before
+attributing a difference to the reader. A new download may change past data.
+
+## Optional short-window replay in 01 and 04
+
+Use a reviewed ETF bundle without unit changes. Set `PILOT_ETF_DAL_ROOT`,
+`PILOT_ETF_DAL_REVISION_ID` and `ETF_RECEIPT_SHA256` from the trusted
+revision, then select `mode = "local"`. Clear all three for generated runs.
