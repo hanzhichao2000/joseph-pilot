@@ -3,15 +3,16 @@
 [01 · Hand calculation](01_strategy_idea.ipynb) illustrates one decision on
 generated weekdays by default. Its prices and dates differ from the decade.
 
-Run the same 2015–2024 experiment with 2014 warm-up in three ways.
+Run the same 2015–2024 experiment with 2014 warm-up in four ways.
 
 | Lesson | What changes | What to check |
 |---|---|---|
 | [02 · Native replication](02_independent_replication.ipynb) | Direct CNE read and pandas | Factor ranking, target weights and account P&L |
 | [03 · Joseph DAL](03_joseph_dal.ipynb) | CNE plugin and pandas | Native vs. verified inputs, every signal and daily account |
 | [04 · Joseph Mini](04_joseph_full.ipynb) | Mini experimental analytics and cash settlement | Rank IC, ideal weights, trades and after-fee performance |
+| [05 · Joseph Batch](05_joseph_batch.ipynb) | Inspect [batch.yaml](batch.yaml) and run the installed CLI | Funded P&L for Top1, both Top2 variants and benchmarks |
 
-Follow the same three questions in order.
+Follow three questions in 02–04. In 05 examine only the final accounts.
 
 1. **Signal** — do the momentum ranks predict returns after the next close?
 2. **Simplified trading** — how much do the ideal weights earn? Use fractional
@@ -30,13 +31,13 @@ drawdowns. Read the [sources and assumptions](SOURCE.md) first.
 ## Reproduce the decade
 
 Follow the [base environment setup](../README.md). Use Python 3.12 and the
-reference kernel for 02, full kernel for 03 and 04. Install CNE and the calendar
+reference kernel for 02, full kernel for 03–05. Install CNE and the calendar
 in both, and the matching authorized plugin in the full kernel.
 
 ```sh
 uv pip install --python .venv-reference/bin/python 'cnequity==0.25.0' 'exchange-calendars==4.13.4'
 uv pip install --python .venv-guided/bin/python 'cnequity==0.25.0' 'exchange-calendars==4.13.4' \
-  'git+https://github.com/hanzhichao2000/joseph-dal.git@bba8aaaa347a1b9c3ee5d8a88629fd063060a9b8#subdirectory=providers/cnequity'
+  'git+https://github.com/hanzhichao2000/joseph-dal.git@a540673f469c7b9059ebca5a83255f104f3d2218#subdirectory=providers/cnequity'
 ```
 
 For an existing dedicated CNE lake set `CNE_CONFIG` to its absolute config
@@ -85,7 +86,7 @@ PY
 Start Jupyter from the same shell. Set `download = True` in the first
 notebook you run only after confirming download, storage and display rights.
 CNE backfills daily prices. The distribution pages are downloaded separately.
-The DAL plugin exports from the populated lake. Set `download = False` for
+The DAL plugin exports missing ranges from the populated lake into a verified local cache. Set `download = False` for
 subsequent notebooks and repeats. A partial status requires checking the
 exact session grid. Unexpected gaps stop the calculation.
 
@@ -116,3 +117,12 @@ from replay import run_full
 bars = lesson("local", dal=True)
 compare(run(bars, "china"), run_full(bars, "china"))
 ```
+
+
+## Batch replay
+
+Run 05 in the full kernel after installing the provider. The notebook
+passes the guided folder and Pilot source on the child process import path.
+The plugin reads input once for all accounts. The cash engine writes daily
+equity, cash, receivables and fees to a temporary `cash_daily.json`. Only
+aggregate reports and charts are saved in the notebook.

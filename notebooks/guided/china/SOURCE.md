@@ -13,7 +13,7 @@ The separate 120-session horizon is not used. The example assumes whole
 shares, immediate settlement, no board lots or taxes, and no trading during suspensions.
 Local dividends accrue on the ex-date and become spendable on the payment date.
 
-## 2015–2024 experiment in 02 through 04
+## 2015–2024 experiment in 02 through 05
 
 The four names are a retrospective teaching selection. CNE 0.25.0 supplied
 unadjusted daily bars. The Shanghai calendar uses XSHG in exchange-calendars
@@ -40,7 +40,15 @@ even when the account owns no shares.
 | 510500 | 2022-08-29 | [1.14539, up](https://www.sse.com.cn/disclosure/fund/announcement/c/new/2022-08-23/510500_20220823_1_aMMa3ZNB.pdf) | None |
 | 512100 | 2022-09-05 | [0.36555, up](https://www.sse.com.cn/disclosure/fund/announcement/c/new/2022-09-05/512100_20220905_1_UJdHwEYe.pdf) | September 2 |
 
-All three lessons share the events and timing assumptions. Lessons 02 and 03
+Lessons 02–05 share the events and timing assumptions. Lessons 02 and 03
 share a pandas cash simulation to isolate transport. Lesson 04 uses Mini
 for settlement and its experimental analytics for factor, portfolio and NAV evaluation. Historical data availability
 at each decision and actual closing execution remain unverified.
+
+
+In 04 and 05, keep the positive Top1 baseline and compare two exploratory
+Top2 portfolios. Rank the same 180-session total returns. Split equally or
+weight by inverse sample standard deviation of the prior 60 daily total returns.
+If one qualifies use that fund alone. If none qualify hold cash. A repeated
+single holding stays unchanged. Two-fund portfolios rebalance every five
+sessions. These variations are teaching choices, not published GEM parameters.

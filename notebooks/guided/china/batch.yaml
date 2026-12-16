@@ -1,0 +1,13 @@
+cash_plugin: guided_batch:build
+market: china
+provider: cnequity
+start: 2015-01-01
+end: 2024-12-31
+alpha:
+  portfolios: [Rotation, Top2 equal, Top2 inverse vol]
+  momentum_sessions: 180
+  volatility_sessions: 60
+  review_sessions: 5
+account:
+  initial_capital: 100000
+fee_bp: 5

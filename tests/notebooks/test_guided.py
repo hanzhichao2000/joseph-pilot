@@ -15,7 +15,7 @@ def test_lesson(case, monkeypatch):
     from sample import dal_sample, fixture, validate
 
     paths = sorted((ROOT / case).glob("*.ipynb"))
-    assert [p.name[:2] for p in paths] == ["01", "02", "03", "04"]
+    assert [p.name[:2] for p in paths] == ["01", "02", "03", "04", "05"]
     for path in paths:
         nbformat.validate(nbformat.read(path, 4))
     source = (ROOT / case / "SOURCE.md").read_text()

@@ -20,7 +20,7 @@ Use the XNYS calendar from exchange-calendars 4.13.4 as the common US
 session grid. The [Tiingo daily endpoint](https://www.tiingo.com/documentation/end-of-day)
 provides adjusted closes for momentum and ideal returns, raw closes for
 settlement, and cash distributions and split factors for action checks.
-The [plugin](https://github.com/hanzhichao2000/joseph-dal/blob/43d17f17ea8b267f077a56299c7baab467bee621/providers/tiingo/README.md)
+The [plugin](https://github.com/hanzhichao2000/joseph-dal/blob/a540673f469c7b9059ebca5a83255f104f3d2218/providers/tiingo/README.md)
 supplies prices and actions in memory via `include_actions=True`.
 
 Freeze the signal at the last session of each month. Trade at the following

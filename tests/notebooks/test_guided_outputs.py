@@ -10,9 +10,11 @@ import pytest
 def test_guided_notebooks_save_executed_examples(market):
     root = Path(__file__).resolve().parents[2] / "notebooks/guided" / market
     paths = sorted(root.glob("*.ipynb"))
-    assert [p.name[:2] for p in paths] == ["01", "02", "03", "04"]
+    assert [p.name[:2] for p in paths] == ["01", "02", "03", "04", "05"]
     reconciliations = []
     reports = []
+    funded = []
+    variant_returns = []
     for path in paths:
         cells = json.loads(path.read_text())["cells"]
         code = [cell for cell in cells if cell["cell_type"] == "code"]
@@ -21,6 +23,31 @@ def test_guided_notebooks_save_executed_examples(market):
         assert all(out["output_type"] != "error" for out in outputs), path
         assert any("image/png" in out.get("data", {}) for out in outputs), path
         tables = ["".join(o.get("data", {}).get("text/plain", [])) for o in outputs]
+        if path.name.startswith(("04", "05")):
+            # Compare daily-account reports in the saved Python and CLI runs.
+            rows = [
+                line.split()[3:]
+                for text in tables
+                for line in text.splitlines()
+                if line.startswith("Total return (%)")
+            ]
+            funded.append(rows[-1])
+        if path.name.startswith("05"):
+            source = "".join("".join(cell["source"]) for cell in code)
+            assert '"batch", "--path-config"' in source and "cash_daily.json" in source
+            assert "evaluate_factor" not in source and "evaluate_portfolio" not in source
+            messages = "".join("".join(o.get("text", [])) for o in outputs)
+            assert (root / "batch.yaml").read_text().strip() in messages
+            text = "\n".join(tables)
+            assert all(key in text for key in ("Net P&L", "Sharpe", "Calmar", "Equal weight"))
+            if market == "china":
+                assert "Top2 inverse vol" in text
+                assert funded[-1][1:3] == variant_returns
+                del funded[-1][1:3]
+            assert funded[0] == funded[1]
+            assert all(str(year) in text for year in range(2015, 2025))
+            assert "<th>close</th>" not in str(outputs)
+            continue
         headings = [
             line.strip()
             for cell in cells
@@ -38,7 +65,7 @@ def test_guided_notebooks_save_executed_examples(market):
             assert "gem_history" in source and "fixture(" not in source
             assert "synthetic" not in source.lower()
             if path.name.startswith(("03", "04")):
-                assert "provider.daily(mapping, days, include_actions=True)" in source
+                assert "provider.daily(symbols=symbols, days=days, include_actions=True)" in source
                 if path.name.startswith("04"):
                     assert "daily(ticker)" not in source
         if path.name.startswith("02"):
@@ -47,7 +74,16 @@ def test_guided_notebooks_save_executed_examples(market):
             assert "from joseph_dal" in source and "from reference import run" in source
             assert "from joseph_mini" not in source
         if path.name.startswith("04"):
-            assert "from joseph_pilot.strategies." in source
+            assert "from joseph_alpha." in source
+            if market == "china":
+                line = next(
+                    line
+                    for t in tables
+                    for line in t.splitlines()
+                    if line.startswith("3 · Funded return (%)")
+                )
+                variant_returns = line.split()[-2:]
+                assert "positive_top_k(" in source and "inverse_volatility_weight(" in source
             assert "from joseph_mini.experimental.analytics import" in source
             assert all(
                 call in source
@@ -69,6 +105,7 @@ def test_guided_notebooks_save_executed_examples(market):
             assert "Target weights" in reconciliation and "Account with fees" in reconciliation
             reconciliations.append(reconciliation.split())
         if not path.name.startswith("01"):
+            tables = [t for t in tables if "Top2" not in t]
             text = "\n".join(tables)
             # Both gross and funded results must match the independent path.
             rows = [
