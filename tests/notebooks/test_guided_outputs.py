@@ -30,10 +30,19 @@ def test_guided_notebooks_save_executed_examples(market):
         assert len(headings) == 3 and all(
             stage in heading for stage, heading in zip(stages, headings, strict=True)
         ), path
+        source = "".join("".join(cell["source"]) for cell in code)
+        if market == "china":
+            assert "copilot" not in source.lower(), path
         if market == "china" and path.name.startswith("04"):
-            source = "".join("".join(cell["source"]) for cell in code)
+            assert "from joseph_mini.experimental.analytics import" in source
             assert all(
-                call in source for call in ("evaluate_factor(", "run_cash_batch(", "evaluate_nav(")
+                call in source
+                for call in (
+                    "evaluate_factor(",
+                    "evaluate_portfolio(",
+                    "run_cash_batch(",
+                    "evaluate_nav(",
+                )
             )
             assert not any(
                 module in source for module in ("from reference", "from compare", "from metrics")

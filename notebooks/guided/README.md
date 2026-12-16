@@ -9,24 +9,26 @@ comparison as historical evidence or investment advice.
 1. **Factor signal** — freeze the score before looking at returns from the
    next entry close through the next switch. Only complete windows qualify.
 2. **Simplified trading** — compound the adjusted returns of the target
-   weights. Compare against a version without the defensive rule.
+   weights. Apply each closing weight to the following return without fees, slippage or lot rounding.
 3. **End-to-end trading** — simulate whole units, cash, costs and distributions.
    Use account NAV to measure the outcome after fees.
 
 01 works through a single decision. In 02–04 each lesson repeats the full
 experiment from a fresh kernel. Compare the same row across lessons.
 
-| Lesson | Data | Factor and simplified returns | Account and performance |
-|---|---|---|---|
-| 02 | Direct | pandas | pandas |
-| 03 | Joseph DAL | pandas with Copilot rank and NAV checks | pandas ledger, Copilot performance |
-| 04 | Joseph DAL | Pilot weights and Copilot evaluation | Joseph Mini settlement, Copilot performance |
+### China ETF lessons
 
-Pilot constructs the forward returns and target weights. Copilot's
-`evaluate_factor` checks each cross-sectional rank correlation.
-`evaluate_nav` checks each simplified portfolio and the after-fee accounts.
-The [adapter](replay.py) supplies Mini with prior-close decisions and cash
-sessions. Never use forward returns as decision inputs.
+| Lesson | Data | Factor and simplified portfolio | Account and performance |
+|---|---|---|---|
+| 02 | Direct CNE | pandas | pandas |
+| 03 | Joseph DAL | pandas | Same cash ledger and metrics as 02 |
+| 04 | Joseph DAL | Mini experimental analytics | Mini cash settlement and analytics |
+
+Pilot constructs the forward returns and target weights. In China 04,
+`joseph_mini.experimental.analytics` evaluates cross-sectional ranks, applies
+closing weights to subsequent returns and measures both NAV paths.
+The [adapter](replay.py) formats cash sessions and settlements. Mini receives
+decisions based on the prior close. Only retrospective scoring sees future returns.
 
 ## Standalone reference boundary
 
@@ -51,13 +53,14 @@ from [#70](https://github.com/hanzhichao2000/joseph-mini/pull/70).
 uv venv --python 3.12 .venv-reference
 uv pip install --python .venv-reference/bin/python pandas pyarrow matplotlib ipykernel
 uv venv --python 3.12 .venv-guided
-uv pip install --python .venv-guided/bin/python matplotlib ipykernel jupyterlab \
-  "git+https://github.com/hanzhichao2000/joseph-mini.git@335bf18882bda5afd82f5e9e387e1e91fc566d7f" \
-  "git+https://github.com/hanzhichao2000/joseph-copilot.git@d011615d9335f6899bc99b8f642a04df0bec7496"
+uv pip install --python .venv-guided/bin/python pandas matplotlib ipykernel jupyterlab \
+  "git+https://github.com/hanzhichao2000/joseph-mini.git@021c420ba9f63f6921ebed313bdbc0c65afc9b23"
 .venv-reference/bin/python -m ipykernel install --prefix="$PWD/.venv-guided" --name reference
 .venv-guided/bin/python -m ipykernel install --prefix="$PWD/.venv-guided" --name full
 .venv-guided/bin/jupyter lab notebooks/guided
 ```
+
+For GEM only, install the [GEM reporting dependency](gem/README.md) before starting Jupyter.
 
 Open a strategy folder, select **reference** for 01 and 02, **full** for 03
 and 04. Restart Kernel and Run All separately in each notebook. Start kernels

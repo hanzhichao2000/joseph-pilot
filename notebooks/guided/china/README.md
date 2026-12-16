@@ -8,8 +8,21 @@ Run the same 2015–2024 experiment with 2014 warm-up in three ways.
 | Lesson | What changes | What to check |
 |---|---|---|
 | [02 · Native replication](02_independent_replication.ipynb) | Direct CNE read and pandas | Factor ranking, target weights and account P&L |
-| [03 · Joseph DAL](03_joseph_dal.ipynb) | CNE plugin and Copilot | Native vs. verified inputs, every signal and daily account |
-| [04 · Joseph Mini](04_joseph_full.ipynb) | Mini cash settlement | Copilot factor report, target weights, Mini trades and after-fee performance |
+| [03 · Joseph DAL](03_joseph_dal.ipynb) | CNE plugin and pandas | Native vs. verified inputs, every signal and daily account |
+| [04 · Joseph Mini](04_joseph_full.ipynb) | Mini experimental analytics and cash settlement | Rank IC, ideal weights, trades and after-fee performance |
+
+Follow the same three questions in order.
+
+1. **Signal** — do the momentum ranks predict returns after the next close?
+2. **Simplified trading** — how much do the ideal weights earn? Use fractional
+   exposure, zero costs, no lot sizes and no execution restrictions. Weights
+   first earn the return following the entry close.
+3. **Account** — how much remains after whole-unit fills, fees, suspensions
+   and the delay between dividend entitlement and payment?
+
+In 04, `joseph_mini.experimental.analytics` supplies `evaluate_factor`,
+`evaluate_portfolio` and `evaluate_nav`. Mini's `run_cash_batch` settles the
+trades. Both the ideal portfolio and the funded account use `evaluate_nav`.
 
 Open any of the three for saved summaries, annual returns, unit NAV and
 drawdowns. Read the [sources and assumptions](SOURCE.md) first.

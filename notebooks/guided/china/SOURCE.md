@@ -42,5 +42,5 @@ even when the account owns no shares.
 
 All three lessons share the events and timing assumptions. Lessons 02 and 03
 share a pandas cash simulation to isolate transport. Lesson 04 uses Mini
-for settlement and Copilot for factor and performance reports. Historical data availability
+for settlement and its experimental analytics for factor, portfolio and NAV evaluation. Historical data availability
 at each decision and actual closing execution remain unverified.

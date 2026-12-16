@@ -1,6 +1,12 @@
 # Synthetic ETF walkthrough
 
 Follow [environment setup](../README.md) and read [the source notes](SOURCE.md).
+Before starting Jupyter, install the reporting dependency for GEM 03 and 04.
+
+```sh
+uv pip install --python .venv-guided/bin/python "git+https://github.com/hanzhichao2000/joseph-copilot.git@d011615d9335f6899bc99b8f642a04df0bec7496"
+```
+
 The 2019-12-31 start provides warm-up for the first 2020-12-31 signal.
 Replay 2021–2025 with fictional weekdays and 100,000 starting capital.
 Use 5 bp per side, then compare 0, 5, 10 and 20 bp.
