@@ -8,6 +8,30 @@ Chapter: 8, Global Equities Momentum.
 
 Published parameters: as described on the author's [extended GEM backtest](https://www.optimalmomentum.com/extended-backtest-of-global-equities-momentum/) rather than checked against the book text: 12-month lookback, monthly rebalancing, US-equity absolute momentum gate, relative momentum between US and non-US equities, bonds for defense. The book's exact hurdle, series and execution conventions are not verified. SPY, ACWX, BIL and AGG are ETF proxies, not the author's historical indices. BIL is the hurdle, AGG the defensive holding; equity ties favor SPY and hurdle equality is defensive.
 
-This synthetic adaptation of the [Pilot example](../../book-examples/antonacci-dual-momentum-investing/chapter-08-global-equities-momentum/SOURCE.md)
-uses next-weekday closing fills, immediate settlement and a buy-and-hold SPY
-benchmark. Six months is a learner experiment outside the published rule.
+## Historical ETF implementation
+
+The [Pilot example](../../book-examples/antonacci-dual-momentum-investing/chapter-08-global-equities-momentum/SOURCE.md)
+motivates this separate daily simulation. Instrument labels follow the issuer
+listings for [SPY](https://www.ssga.com/us/en/individual/etfs/state-street-spdr-sp-500-etf-trust-spy),
+[BIL](https://www.ssga.com/us/en/institutional/etfs/state-street-spdr-bloomberg-1-3-month-t-bill-etf-bil),
+[ACWX](https://www.ishares.com/us/literature/fact-sheet/acwx-ishares-msci-acwi-ex-u-s-etf-fund-fact-sheet-en-us.pdf)
+and [AGG](https://www.ishares.com/us/literature/fact-sheet/agg-ishares-core-u-s-aggregate-bond-etf-fund-fact-sheet-en-us.pdf).
+Use the XNYS calendar from exchange-calendars 4.13.4 as the common US
+session grid. The [Tiingo daily endpoint](https://www.tiingo.com/documentation/end-of-day)
+provides adjusted closes for momentum and ideal returns, raw closes for
+settlement, and cash distributions and split factors for action checks.
+The [plugin](https://github.com/hanzhichao2000/joseph-dal/blob/bba8aaaa347a1b9c3ee5d8a88629fd063060a9b8/providers/tiingo/README.md)
+supplies prices in memory. Native requests provide the action fields.
+
+Freeze the signal at the last session of each month. Trade at the following
+session close. The final December 2024 holding contributes to account returns
+through year-end but lacks a complete forward evaluation window. BIL is
+only a hurdle. Its adjusted history includes its unit change. A split in
+a traded instrument requires review before proceeding.
+
+The ideal portfolio reinvests distributions via adjusted returns. The
+cash model credits opening shares on the ex-date, which can make dividends
+spendable earlier than the actual payment. Cash earns zero. Both GEM and
+buy-and-hold SPY use whole shares, immediate settlement, no taxes or slippage
+and no forced final sale. Retrospective prices and the assumed closing fills
+do not establish point-in-time availability or actual execution.

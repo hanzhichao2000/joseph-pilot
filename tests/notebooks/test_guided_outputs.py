@@ -12,6 +12,7 @@ def test_guided_notebooks_save_executed_examples(market):
     paths = sorted(root.glob("*.ipynb"))
     assert [p.name[:2] for p in paths] == ["01", "02", "03", "04"]
     reconciliations = []
+    returns = []
     for path in paths:
         cells = json.loads(path.read_text())["cells"]
         code = [cell for cell in cells if cell["cell_type"] == "code"]
@@ -31,9 +32,13 @@ def test_guided_notebooks_save_executed_examples(market):
             stage in heading for stage, heading in zip(stages, headings, strict=True)
         ), path
         source = "".join("".join(cell["source"]) for cell in code)
-        if market == "china":
-            assert "copilot" not in source.lower(), path
-        if market == "china" and path.name.startswith("04"):
+        assert "copilot" not in source.lower(), path
+        if market == "gem":
+            assert "gem_history" in source and "fixture(" not in source
+            assert "synthetic" not in source.lower()
+            if path.name.startswith(("03", "04")):
+                assert "provider.daily(" in source
+        if path.name.startswith("04"):
             assert "from joseph_mini.experimental.analytics import" in source
             assert all(
                 call in source
@@ -53,8 +58,15 @@ def test_guided_notebooks_save_executed_examples(market):
             (reconciliation,) = [t for t in tables if "Change in P&L" in t]
             assert "Target weights" in reconciliation and "Account with fees" in reconciliation
             reconciliations.append(reconciliation.split())
-        if market == "china" and not path.name.startswith("01"):
+        if not path.name.startswith("01"):
             text = "".join("".join(o.get("data", {}).get("text/plain", [])) for o in outputs)
+            # Both gross and funded results must match the independent path.
+            # The extra diagnostic portfolio, when present, sits between the two.
+            rows = [
+                line.split() for line in text.splitlines() if line.startswith("Total return (%)")
+            ]
+            assert len(rows) == 2, path
+            returns.append([(float(row[3]), float(row[-1])) for row in rows])
             assert all(key in text for key in ("Sharpe", "Calmar", "Buy and hold")), path
             assert all(str(year) in text for year in range(2015, 2025)), path
             assert "synthetic" not in json.dumps(cells).lower(), path
@@ -64,4 +76,5 @@ def test_guided_notebooks_save_executed_examples(market):
         elif market == "china":
             assert 'mode = "synthetic"' in "".join(code[0]["source"]), path
             assert "Synthetic weekdays only" in "".join(code[0]["outputs"][0]["text"]), path
+    assert returns[0] == returns[1] == returns[2]
     assert all(table == reconciliations[0] for table in reconciliations[1:])

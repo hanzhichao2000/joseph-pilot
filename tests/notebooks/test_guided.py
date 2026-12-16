@@ -40,3 +40,43 @@ def test_lesson(case, monkeypatch):
     raw.iloc[100, 0] *= 2
     with pytest.raises(ValueError, match="Conflicting"):
         validate(raw, case)
+
+
+def test_gem_history_calendar_and_actions(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT.resolve()))
+    from gem_history import VENUES, panel
+
+    days = pd.DatetimeIndex(["2014-12-31", "2015-01-02"])
+    rows = {
+        name: pd.DataFrame(
+            {
+                "date": days,
+                "close": [10, 9],
+                "total": [9, 9],
+                "dividend": [0, 1],
+                "split": [1, 1],
+            }
+        )
+        for name in VENUES
+    }
+    frame = panel(rows, rows, days)
+    assert frame.at[(days[-1], "SPY"), "dividend"] == 1
+    with pytest.raises(ValueError, match="calendar"):
+        panel({**rows, "SPY": rows["SPY"].iloc[:1]}, rows, days)
+    with pytest.raises(ValueError, match="calendar"):
+        panel(rows, {**rows, "AGG": rows["AGG"].assign(date=days[0])}, days)
+    with pytest.raises(ValueError, match="conversion"):
+        panel(rows, {**rows, "ACWX": rows["ACWX"].assign(split=2)}, days)
+
+
+def test_gem_month_end_decisions_follow_configured_start(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT.resolve()))
+    from reference import signals
+
+    dates = pd.date_range("2013-12-31", "2015-03-31", freq="ME")
+    levels = pd.DataFrame(100.0, index=dates, columns=["SPY", "ACWX", "BIL", "AGG"])
+    levels.loc[dates[12], "SPY"] = 110
+    levels.loc[dates[13], ["SPY", "ACWX"]] = [101, 105]
+    choices = signals(levels.stack().to_frame("total"), "gem", 12, dates, 13, 5)
+    assert choices.index.equals(dates[12:-1])
+    assert choices.tolist() == ["SPY", "ACWX", "AGG"]

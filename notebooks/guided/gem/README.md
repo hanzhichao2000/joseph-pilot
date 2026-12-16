@@ -1,26 +1,37 @@
-# Synthetic ETF walkthrough
+# Global Equities Momentum · 2015–2024
 
-Follow [environment setup](../README.md) and read [the source notes](SOURCE.md).
-Before starting Jupyter, install the reporting dependency for GEM 03 and 04.
+All four saved lessons use Tiingo daily history. The initial month-end on
+31 December 2013 and the 2014 sessions supply the 12-month lookback.
+The simulation starts at USD 100,000 and charges 5 basis points per side.
+Read the [source notes](SOURCE.md) for the calendar and dividend assumptions.
+
+| Lesson | Question | Kernel |
+|---|---|---|
+| [01 · Strategy idea](01_strategy_idea.ipynb) | When do bonds replace the leading equity? | reference |
+| [02 · Independent replication](02_independent_replication.ipynb) | How much does the defensive rule change returns? | reference |
+| [03 · Joseph DAL](03_joseph_dal.ipynb) | Does the plugin reproduce the native daily accounts? | full |
+| [04 · Joseph Mini](04_joseph_full.ipynb) | What do Mini analytics and cash settlement report? | full |
+
+## Reproduce
+
+Follow the [shared setup](../README.md) through kernel registration.
+Install the calendar in both environments and the matching DAL plugin in
+the full environment. Run from the Pilot root.
 
 ```sh
-uv pip install --python .venv-guided/bin/python "git+https://github.com/hanzhichao2000/joseph-copilot.git@d011615d9335f6899bc99b8f642a04df0bec7496"
+uv pip install --python .venv-reference/bin/python 'exchange-calendars==4.13.4'
+uv pip install --python .venv-guided/bin/python 'exchange-calendars==4.13.4' \
+  'git+https://github.com/hanzhichao2000/joseph-dal.git@bba8aaaa347a1b9c3ee5d8a88629fd063060a9b8#subdirectory=providers/tiingo'
 ```
 
-The 2019-12-31 start provides warm-up for the first 2020-12-31 signal.
-Replay 2021–2025 with fictional weekdays and 100,000 starting capital.
-Use 5 bp per side, then compare 0, 5, 10 and 20 bp.
+Start Jupyter with an authorized `TIINGO_TOKEN` supplied privately in the
+environment. Never paste it into a notebook. Restart the selected kernel
+and run all cells. The native reader makes four live requests. The DAL
+lessons also request prices through the plugin. These requests use memory
+only. Errors or incomplete coverage stop the run. Later vendor revisions
+can change the results.
 
-1. [Hand calculation](01_strategy_idea.ipynb) · reference kernel
-2. [Independent cash book](02_independent_replication.ipynb) · reference kernel
-3. [DAL transport](03_joseph_dal.ipynb) · full kernel
-4. [Joseph backtest and Joseph Copilot report](04_joseph_full.ipynb) · full kernel
-
-In 01 follow one entry to the next monthly switch. In 02–04 rank the two
-equity proxies, compare full exposure with and without the BIL hurdle, then
-reconcile those returns with cash accounts before and after fees. The last
-decision still trades even though its forward month is incomplete.
-
-Copy this folder alongside the original. Change `months = 12` to `months = 6`
-in all four copies and restart each. Keep the original worked example as the
-12-month control. Explain how the first choice and fee change.
+Check account terms before requesting data, retaining outputs or sharing
+reports. Keep raw prices, actions, credentials and trade records private.
+For a sensitivity exercise change `months = 12` to `months = 6` in a local
+copy and keep the same 2015–2024 evaluation dates.

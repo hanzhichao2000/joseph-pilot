@@ -12,7 +12,7 @@ def signals(frame, case, months, dates, start, interval):
         scores = levels.pct_change(180, fill_method=None).iloc[start - 1 : -1 : interval]
         return scores.idxmax(axis=1).where(scores.max(axis=1) > 0, "")
     ends = levels.groupby(dates.to_period("M")).tail(1)
-    scores = ends.pct_change(months).loc["2020-12":].iloc[:-1]
+    scores = ends.pct_change(months, fill_method=None).loc[dates[start - 1] :].iloc[:-1]
     leader = scores[["SPY", "ACWX"]].idxmax(axis=1)
     return leader.where(scores.SPY > scores.BIL, "AGG")
 

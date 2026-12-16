@@ -46,6 +46,12 @@ def fixture(case):
 
 
 def window(frame, case):
+    if case == "gem" and "gem_sessions" in frame.attrs:
+        dates = frame.attrs["gem_sessions"]
+        expected = pd.MultiIndex.from_product([dates, sorted(POOLS[case])])
+        if not frame.index.equals(expected):
+            raise ValueError("Check historical trading dates and ETF coverage")
+        return dates, dates.searchsorted("2015-01-01")
     validate(frame, case)
     if "calendar" in frame.attrs:
         return pd.DatetimeIndex(frame.attrs["calendar"]), 181
