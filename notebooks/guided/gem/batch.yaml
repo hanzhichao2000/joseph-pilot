@@ -4,8 +4,11 @@ provider: tiingo
 start: 2015-01-01
 end: 2024-12-31
 alpha:
-  # US hurdle, then single-asset allocation
   momentum_months: 12
+  review_months: 1
+  assets: {us: SPY, international: ACWX, bonds: AGG, hurdle: BIL}
+  strategies:
+    Rotation: {gate: us_gate}
 account:
   initial_capital: 100000
 fee_bp: 5

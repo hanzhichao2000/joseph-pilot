@@ -46,8 +46,7 @@ for settlement and its experimental analytics for factor, portfolio and NAV eval
 at each decision and actual closing execution remain unverified.
 
 
-In 04 and 05, keep the positive Top1 baseline and compare two exploratory
-Top2 portfolios. Rank the same 180-session total returns. Split equally or
+In 02–05 compare three main strategies, Top1 and two Top2 portfolios. Rank the same 180-session total returns. Split equally or
 weight by inverse sample standard deviation of the prior 60 daily total returns.
 If one qualifies use that fund alone. If none qualify hold cash. A repeated
 single holding stays unchanged. Two-fund portfolios rebalance every five

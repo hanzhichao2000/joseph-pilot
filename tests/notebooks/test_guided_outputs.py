@@ -14,7 +14,6 @@ def test_guided_notebooks_save_executed_examples(market):
     reconciliations = []
     reports = []
     funded = []
-    variant_returns = []
     for path in paths:
         cells = json.loads(path.read_text())["cells"]
         code = [cell for cell in cells if cell["cell_type"] == "code"]
@@ -42,8 +41,9 @@ def test_guided_notebooks_save_executed_examples(market):
             assert all(key in text for key in ("Net P&L", "Sharpe", "Calmar", "Equal weight"))
             if market == "china":
                 assert "Top2 inverse vol" in text
-                assert funded[-1][1:3] == variant_returns
-                del funded[-1][1:3]
+                assert "main = strategies" in source
+                assert "chart(values, drawdowns, main)" in source
+                assert 'settings["alpha"]["strategies"]' in source
             assert funded[0] == funded[1]
             assert all(str(year) in text for year in range(2015, 2025))
             assert "<th>close</th>" not in str(outputs)
@@ -76,13 +76,6 @@ def test_guided_notebooks_save_executed_examples(market):
         if path.name.startswith("04"):
             assert "from joseph_alpha." in source
             if market == "china":
-                line = next(
-                    line
-                    for t in tables
-                    for line in t.splitlines()
-                    if line.startswith("3 · Funded return (%)")
-                )
-                variant_returns = line.split()[-2:]
                 assert "positive_top_k(" in source and "inverse_volatility_weight(" in source
             assert "from joseph_mini.experimental.analytics import" in source
             assert all(
@@ -90,7 +83,7 @@ def test_guided_notebooks_save_executed_examples(market):
                 for call in (
                     "evaluate_factor(",
                     "evaluate_portfolio(",
-                    "run_cash_batch(",
+                    "run_cash_plans(" if market == "china" else "run_cash_batch(",
                     "evaluate_equal_weight(",
                     "run_equal_weight(",
                     "evaluate_nav(",
@@ -105,7 +98,15 @@ def test_guided_notebooks_save_executed_examples(market):
             assert "Target weights" in reconciliation and "Account with fees" in reconciliation
             reconciliations.append(reconciliation.split())
         if not path.name.startswith("01"):
-            tables = [t for t in tables if "Top2" not in t]
+            if market == "china":
+                assert "chart(values, drawdowns, main)" in source
+                for marker in ("Mean Rank IC", "Total return (%)", "Calendar year (%)"):
+                    for table in tables:
+                        if marker in table:
+                            assert all(
+                                name in table for name in ("Top1", "Top2 equal", "Top2 inverse vol")
+                            )
+
             text = "\n".join(tables)
             # Both gross and funded results must match the independent path.
             rows = [
@@ -117,7 +118,8 @@ def test_guided_notebooks_save_executed_examples(market):
                 if market == "gem"
                 else ("510050.SH", "510300.SH", "510500.SH", "512100.SH")
             )
-            assert len(rows[0]) == 5 and len(rows[1]) == 5 + len(assets)
+            width = 7 if market == "china" else 5
+            assert len(rows[0]) == width and len(rows[1]) == width + len(assets)
             # Compare the full displayed signal, both risk tables and annual results.
             markers = ("Mean Rank IC", "Total return (%)", "Calendar year (%)")
             reports.append([t.split() for t in tables if any(key in t for key in markers)])

@@ -45,3 +45,9 @@ passes the guided folder and Pilot source on the child process import path.
 The plugin reads input once for all accounts. The cash engine writes daily
 equity, cash, receivables and fees to a temporary `cash_daily.json`. Only
 aggregate reports and charts are saved in the notebook.
+
+The [configuration](batch.yaml) sets each ETF role, the number of months
+used for momentum and the number of months between reviews. The default
+`us_gate` compares US equities to the hurdle. To test a different rule in
+05, change `gate` to `winner_gate` to compare the leading equity to the hurdle.
+Only one fund is held at a time. The research lessons keep their original rule.

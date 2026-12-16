@@ -42,21 +42,28 @@ def load_inputs(market):
     return gem_panel(rows, sessions)
 
 
-def china_weights(levels, signal_dates, lookback, risk_window):
-    """Compute each target only from information through the review close."""
-    plans = {"Rotation": {}, "Top2 equal": {}, "Top2 inverse vol": {}}
+def china_weights(levels, signal_dates, alpha):
+    """Build named allocations from the parameters in the lesson YAML."""
+    lookback = alpha["momentum_sessions"]
+    risk_window = alpha["volatility_sessions"]
+    plans = {name: {} for name in alpha["strategies"]}
     for day in signal_dates:
         history = levels.loc[:day]
         scores = [
-            (s, momentum(series.tolist()))
-            for s, series in history.tail(lookback + 1).items()
+            (symbol, momentum(series.tolist()) - alpha["minimum_return"])
+            for symbol, series in history.tail(lookback + 1).items()
             if len(series) == lookback + 1 and series.notna().all()
         ]
-        selected = positive_top_k(scores, 2)
-        risk = {s: volatility(history[s].tail(risk_window + 1).tolist()) for s in selected}
-        plans["Rotation"][day] = equal_weight(selected[:1])
-        plans["Top2 equal"][day] = equal_weight(selected)
-        plans["Top2 inverse vol"][day] = inverse_volatility_weight(selected, risk)
+        for name, spec in alpha["strategies"].items():
+            selected = positive_top_k(scores, spec["k"])
+            if spec["weighting"] == "equal":
+                target = equal_weight(selected)
+            elif spec["weighting"] == "inverse_volatility":
+                risk = {s: volatility(history[s].tail(risk_window + 1).tolist()) for s in selected}
+                target = inverse_volatility_weight(selected, risk)
+            else:
+                raise ValueError("Unknown portfolio weighting")
+            plans[name][day] = target
     return plans
 
 
@@ -76,63 +83,80 @@ def build(config):
     """Create independent plans sharing one verified dataset per CLI invocation."""
     market = config["market"]
     alpha = config["alpha"]
-    if str(config["start"]) != "2015-01-01" or str(config["end"]) != "2024-12-31":
-        raise ValueError("This lesson uses a fixed decade and warm-up")
+    start, end = pd.Timestamp(config["start"]), pd.Timestamp(config["end"])
     if (
         market not in ("china", "gem")
         or config["provider"] != {"china": "cnequity", "gem": "tiingo"}[market]
     ):
         raise ValueError("Unexpected lesson or provider")
+    if not pd.Timestamp(cn.FIRST) <= start <= end <= pd.Timestamp(cn.END):
+        raise ValueError("Choose dates within the evaluation period")
+    strategies = alpha["strategies"]
+    if not strategies or set(strategies) & {"Equal weight", *cn.SYMBOLS, *us.VENUES}:
+        raise ValueError("Use distinct strategy and benchmark labels")
     if market == "china":
-        portfolios = alpha["portfolios"]
+        universe = alpha["universe"]
         if (
-            not isinstance(portfolios, list)
-            or not portfolios
-            or portfolios[0] != "Rotation"
-            or not set(portfolios) <= {"Rotation", "Top2 equal", "Top2 inverse vol"}
+            not universe
+            or len(set(universe)) != len(universe)
+            or not set(universe) <= set(cn.SYMBOLS)
         ):
-            raise ValueError("Start with Rotation and optionally include Top2 portfolios")
-        if not (
-            2 <= alpha["volatility_sessions"] <= alpha["momentum_sessions"] <= 240
-            and alpha["review_sessions"] > 0
+            raise ValueError("Choose distinct funds from the China dataset")
+        if (
+            not 2 <= alpha["volatility_sessions"] <= alpha["momentum_sessions"]
+            or alpha["review_sessions"] < 1
         ):
-            raise ValueError("Check review interval and available history")
-    elif alpha["momentum_months"] not in (6, 12):
-        raise ValueError("Expected a 6 or 12 month lookback")
+            raise ValueError("Check trading interval and lookbacks")
+    else:
+        roles = alpha["assets"]
+        if set(roles) != {"us", "international", "bonds", "hurdle"} or set(roles.values()) != set(
+            us.VENUES
+        ):
+            raise ValueError("Assign one distinct ETF to each GEM role")
+        if alpha["momentum_months"] < 1 or alpha["review_months"] < 1:
+            raise ValueError("Expected positive month counts")
     bars = load_inputs(market)
     levels = bars.total.unstack()
-    dates = levels.loc["2015":].index
+    dates = levels.loc[start:end].index
+    if dates.empty:
+        raise ValueError("No trading sessions in range")
     initial = levels.index.get_loc(dates[0]) - 1
     if market == "china":
-        levels = levels[cn.SYMBOLS]
-        signals = levels.index[initial : -1 : alpha["review_sessions"]]
-        plans = china_weights(
-            levels, signals, alpha["momentum_sessions"], alpha["volatility_sessions"]
-        )
-        plans = {name: plans[name] for name in portfolios}
+        if initial < alpha["momentum_sessions"]:
+            raise ValueError("Insufficient warm-up for momentum")
+        levels = levels[universe]
+        signals = levels.index[initial : initial + len(dates) : alpha["review_sessions"]]
+        plans = china_weights(levels, signals, alpha)
         available = (
             levels.pct_change(alpha["momentum_sessions"], fill_method=None).loc[signals].notna()
         )
     else:
         ends = levels.groupby(levels.index.to_period("M")).tail(1)
-        scores = (
-            ends.rolling(alpha["momentum_months"] + 1)
-            .apply(momentum, raw=True)
-            .loc[levels.index[initial] :]
-            .iloc[:-1]
-        )
-        mapping = {"us": "SPY", "international": "ACWX", "bonds": "AGG"}
-        plans = {"Rotation": {}}
+        scores = ends.rolling(alpha["momentum_months"] + 1).apply(momentum, raw=True)
+        scores = scores.loc[
+            (scores.index >= levels.index[initial]) & (scores.index < dates[-1])
+        ].iloc[:: alpha["review_months"]]
+        if scores.empty or scores.isna().any().any():
+            raise ValueError("No complete GEM review or insufficient warm-up")
+        plans = {name: {} for name in strategies}
         for day, row in scores.iterrows():
-            choice = select_holding(
-                row.SPY, row.ACWX, row.BIL, mode="us_gate", period=str(day.date())
-            )
-            plans["Rotation"][day] = equal_weight([mapping[choice]])
-        available = pd.DataFrame(True, index=scores.index, columns=["SPY", "ACWX", "AGG"])
+            for name, spec in strategies.items():
+                choice = select_holding(
+                    row[roles["us"]],
+                    row[roles["international"]],
+                    row[roles["hurdle"]],
+                    mode=spec["gate"],
+                    period=str(day.date()),
+                )
+                plans[name][day] = equal_weight([roles[choice]])
+        investable = [roles[k] for k in ("us", "international", "bonds")]
+        available = pd.DataFrame(True, index=scores.index, columns=investable)
+    if not available.any(axis=1).all():
+        raise ValueError("No eligible assets at review")
     plans["Equal weight"] = {
         day: equal_weight(list(row.index[row])) for day, row in available.iterrows()
     }
-    for symbol in available:
+    for symbol in available.columns[available.any()]:
         first = available.index[available[symbol]][0]
         plans[symbol] = {first: {symbol: 1.0}}
     return account_input(bars, dates, plans, config["account"]["initial_capital"], config["fee_bp"])

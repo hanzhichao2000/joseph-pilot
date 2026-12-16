@@ -97,3 +97,18 @@ def test_benchmarks_wait_for_eligibility_and_drift_between_reviews(monkeypatch):
     assert funded_basket(bars, dates, plan, 0).tolist() == pytest.approx(expected)
     single = funded_basket(bars, dates, {dates[0]: ["A"]}, 0)
     assert single.iloc[-1] == pytest.approx(3 * CAPITAL)
+
+
+def test_weighted_accounts_resize_trade_then_hold_cash(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT.resolve()))
+    from benchmarks import funded_basket
+    from sample import CAPITAL
+
+    days = pd.date_range("2024-01-01", periods=4)
+    prices = pd.DataFrame({"A": [10, 20, 20, 10], "B": [10, 10, 20, 30]}, index=days)
+    bars = prices.stack().to_frame("close")
+    plan = {days[0]: {"A": 0.75, "B": 0.25}, days[1]: {"A": 0.5, "B": 0.5}, days[2]: {}}
+    result = funded_basket(bars, days, plan, 0)
+    assert result.tolist() == pytest.approx(
+        [CAPITAL, 1.75 * CAPITAL, 2.625 * CAPITAL, 2.625 * CAPITAL]
+    )

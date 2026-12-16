@@ -10,7 +10,7 @@ Run the same 2015–2024 experiment with 2014 warm-up in four ways.
 | [02 · Native replication](02_independent_replication.ipynb) | Direct CNE read and pandas | Factor ranking, target weights and account P&L |
 | [03 · Joseph DAL](03_joseph_dal.ipynb) | CNE plugin and pandas | Native vs. verified inputs, every signal and daily account |
 | [04 · Joseph Mini](04_joseph_full.ipynb) | Mini experimental analytics and cash settlement | Rank IC, ideal weights, trades and after-fee performance |
-| [05 · Joseph Batch](05_joseph_batch.ipynb) | Inspect [batch.yaml](batch.yaml) and run the installed CLI | Funded P&L for Top1, both Top2 variants and benchmarks |
+| [05 · Joseph Batch](05_joseph_batch.ipynb) | Inspect [batch.yaml](batch.yaml) and run the installed CLI | Funded P&L for Top1, both Top2 strategies and benchmarks |
 
 Follow three questions in 02–04. In 05 examine only the final accounts.
 
@@ -22,11 +22,27 @@ Follow three questions in 02–04. In 05 examine only the final accounts.
    and the delay between dividend entitlement and payment?
 
 In 04, `joseph_mini.experimental.analytics` supplies `evaluate_factor`,
-`evaluate_portfolio`, `evaluate_equal_weight` and `evaluate_nav`. Mini's `run_cash_batch` settles the
-trades. `run_equal_weight` settles the funded benchmarks. Both the ideal portfolio and the funded account use `evaluate_nav`.
+`evaluate_portfolio`, `evaluate_equal_weight` and `evaluate_nav`. Mini's `run_cash_plans` settles all three strategies. `run_equal_weight` settles the funded benchmarks. Both the ideal portfolio and the funded account use `evaluate_nav`.
 
-Open any of the three for saved summaries, annual returns, unit NAV and
+Open any of the four for saved summaries, annual returns, unit NAV and
 drawdowns. Read the [sources and assumptions](SOURCE.md) first.
+
+## Main strategies
+
+Top1, Top2 equal and Top2 inverse vol share the same three tests in 02–04.
+Their funded results appear alongside equal weight in both panels and in
+the annual table in 02–05. The benchmark includes all eligible funds.
+
+In [batch.yaml](batch.yaml), `alpha.universe` sets the eligible symbols and
+their tie order within this dataset. `minimum_return` is an exclusive cutoff
+in decimal units. The two lookbacks and review interval count exchange sessions.
+Each entry under `alpha.strategies` creates an account. Its label controls
+display only. Set `k` to the maximum number of holdings and `weighting` to
+`equal` or `inverse_volatility`. For example, add this entry and rerun 05.
+
+```yaml
+    Top3 equal: {k: 3, weighting: equal}
+```
 
 ## Reproduce the decade
 

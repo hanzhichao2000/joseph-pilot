@@ -4,10 +4,15 @@ provider: cnequity
 start: 2015-01-01
 end: 2024-12-31
 alpha:
-  portfolios: [Rotation, Top2 equal, Top2 inverse vol]
+  universe: [510050.SH, 510300.SH, 510500.SH, 512100.SH]
   momentum_sessions: 180
   volatility_sessions: 60
   review_sessions: 5
+  minimum_return: 0.0
+  strategies:
+    Top1: {k: 1, weighting: equal}
+    Top2 equal: {k: 2, weighting: equal}
+    Top2 inverse vol: {k: 2, weighting: inverse_volatility}
 account:
   initial_capital: 100000
 fee_bp: 5

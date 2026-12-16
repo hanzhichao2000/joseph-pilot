@@ -39,9 +39,9 @@ mean advantage are positive, whether exact weights beat equal weighting and
 whether the funded account still wins with no deeper maximum drawdown.
 A positive historical result alone cannot establish future performance.
 
-Use the same eligible basket at the same review frequency. Plot rotation
-and equal weight prominently, each individual buy-and-hold path lightly,
-and drawdowns only for rotation and equal weight. Include all funded paths
+Use the same eligible basket at the same review frequency. Plot every main
+strategy and equal weight prominently. Draw individual holdings with thin lines.
+Show drawdown for every main strategy and the equal-weight benchmark. Include all funded paths
 in annual returns. Label shorter histories and leave unavailable years blank.
 BIL sets the GEM hurdle. Only SPY, ACWX and AGG are investable.
 China starts with three ETFs and adds the fourth after a complete lookback.
