@@ -47,3 +47,21 @@ def test_warmup_and_deferred_income(inputs):
         inputs.panel(frame.iloc[:-1].copy(), dates, [action])
     with pytest.raises(ValueError, match="warm-up"):
         inputs.panel(frame.copy(), dates[:181], [])
+
+
+def test_native_read_requires_explicit_config_and_matching_universe(inputs, monkeypatch):
+    import json
+
+    monkeypatch.delenv("CNE_CONFIG", raising=False)
+    with pytest.raises(ValueError, match="CNE_CONFIG"):
+        inputs.check_mode("cne")
+    request = {"symbols": inputs.POOLS["china"], "start": "2024-01-02", "end": "2025-01-02"}
+    monkeypatch.setattr(
+        inputs,
+        "snapshot_reader",
+        lambda root: lambda name: json.dumps({"source_receipt": {"request": request}}),
+    )
+    assert inputs.cne_window(None) == ("2024-01-02", "2025-01-02")
+    request["symbols"] = request["symbols"][:-1]
+    with pytest.raises(ValueError, match="universe"):
+        inputs.cne_window(None)

@@ -1,14 +1,15 @@
 # Guided ETF research
 
 Start with [GEM](gem/README.md) or try the [China adaptation](china/README.md).
-GEM uses fictional weekdays. China also accepts an authorized local export. Never treat a synthetic
+GEM uses fictional weekdays. China supports an authorized [native download and plugin comparison](china/README.md) or an offline export. Never treat a synthetic
 comparison as historical evidence or investment advice.
 
 ## Standalone reference boundary
 
-Only the independent 02 outside the Pilot runtime may use a direct third-party
-API after explicit authorization and verification of access, retention and
-display rights. Never pass credentials into a notebook. If storage is forbidden,
+The independent China 02 reads CNE directly. In 03 the native query supplies
+only the 02 control. The experiment reads daily prices through the Joseph DAL
+CNE plugin. Both lessons offer an explicit CNE backfill before the read.
+Verify network access, retention and display rights before enabling it. Never pass credentials into a notebook. If storage is forbidden,
 do not run a saving notebook, cache results or persist outputs. The China notebooks
 support offline diagnosis. Historical Pilot runs still require verified DAL
 revisions, exchange calendars, availability timestamps and corporate actions.

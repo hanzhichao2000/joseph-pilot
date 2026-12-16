@@ -23,8 +23,7 @@ def check_receipt(root):
     return record
 
 
-def independent(root):
-    """Read native rows without Joseph. Rebuild the index without adjusted rows."""
+def snapshot_reader(root):
     record = check_receipt(root)
     pins = {entry["path"]: entry["digest"] for entry in record["files"]}
 
@@ -34,9 +33,47 @@ def independent(root):
             raise ValueError(f"Input digest mismatch for {name}")
         return data
 
+    return read
+
+
+def independent(root):
+    """Reconstruct returns from raw export files without Joseph."""
+    read = snapshot_reader(root)
+    raw = pd.read_parquet(io.BytesIO(read("daily-bars.parquet")))
+    return raw_panel(read, raw)
+
+
+def cne_window(root):
+    """Match the dates of the reviewed calendar and distribution inventory."""
+    source = json.loads(snapshot_reader(root)("source-receipt.json"))
+    request = source["source_receipt"]["request"]
+    if request["symbols"] != POOLS["china"]:
+        raise ValueError("Check the CNE universe against the four teaching ETFs.")
+    return request["start"], request["end"]
+
+
+def plugin_panel(revision, root):
+    """Read only admitted prices, calendar and distribution files."""
+    from joseph_dal.verify import admit_receipt_file
+
+    check_receipt(root)
+    support = admit_receipt_file(root, "etf_daily_inputs.revision.json")
+    if support.record.revision_id != os.environ["PILOT_ETF_DAL_REVISION_ID"]:
+        raise ValueError("Unexpected supporting revision.")
+    parts = []
+    for file in revision.record.files:
+        if file.path.endswith(".parquet"):
+            with revision.open_verified(file.path) as stream:
+                parts.append(
+                    pd.read_parquet(stream, columns=["trade_date", "symbol", "close", "volume"])
+                )
+    raw = pd.concat(parts, ignore_index=True)
+    return raw_panel(support.read_bytes, raw[raw.symbol.isin(POOLS["china"])].copy())
+
+
+def raw_panel(read, raw):
     calendar = pd.read_parquet(io.BytesIO(read("trading-calendar.parquet")))
     dates = pd.DatetimeIndex(calendar.loc[calendar.is_trading, "trade_date"]).sort_values()
-    raw = pd.read_parquet(io.BytesIO(read("daily-bars.parquet")))
     raw["date"] = pd.to_datetime(raw.trade_date)
     frame = raw.set_index(["date", "symbol"])[["close", "volume"]].sort_index()
     events = json.loads(read("dividends.json"))
@@ -118,7 +155,9 @@ def load(*, dal):
 
 def check_mode(mode):
     keys = ("PILOT_ETF_DAL_ROOT", "PILOT_ETF_DAL_REVISION_ID", "ETF_RECEIPT_SHA256")
-    if mode == "local":
+    if mode in ("local", "cne"):
+        if mode == "cne" and not os.environ.get("CNE_CONFIG"):
+            raise ValueError("Set CNE_CONFIG to the dedicated ETF lake configuration.")
         if not all(os.environ.get(key) for key in keys):
             raise ValueError("Set the three local input variables in china/README.md.")
         return
@@ -131,6 +170,8 @@ def lesson(mode, *, dal):
     from sample import dal_sample, fixture
 
     check_mode(mode)
+    if mode == "cne":
+        raise ValueError("Use the explicit native and plugin cells in 02 and 03.")
     if mode == "local":
         return load(dal=dal)
     return dal_sample("china") if dal else fixture("china")
