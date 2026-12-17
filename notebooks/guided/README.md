@@ -124,6 +124,19 @@ behind the saved historical charts are not recorded. These results have not
 been rerun on real daily data with the new configuration. For a fresh comparison
 rerun 04 and 05 with the same authorized inputs and compare every daily account.
 
+The guided daily builder exposes an offline cash-universe check for Mini versions
+that require adapter admission. China accepts a nonempty subset of its listed
+funds; GEM requires its complete four-fund dataset. Both require the source
+combination shown in their YAML. The builder also checks these rules when used
+with an older Mini. A custom daily builder must provide its own synchronous
+`validate_cash_universe(config)` and return `True` only after checking every
+symbol against its own offline dataset catalog; migrate it before upgrading Mini.
+
+If a Mini upgrade or adapter migration fails validation, stop the run and restore
+the previously verified Mini and adapter versions together with their original
+configuration. The prior path does not provide Mini-enforced admission. No
+specific rollback release has yet been established; do not automatically fall back.
+
 Each lesson supports the source combination shown in its YAML. The DAL
 plugin supplies daily bars. Pilot uses exchange calendars and checks
 corporate actions against the configured source. China uses local notices

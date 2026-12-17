@@ -83,9 +83,13 @@ def decisions(bars, dates, plans):
     return list(cash_sessions(bars, dates)), prior, callbacks
 
 
-def build(config, factors, strategies, portfolios):
+def validate_cash_universe(config):
+    """Admit only symbols covered by the selected offline lesson catalog."""
     sources = config["dal"]["sources"]
-    provider = sources["daily_bars"][0]
+    daily = sources["daily_bars"]
+    if daily not in (["cnequity"], ["tiingo"]):
+        raise ValueError("Unsupported sources for the guided dataset")
+    provider = daily[0]
     china = provider == "cnequity"
     if sources != {
         "daily_bars": [provider],
@@ -96,20 +100,29 @@ def build(config, factors, strategies, portfolios):
     start, end = pd.Timestamp(config["start"]), pd.Timestamp(config["end"])
     if not pd.Timestamp(cn.FIRST) <= start <= end <= pd.Timestamp(cn.END):
         raise ValueError("Choose dates within the evaluation period")
-    accounts = {a["id"] for a in config["accounts"]}
-    if (set(strategies) | accounts) & {"Equal weight", *cn.SYMBOLS, *us.VENUES}:
-        raise ValueError("Use distinct strategy and benchmark labels")
-    if len({a["initial_capital"] for a in config["accounts"]}) != 1:
-        raise ValueError("Use the same starting capital for all benchmark comparisons")
     universe = config["universe"]
     symbols = [item["symbol"] for item in universe]
-    if any(item.get("role") is not None for item in universe):
-        raise ValueError("Set GEM roles in strategy params")
+    if not symbols or any(item.get("role") is not None for item in universe):
+        raise ValueError("Set GEM roles in strategy params and choose a nonempty universe")
     if china:
         if not set(symbols) <= set(cn.SYMBOLS):
             raise ValueError("Choose funds from the China dataset")
     elif set(symbols) != set(us.VENUES):
         raise ValueError("Use the full GEM universe")
+    return True
+
+
+def build(config, factors, strategies, portfolios):
+    validate_cash_universe(config)
+    provider = config["dal"]["sources"]["daily_bars"][0]
+    china = provider == "cnequity"
+    start, end = pd.Timestamp(config["start"]), pd.Timestamp(config["end"])
+    accounts = {a["id"] for a in config["accounts"]}
+    if (set(strategies) | accounts) & {"Equal weight", *cn.SYMBOLS, *us.VENUES}:
+        raise ValueError("Use distinct strategy and benchmark labels")
+    if len({a["initial_capital"] for a in config["accounts"]}) != 1:
+        raise ValueError("Use the same starting capital for all benchmark comparisons")
+    symbols = [item["symbol"] for item in config["universe"]]
 
     first = next(iter(strategies.values()))
     trend = factors[first.factor]
@@ -172,6 +185,8 @@ def build(config, factors, strategies, portfolios):
         plans[symbol] = {entry: {symbol: 1.0}}
     return decisions(bars, dates, plans)
 
+
+build.validate_cash_universe = validate_cash_universe
 
 STRATEGIES = {"GEM": GEM}
 DAILY_INPUTS = {"cnequity": build, "tiingo": build}
