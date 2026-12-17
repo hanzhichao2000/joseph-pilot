@@ -5,6 +5,23 @@ Edition: 7 March 2022, six-page commodity index report. [Publisher PDF](https://
 Chapter: Section II (1), page 2, describes the composite. Section II (2), pages 3–4, discusses factor directions.
 Published parameters: Rank the daily commodity cross-section by long and short momentum, term structure and reverse skewness. Add the ranks, buy the strongest five and sell the weakest five. Rebalance weekly.
 
+## Parameter provenance
+
+| Parameter | Provenance |
+| --- | --- |
+| Long momentum: 230 sessions | working assumption — not verified against the paper |
+| Short momentum: 20 sessions | working assumption — not verified against the paper |
+| Skew: 252 sessions | working assumption — not verified against the paper |
+| Near month: at least 15 calendar days remaining | working assumption — not verified against the paper |
+| Far month: 365 ± 90 days | working assumption — not verified against the paper |
+| Contract gap: at least 60 days | working assumption — not verified against the paper |
+| Weekly rebalance | paper |
+| Long/short: 5 per side | paper |
+| Minimum 10 valid varieties | working assumption — not verified against the paper |
+| Exclude varieties missing a far month | working assumption — not verified against the paper |
+
+A real-data run is pending registered DAL providers, verified CNE coverage, and Mini next-close futures timing.
+
 ## What the demonstration adds
 
 - Average ranks preserve the ordering of the published sum for a complete four-factor row.
@@ -17,7 +34,7 @@ Published parameters: Rank the daily commodity cross-section by long and short m
 
 ## Open questions for historical work
 
-Freeze the sample, daily roll adjustments, maturity and liquidity tests, factor windows,
+Freeze the sample, roll adjustment of the stitched main series, maturity and liquidity tests, factor windows,
 skewness estimator, holiday schedule, and fill and cost model before comparing results.
 A week-end signal followed by a trade at the next session close is a proposed simulation
 assumption. No original prices, figures, return series or reported performance are embedded.

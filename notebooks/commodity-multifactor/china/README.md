@@ -16,5 +16,8 @@ identifiers throughout. The eligible pool requires all four factors. With fewer 
 ten eligible products the published five-per-side rule cannot form a portfolio.
 
 [Source and assumptions](SOURCE.md) separates the reported ranking rule from the
-teaching choices. Historical contract selection, factor estimation, next-close
-execution and funded account performance are outside this example.
+teaching choices. Historical returns and funded account performance are outside this example.
+
+The pure-pandas module [factors.py](factors.py) documents its input contracts. From the repository
+root run `.venv/bin/pytest tests/notebooks/test_commodity_multifactor.py -q` for synthetic tests.
+A real-data run is pending data access and execution support.
