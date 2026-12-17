@@ -1,10 +1,13 @@
 """Offline admission checks for both guided Batch datasets."""
 
+import ast
 import importlib.util
+import json
 import sys
 from copy import deepcopy
 from pathlib import Path
 
+import pandas as pd
 import pytest
 import yaml
 
@@ -128,3 +131,46 @@ def test_rejects_dates_before_gateway_builder_and_data(
     with pytest.raises(admission_error):
         run_cash_cli(BatchConfig.model_validate(invalid), tmp_path / "invalid")
     assert calls == {"gateway": 0, "builder": 0, "data": 0}
+
+
+def test_china_asset_selection_paths_match_with_ties_and_threshold(guided_batch, monkeypatch):
+    from joseph_alpha.components import EqualWeight, Momentum, TopK
+
+    symbols = list(guided_batch.cn.SYMBOLS)
+    dates = pd.date_range("2014-12-30", periods=4)
+    levels = pd.DataFrame(
+        [[100, 100, 100, 100], [110, 110, 100, 90], [110, 110, 100, 90], [110, 110, 100, 90]],
+        index=dates,
+        columns=symbols,
+    )
+    bars = type("Bars", (), {"total": levels.stack()})()
+    config = yaml.safe_load(
+        (Path(__file__).resolve().parents[2] / "notebooks/guided/china/batch.yaml").read_text()
+    )
+    config["start"], config["end"] = "2015-01-01", "2015-01-02"
+    rule = TopK(factor="trend", k=3, threshold=0.0, rebalance_interval=1)
+    factors = {"trend": Momentum(lookback=1)}
+    monkeypatch.setattr(guided_batch, "load_inputs", lambda provider: bars)
+    monkeypatch.setattr(guided_batch, "decisions", lambda bars, dates, plans: plans)
+    plans = guided_batch.build(config, factors, {"test": rule}, {"test": EqualWeight()})
+
+    path = Path(__file__).resolve().parents[2] / "notebooks/guided/china/04_joseph_full.ipynb"
+    cells = json.loads(path.read_text())["cells"]
+    source = next(
+        "".join(c["source"]) for c in cells if "selected = rule.select(" in "".join(c["source"])
+    )
+    tree = ast.parse(source)
+    loop = next(
+        n for n in tree.body if isinstance(n, ast.For) and ast.unparse(n.target) == "(day, row)"
+    )
+    namespace = {
+        "scores": levels.pct_change().iloc[1:2],
+        "strategies": {"test": (rule, EqualWeight())},
+        "levels": levels,
+        "factors": factors,
+        "plans": {"test": {}},
+    }
+    exec(compile(ast.Module(body=[loop], type_ignores=[]), str(path), "exec"), namespace)  # noqa: S102
+    expected = {symbols[0]: 0.5, symbols[1]: 0.5}
+    assert plans["test"][dates[1]] == expected
+    assert namespace["plans"]["test"][dates[1]] == expected
