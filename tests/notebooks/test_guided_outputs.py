@@ -57,7 +57,8 @@ def test_guided_notebooks_save_executed_examples(market):
             assert [rule["id"] for rule in settings["strategies"]] == names
             portfolios = {p["id"] for p in settings["portfolios"]}
             for rule in settings["strategies"]:
-                assert rule["id"] == rule["account"]
+                assert rule["accounts"] == [rule["id"]]
+                assert "account" not in rule
                 assert rule["portfolio"] in portfolios
             if market == "gem":
                 assert settings["strategies"][0]["params"]["roles"] == {

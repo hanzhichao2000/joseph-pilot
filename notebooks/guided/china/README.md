@@ -50,7 +50,7 @@ The Python experiment in 04 keeps the original three strategies.
     klass: TopK
     params: {factor: trend, k: 3, threshold: 0.0, rebalance_interval: 5}
     portfolio: equal
-    account: Top3 equal
+    accounts: [Top3 equal]
 ```
 
 ## Reproduce the decade

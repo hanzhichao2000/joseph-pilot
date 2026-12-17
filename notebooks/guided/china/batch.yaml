@@ -33,17 +33,17 @@ strategies:
     klass: TopK
     params: {factor: trend, k: 1, threshold: 0.0, rebalance_interval: 5}
     portfolio: equal
-    account: Top1
+    accounts: [Top1]
   - id: Top2 equal
     klass: TopK
     params: {factor: trend, k: 2, threshold: 0.0, rebalance_interval: 5}
     portfolio: equal
-    account: Top2 equal
+    accounts: [Top2 equal]
   - id: Top2 inverse vol
     klass: TopK
     params: {factor: trend, k: 2, threshold: 0.0, rebalance_interval: 5}
     portfolio: inverse
-    account: Top2 inverse vol
+    accounts: [Top2 inverse vol]
 
 trading_gateway:
   klass: CashBarGateway

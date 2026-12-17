@@ -33,7 +33,7 @@ strategies:
       rebalance_interval: 1
       roles: {us: SPY, international: ACWX, bonds: AGG, hurdle: BIL}
     portfolio: equal
-    account: Rotation
+    accounts: [Rotation]
 
 trading_gateway:
   klass: CashBarGateway
