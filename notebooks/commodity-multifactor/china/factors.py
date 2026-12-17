@@ -91,8 +91,31 @@ def basket(frame, k, *, min_valid=10):
 
 
 def select_date(factors, date, k):
-    """Select a date; adapt computed reversed skew to basket's raw-skew input."""
-    frame = factors.loc[pd.to_datetime(factors.date) == pd.Timestamp(date)].dropna(subset=["far"])
-    frame = frame.set_index("contract").copy()
-    frame["skew"] = -frame["skew"]
-    return basket(frame, k)
+    """Return selection and excluded contracts with reasons.
+
+    Missing far takes precedence over incomplete factors. If selection is refused,
+    the ValueError carries the exclusions as its ``exclusions`` attribute.
+    Computed reversed skew is adapted to basket's raw-skew input.
+    """
+    frame = factors.loc[pd.to_datetime(factors.date) == pd.Timestamp(date)].copy()
+    missing_far = frame.far.isna()
+    incomplete = frame[FACTORS].isna().any(axis=1)
+    exclusions = frame.loc[missing_far | incomplete, ["contract", "variety"]].copy()
+    exclusions["reason"] = "incomplete factors"
+    exclusions.loc[missing_far, "reason"] = "far month missing"
+    valid = frame.loc[~(missing_far | incomplete)].set_index("contract").copy()
+    valid["skew"] = -valid["skew"]
+    try:
+        selection = basket(valid, k)
+    except ValueError as error:
+        error.exclusions = exclusions.reset_index(drop=True)
+        raise
+    return selection, exclusions.reset_index(drop=True)
+
+
+def weekly_decision_dates(sessions) -> pd.DatetimeIndex:
+    """Decide at the week's last session close; fill is downstream."""
+    dates = pd.DatetimeIndex(sessions).sort_values().unique()
+    iso = dates.isocalendar()
+    last = ~pd.MultiIndex.from_arrays([iso.year, iso.week]).duplicated(keep="last")
+    return dates[last]

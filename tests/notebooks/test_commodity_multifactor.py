@@ -104,6 +104,7 @@ def test_select_date_excludes_missing_far():
         {
             "date": [pd.Timestamp("2024-01-01")] * 11,
             "contract": [f"c{i:02}" for i in range(11)],
+            "variety": [f"v{i:02}" for i in range(11)],
             "far": ["f"] * 10 + [None],
             "long_mom": list(range(11)),
             "short_mom": list(range(11)),
@@ -111,9 +112,12 @@ def test_select_date_excludes_missing_far():
             "skew": list(range(11)),
         }
     )
-    result = module.select_date(frame, "2024-01-01", 5)
+    result, exclusions = module.select_date(frame, "2024-01-01", 5)
     assert "c10" not in result.index
     assert result.index[0] == "c09"
+    assert exclusions.to_dict("records") == [
+        {"contract": "c10", "variety": "v10", "reason": "far month missing"}
+    ]
 
 
 @pytest.mark.parametrize("k,min_valid", [(0, 10), (-1, 10), (5, 9)])
@@ -122,3 +126,61 @@ def test_basket_rejects_invalid_parameters(k, min_valid):
         module.basket(
             pd.DataFrame(columns=["long_mom", "short_mom", "carry", "skew"]), k, min_valid=min_valid
         )
+
+
+@pytest.mark.parametrize(
+    "factor,low_rank,high_rank",
+    [("long_mom", 1, 10), ("short_mom", 1, 10), ("carry", 1, 10), ("skew", 10, 1)],
+)
+def test_factor_rank_direction(factor, low_rank, high_rank):
+    frame = pd.DataFrame(0.0, index=[f"c{i}" for i in range(10)], columns=module.FACTORS)
+    frame[factor] = range(10)
+    ranks = module.basket(frame, 5)
+    assert ranks.loc["c0", factor] == low_rank
+    assert ranks.loc["c9", factor] == high_rank
+
+
+def test_weekly_decision_dates_iso_year_and_unsorted_sessions():
+    sessions = pd.to_datetime(["2021-01-04", "2020-12-31", "2021-01-01", "2021-01-05"])
+    assert module.weekly_decision_dates(sessions).tolist() == list(
+        pd.to_datetime(["2021-01-01", "2021-01-05"])
+    )
+
+
+def test_warmup_weekend_window():
+    sessions = pd.bdate_range("2023-01-02", periods=310)
+    varieties = [f"v{i:02}" for i in range(11)]
+    exit_date = sessions[299]
+    listed = []
+    bars = []
+    for i, date in enumerate(sessions):
+        for j, variety in enumerate(varieties):
+            main, far = f"{variety}m", f"{variety}f"
+            listed.append((date, variety, main, date + pd.Timedelta(days=100), 100))
+            far_expiry = date + pd.Timedelta(days=365)
+            if variety == "v10" and date >= exit_date:
+                far_expiry = exit_date
+            listed.append((date, variety, far, far_expiry, 10))
+            bars.append((date, far, 120 + j))
+            bars.append((date, main, 100 + j + i * 0.1 + (i % 7) * 0.01))
+    listed = pd.DataFrame(
+        listed, columns=["date", "variety", "contract", "expiry", "open_interest"]
+    )
+    bars = pd.DataFrame(bars, columns=["date", "contract", "close"])
+    factors = module.compute_factors(bars, module.pair_contracts(listed))
+    assert factors.loc[factors.date < sessions[230], "long_mom"].isna().all()
+    with pytest.raises(ValueError) as error:
+        module.select_date(factors, sessions[229], 5)
+    assert set(error.value.exclusions.reason) == {"incomplete factors"}
+    assert len(error.value.exclusions) == 11
+    decisions = module.weekly_decision_dates(sessions)
+    friday = decisions[10]
+    assert friday.weekday() == 4
+    # The fill is downstream, at the next session's close.
+    assert sessions[sessions.get_loc(friday) + 1].weekday() == 0
+    assert exit_date in decisions
+    selection, exclusions = module.select_date(factors, exit_date, 5)
+    assert len(selection) == 10
+    assert exclusions.to_dict("records") == [
+        {"contract": "v10m", "variety": "v10", "reason": "far month missing"}
+    ]
