@@ -32,6 +32,9 @@ chapter, and published parameters, with any example assumptions distinguished fr
 Label results as replication diagnostics, not evidence of strategy validity. See the
 [notebook authoring guide](notebooks/book-examples/README.md) for runtime and reporting requirements.
 
+[Chinese commodity futures · Four-factor selection](notebooks/commodity-multifactor/china/01_strategy_idea.ipynb)
+uses a synthetic daily snapshot to illustrate weekly long and short selection.
+
 ## Offline quickstart
 
 [Run the synthetic DAL quickstart](examples/quickstart/README.md) to calculate a small daily change table without live market data. Pilot runtime obtains market data only through DAL. See the [Pilot teaching standard](notebooks/guided/README.md) for the five notebooks, three evaluation stages and standalone reference boundary.

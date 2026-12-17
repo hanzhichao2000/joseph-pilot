@@ -39,6 +39,9 @@ notebooks/book-examples/natenberg-option-volatility-and-pricing/chapter-12-put-s
 notebooks/book-examples/natenberg-option-volatility-and-pricing/chapter-12-put-spread/put-spread.ipynb
 notebooks/book-examples/natenberg-option-volatility-and-pricing/chapter-12-put-spread/put-spread.manifest.json
 notebooks/book-examples/natenberg-option-volatility-and-pricing/chapter-12-put-spread/put_spread.py
+notebooks/commodity-multifactor/china/01_strategy_idea.ipynb
+notebooks/commodity-multifactor/china/README.md
+notebooks/commodity-multifactor/china/SOURCE.md
 notebooks/guided/README.md
 notebooks/guided/benchmarks.py
 notebooks/guided/china/01_strategy_idea.ipynb
