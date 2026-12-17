@@ -100,6 +100,9 @@ def validate_cash_universe(config):
     start, end = pd.Timestamp(config["start"]), pd.Timestamp(config["end"])
     if not pd.Timestamp(cn.FIRST) <= start <= end <= pd.Timestamp(cn.END):
         raise ValueError("Choose dates within the evaluation period")
+    calendar = xc.get_calendar("XSHG" if china else "XNYS", start=cn.START, end=cn.END)
+    if calendar.sessions_in_range(start, end).empty:
+        raise ValueError("No trading sessions in range")
     universe = config["universe"]
     symbols = [item["symbol"] for item in universe]
     if not symbols or any(item.get("role") is not None for item in universe):

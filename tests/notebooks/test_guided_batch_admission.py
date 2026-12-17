@@ -1,8 +1,10 @@
 """Offline admission checks for both guided Batch datasets."""
 
 import ast
+import importlib
 import importlib.util
 import json
+import os
 import sys
 from copy import deepcopy
 from pathlib import Path
@@ -11,9 +13,11 @@ import pandas as pd
 import pytest
 import yaml
 
-pytest.importorskip("exchange_calendars")
-pytest.importorskip("joseph_alpha")
-pytest.importorskip("joseph_mini")
+for dependency in ("exchange_calendars", "joseph_alpha", "joseph_mini"):
+    if os.environ.get("JOSEPH_GUIDED_TESTS") == "1":
+        importlib.import_module(dependency)
+    else:
+        pytest.importorskip(dependency)
 
 
 @pytest.fixture
@@ -76,7 +80,10 @@ def test_universe_admission_checks_date_bounds(config, guided_batch, date_field,
         guided_batch.validate_cash_universe(invalid)
 
 
-@pytest.mark.parametrize("date_field,date_value", [("start", "2014-12-31"), ("end", "2025-01-01")])
+@pytest.mark.parametrize(
+    "date_field,date_value",
+    [("start", "2014-12-31"), ("end", "2025-01-01"), ("start", "2024-12-28")],
+)
 def test_rejects_dates_before_gateway_builder_and_data(
     config, guided_batch, monkeypatch, tmp_path, date_field, date_value
 ):
@@ -85,9 +92,7 @@ def test_rejects_dates_before_gateway_builder_and_data(
     from joseph_mini.batch_config import BatchConfig
     from joseph_mini.cash_cli import run_cash_cli
 
-    admission_error = getattr(cash_config, "CashUniverseAdmissionError", None)
-    if admission_error is None:
-        pytest.skip("Mini does not support cash universe admission")
+    admission_error = cash_config.CashUniverseAdmissionError
 
     calls = {"gateway": 0, "builder": 0, "data": 0}
 
@@ -128,6 +133,8 @@ def test_rejects_dates_before_gateway_builder_and_data(
     calls.update(gateway=0, builder=0, data=0)
     invalid = deepcopy(config)
     invalid[date_field] = date_value
+    if date_value == "2024-12-28":
+        invalid["end"] = "2024-12-29"
     with pytest.raises(admission_error):
         run_cash_cli(BatchConfig.model_validate(invalid), tmp_path / "invalid")
     assert calls == {"gateway": 0, "builder": 0, "data": 0}
@@ -147,7 +154,7 @@ def test_china_asset_selection_paths_match_with_ties_and_threshold(guided_batch,
     config = yaml.safe_load(
         (Path(__file__).resolve().parents[2] / "notebooks/guided/china/batch.yaml").read_text()
     )
-    config["start"], config["end"] = "2015-01-01", "2015-01-02"
+    config["start"], config["end"] = "2015-01-01", "2015-01-05"
     rule = TopK(factor="trend", k=3, threshold=0.0, rebalance_interval=1)
     factors = {"trend": Momentum(lookback=1)}
     monkeypatch.setattr(guided_batch, "load_inputs", lambda provider: bars)
