@@ -186,11 +186,22 @@ def test_real_source_roots_pass():
     )
 
 
-def test_self_hosted_job_rejects_fork_pull_requests():
+def test_package_job_rejects_forks_and_fails_before_checkout_on_gate_failure():
     workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+    public, package = workflow.split("\n  check:\n")
+    assert "  public-files:\n    runs-on: ubuntu-latest" in public
+    assert "persist-credentials: false" in public
+    assert "    needs: public-files" in package
     assert (
-        "    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository"
-        in workflow
+        "    if: always() && (needs.public-files.result != 'success' || "
+        "github.event_name != 'pull_request' || "
+        "github.event.pull_request.head.repo.full_name == github.repository)\n" in package
+    )
+    assert package.split("    steps:\n", 1)[1].startswith(
+        "      - name: Require publication checks\n"
+        "        if: needs.public-files.result != 'success'\n"
+        "        run: exit 1\n"
+        "      - uses: actions/checkout@"
     )
 
 
@@ -215,10 +226,12 @@ def test_ci_uses_isolated_python_environment():
         if line.strip().startswith("- run: ")
     ]
     assert commands == [
+        "python3 -I .github/check_public.py",
         'python3 -c "import sys; assert sys.version_info >= (3, 11), sys.version"',
         "uv lock --check",
         "uv sync --locked --no-editable --extra dev --extra ux --extra research",
         ".venv/bin/pre-commit run --all-files",
+        ".venv/bin/pre-commit run --hook-stage pre-push --all-files",
         ".venv/bin/ruff check src tests tools",
         ".venv/bin/ruff format --check src tests tools",
         ".venv/bin/mypy",
