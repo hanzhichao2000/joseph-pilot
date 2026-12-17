@@ -1,7 +1,7 @@
 start: 2015-01-01
 end: 2024-12-31
 plugins:
-  - guided_batch
+  - dual_momentum_batch
 
 dal:
   sources:
