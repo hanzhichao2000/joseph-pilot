@@ -34,21 +34,23 @@ Their funded results appear alongside equal weight in both panels and in
 the annual table in 02–05. The benchmark includes all eligible funds.
 
 In [batch.yaml](batch.yaml), `universe` lists eligible symbols and their
-tie order. Each `strategies` entry creates an independent account. Its ID
-labels the report. `TopK` selects up to `k` funds strictly above `threshold`
+tie order. Each `strategies` entry references a portfolio and an independent
+account of the same name. `TopK` selects up to `k` funds strictly above `threshold`
 in decimal units. The factor lookbacks and review interval count exchange
 sessions. All accounts share one trend factor and review schedule so the
 equal-weight benchmark remains comparable. The risk window must fit within
 the momentum window.
 
-To try Top3, append this item under `strategies` and rerun 05. The Python
-experiment in 04 keeps the original three strategies.
+To try Top3, append `- {id: Top3 equal, initial_capital: 100000}` under
+`accounts`. Append the following item under `strategies` and rerun 05.
+The Python experiment in 04 keeps the original three strategies.
 
 ```yaml
   - id: Top3 equal
     klass: TopK
     params: {factor: trend, k: 3, threshold: 0.0, rebalance_interval: 5}
-    portfolio: {klass: EqualWeight, params: {}}
+    portfolio: equal
+    account: Top3 equal
 ```
 
 ## Reproduce the decade
@@ -60,7 +62,7 @@ in both, and the matching authorized plugin in the full kernel.
 ```sh
 uv pip install --python .venv-reference/bin/python 'cnequity==0.25.0' 'exchange-calendars==4.13.4'
 uv pip install --python .venv-guided/bin/python 'cnequity==0.25.0' 'exchange-calendars==4.13.4' \
-  'git+https://github.com/hanzhichao2000/joseph-dal.git@a540673f469c7b9059ebca5a83255f104f3d2218#subdirectory=providers/cnequity'
+  'git+https://github.com/hanzhichao2000/joseph-dal.git@ce241b88dc41cf3459bb5a8e403dc7a1bdf73b52#subdirectory=providers/cnequity'
 ```
 
 For an existing dedicated CNE lake set `CNE_CONFIG` to its absolute config

@@ -1,9 +1,7 @@
 start: 2015-01-01
 end: 2024-12-31
 plugins:
-  - joseph_alpha.components
   - guided_batch
-  - joseph_trading_gw_bar.cash
 
 dal:
   sources:
@@ -12,23 +10,31 @@ dal:
     corporate_actions: [tiingo]
 
 universe:
-  - {symbol: SPY, name: SPDR S&P 500 ETF Trust, index: S&P 500, role: us}
-  - {symbol: ACWX, name: iShares MSCI ACWI ex U.S. ETF, index: MSCI ACWI ex USA, role: international}
-  - {symbol: AGG, name: iShares Core U.S. Aggregate Bond ETF, index: Bloomberg US Aggregate Bond, role: bonds}
-  - {symbol: BIL, name: SPDR 1-3 Month T-Bill ETF, index: Bloomberg 1-3 Month US Treasury Bill, role: hurdle}
+  - {symbol: SPY, name: SPDR S&P 500 ETF Trust, index: S&P 500}
+  - {symbol: ACWX, name: iShares MSCI ACWI ex U.S. ETF, index: MSCI ACWI ex USA}
+  - {symbol: AGG, name: iShares Core U.S. Aggregate Bond ETF, index: Bloomberg US Aggregate Bond}
+  - {symbol: BIL, name: SPDR 1-3 Month T-Bill ETF, index: Bloomberg 1-3 Month US Treasury Bill}
 
 factors:  # month ends
   - {id: trend, klass: Momentum, params: {lookback: 12}}
 
+portfolios:
+  - {id: equal, klass: EqualWeight}
+
+accounts:
+  - {id: Rotation, initial_capital: 100000}
+
 strategies:
   - id: Rotation
     klass: GEM
-    params: {factor: trend, gate: us_gate, rebalance_interval: 1}
-    portfolio: {klass: EqualWeight, params: {}}
+    params:
+      factor: trend
+      gate: us_gate
+      rebalance_interval: 1
+      roles: {us: SPY, international: ACWX, bonds: AGG, hurdle: BIL}
+    portfolio: equal
+    account: Rotation
 
-account:
-  initial_capital: 100000
 trading_gateway:
   klass: CashBarGateway
-  params: {fill_timing: next_close}
-  execution_costs: {commission_bp: 5, slippage_bp: 0}
+  params: {fill_timing: next_close, commission_bp: 5, slippage_bp: 0}

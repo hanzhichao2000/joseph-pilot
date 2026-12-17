@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+import yaml
 
 
 @pytest.mark.parametrize("market", ["china", "gem"])
@@ -38,18 +39,34 @@ def test_guided_notebooks_save_executed_examples(market):
             messages = "".join("".join(o.get("text", [])) for o in outputs)
             config = (root / "batch.yaml").read_text().strip()
             assert config in messages
-            for field in (
-                "plugins",
-                "dal",
-                "universe",
-                "factors",
-                "strategies",
-                "account",
-                "trading_gateway",
-            ):
-                assert f"\n{field}:" in config
-            assert "  execution_costs:" in config
-            assert "cash_plugin:" not in config and "market:" not in config
+            settings = yaml.safe_load(config)
+            assert settings["plugins"] == ["guided_batch"]
+            assert settings["dal"]["sources"]["daily_bars"] and settings["factors"]
+            assert all("role" not in entry for entry in settings["universe"])
+            assert settings["trading_gateway"] == {
+                "klass": "CashBarGateway",
+                "params": {"fill_timing": "next_close", "commission_bp": 5, "slippage_bp": 0},
+            }
+            assert 'settings["accounts"]' in source
+            names = (
+                ["Top1", "Top2 equal", "Top2 inverse vol"] if market == "china" else ["Rotation"]
+            )
+            assert settings["accounts"] == [
+                {"id": name, "initial_capital": 100000} for name in names
+            ]
+            assert [rule["id"] for rule in settings["strategies"]] == names
+            portfolios = {p["id"] for p in settings["portfolios"]}
+            for rule in settings["strategies"]:
+                assert rule["id"] == rule["account"]
+                assert rule["portfolio"] in portfolios
+            if market == "gem":
+                assert settings["strategies"][0]["params"]["roles"] == {
+                    "us": "SPY",
+                    "international": "ACWX",
+                    "bonds": "AGG",
+                    "hurdle": "BIL",
+                }
+            assert not ({"cash_plugin", "market", "account"} & settings.keys())
             text = "\n".join(tables)
             assert all(key in text for key in ("Net P&L", "Sharpe", "Calmar", "Equal weight"))
             if market == "china":

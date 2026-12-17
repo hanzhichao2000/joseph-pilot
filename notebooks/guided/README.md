@@ -79,18 +79,16 @@ Stop if any are missing. Never substitute sample data for a failed request.
 Use Python 3.12, Git and uv on Linux or macOS. Keep this entire Pilot checkout
 including `src`. Run from its root in a fresh directory. Environment names are
 local. Do not install the Pilot distribution alongside Mini because their DAL
-pins differ. GEM imports its signal rule from this checkout. The following commands use the public Mini cash batch review snapshot
-from [#70](https://github.com/hanzhichao2000/joseph-mini/pull/70).
+pins differ. GEM imports its signal rule from this checkout. The commands below use the matching named-account interface and daily plugins.
 
 ```sh
 uv venv --python 3.12 .venv-reference
 uv pip install --python .venv-reference/bin/python pandas pyarrow matplotlib ipykernel
 uv venv --python 3.12 .venv-guided
 uv pip install --python .venv-guided/bin/python pandas matplotlib ipykernel jupyterlab \
-  "git+https://github.com/hanzhichao2000/joseph-mini.git@173f4ecfa73077de4d7009644bcface5628f953d"
-uv pip install --python .venv-guided/bin/python "git+https://github.com/hanzhichao2000/joseph-alpha.git@3ec516c53947f856a901373337159ae88d3730ff"
-# The reviewed bar plugin extends the version installed with Mini.
-uv pip install --python .venv-guided/bin/python --no-deps "git+https://github.com/hanzhichao2000/joseph-trading-gw.git@ad045476ae087622dd78911b06870035dfc13199#subdirectory=plugins/bar"
+  "git+https://github.com/hanzhichao2000/joseph-mini.git@e15cc409f104b94d2241633a6503b838f42afd86"
+uv pip install --python .venv-guided/bin/python "git+https://github.com/hanzhichao2000/joseph-alpha.git@bed5fd7066f91945086028399c376669581c7fb3"
+uv pip check --python .venv-guided/bin/python
 .venv-reference/bin/python -m ipykernel install --prefix="$PWD/.venv-guided" --name reference
 .venv-guided/bin/python -m ipykernel install --prefix="$PWD/.venv-guided" --name full
 .venv-guided/bin/jupyter lab notebooks/guided
@@ -105,14 +103,22 @@ in the notebook's directory.
 Save each lesson after a fresh Run All. Publish only authorized summaries,
 annual returns, unit NAV and drawdown charts. Keep raw observations, individual
 fills and credentials outside Git. Record the Git commit and parameters for
-each replay. Mini supplies DAL `bba8aaaa347a1b9c3ee5d8a88629fd063060a9b8`.
+each replay. Mini supplies DAL `ce241b88dc41cf3459bb5a8e403dc7a1bdf73b52`.
 
 ## How 05 assembles the account
 
-Run only trusted configurations. The command imports each module in
-`plugins`. Alpha supplies the factors, TopK and portfolio classes. Pilot
-registers GEM and prepares daily inputs. The trading gateway quotes net
-orders. Mini sizes whole units, settles cash and writes the daily results.
+Run only trusted configurations. Mini loads Alpha's components and discovers
+the installed cash gateway automatically. Only `guided_batch` belongs in
+`plugins` for these lessons. It registers GEM and prepares daily inputs.
+Each strategy references a weighting rule in `portfolios` and a separate,
+equally funded account in `accounts`. The account ID labels the report.
+The gateway quotes net orders. Mini sizes whole units, settles cash and
+writes daily results to `cash_daily.json`. Inspect `cash_run.json` for
+account assignments, benchmark names and effective gateway settings.
+
+The saved 05 configuration previews use this schema. The charts and funded
+results retain the earlier historical run. For a fresh comparison rerun
+04 and 05 with the same authorized inputs and compare every daily account.
 
 Each lesson supports the source combination shown in its YAML. The DAL
 plugin supplies daily bars. Pilot uses exchange calendars and checks
@@ -120,7 +126,7 @@ corporate actions against the configured source. China uses local notices
 and GEM receives actions with the Tiingo bars. Index names describe ETF
 exposure. All trades use the listed ETF symbols.
 
-To test friction, set `trading_gateway.execution_costs.commission_bp` to
+To test friction, set `trading_gateway.params.commission_bp` to
 zero or change `slippage_bp` and rerun 05. The Fees column shows commissions.
 Slippage changes the execution price and therefore account P&L.
 The only supported timing here is the next session's close.

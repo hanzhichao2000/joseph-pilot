@@ -22,7 +22,7 @@ the full environment. Run from the Pilot root.
 ```sh
 uv pip install --python .venv-reference/bin/python 'exchange-calendars==4.13.4'
 uv pip install --python .venv-guided/bin/python 'exchange-calendars==4.13.4' \
-  'git+https://github.com/hanzhichao2000/joseph-dal.git@a540673f469c7b9059ebca5a83255f104f3d2218#subdirectory=providers/tiingo'
+  'git+https://github.com/hanzhichao2000/joseph-dal.git@ce241b88dc41cf3459bb5a8e403dc7a1bdf73b52#subdirectory=providers/tiingo'
 ```
 
 Start Jupyter with an authorized `TIINGO_TOKEN` supplied privately in the
@@ -46,8 +46,10 @@ The plugin reads input once for all accounts. The cash engine writes daily
 equity, cash, receivables and fees to a temporary `cash_daily.json`. Only
 aggregate reports and charts are saved in the notebook.
 
-The [configuration](batch.yaml) sets each ETF role, the number of months
-used for momentum and the number of months between reviews. The default
+The [configuration](batch.yaml) lists tradable symbols and the hurdle in
+`universe`. The GEM strategy assigns four distinct symbols under `params.roles`.
+Rotation names its own account and uses the `equal` portfolio. The momentum
+lookback and review interval both count months. The default
 `us_gate` compares US equities to the hurdle. To test a different rule in
 05, change `gate` to `winner_gate` to compare the leading equity to the hurdle.
 Only one fund is held at a time. The research lessons keep their original rule.

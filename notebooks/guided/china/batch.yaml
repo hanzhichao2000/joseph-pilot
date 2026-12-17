@@ -1,9 +1,7 @@
 start: 2015-01-01
 end: 2024-12-31
 plugins:
-  - joseph_alpha.components
   - guided_batch
-  - joseph_trading_gw_bar.cash
 
 dal:
   sources:
@@ -21,23 +19,32 @@ factors:  # exchange sessions
   - {id: trend, klass: Momentum, params: {lookback: 180}}
   - {id: risk, klass: Volatility, params: {lookback: 60}}
 
+portfolios:
+  - {id: equal, klass: EqualWeight}
+  - {id: inverse, klass: InverseVolatility, params: {factor: risk}}
+
+accounts:
+  - {id: Top1, initial_capital: 100000}
+  - {id: Top2 equal, initial_capital: 100000}
+  - {id: Top2 inverse vol, initial_capital: 100000}
+
 strategies:
   - id: Top1
     klass: TopK
     params: {factor: trend, k: 1, threshold: 0.0, rebalance_interval: 5}
-    portfolio: {klass: EqualWeight, params: {}}
+    portfolio: equal
+    account: Top1
   - id: Top2 equal
     klass: TopK
     params: {factor: trend, k: 2, threshold: 0.0, rebalance_interval: 5}
-    portfolio: {klass: EqualWeight, params: {}}
+    portfolio: equal
+    account: Top2 equal
   - id: Top2 inverse vol
     klass: TopK
     params: {factor: trend, k: 2, threshold: 0.0, rebalance_interval: 5}
-    portfolio: {klass: InverseVolatility, params: {factor: risk}}
+    portfolio: inverse
+    account: Top2 inverse vol
 
-account:
-  initial_capital: 100000
 trading_gateway:
   klass: CashBarGateway
-  params: {fill_timing: next_close}
-  execution_costs: {commission_bp: 5, slippage_bp: 0}
+  params: {fill_timing: next_close, commission_bp: 5, slippage_bp: 0}

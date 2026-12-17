@@ -43,7 +43,15 @@ def load_inputs(provider_name):
 class GEM:
     """Choose a single holding from month-end scores."""
 
-    def __init__(self, factor, gate, rebalance_interval):
+    def __init__(self, factor, gate, rebalance_interval, roles):
+        if (
+            not isinstance(roles, dict)
+            or set(roles) != {"us", "international", "bonds", "hurdle"}
+            or not all(isinstance(value, str) for value in roles.values())
+            or set(roles.values()) != set(us.VENUES)
+        ):
+            raise ValueError("Assign one distinct ETF to each GEM role")
+        self.roles = roles
         if gate not in ("winner_gate", "us_gate"):
             raise ValueError("Unknown GEM gate")
         if type(rebalance_interval) is not int or rebalance_interval < 1:
@@ -52,7 +60,8 @@ class GEM:
         self.gate = gate
         self.rebalance_interval = rebalance_interval
 
-    def select(self, scores, roles, day):
+    def select(self, scores, day):
+        roles = self.roles
         choice = select_holding(
             scores[roles["us"]],
             scores[roles["international"]],
@@ -87,16 +96,20 @@ def build(config, factors, strategies, portfolios):
     start, end = pd.Timestamp(config["start"]), pd.Timestamp(config["end"])
     if not pd.Timestamp(cn.FIRST) <= start <= end <= pd.Timestamp(cn.END):
         raise ValueError("Choose dates within the evaluation period")
-    if set(strategies) & {"Equal weight", *cn.SYMBOLS, *us.VENUES}:
+    accounts = {a["id"] for a in config["accounts"]}
+    if (set(strategies) | accounts) & {"Equal weight", *cn.SYMBOLS, *us.VENUES}:
         raise ValueError("Use distinct strategy and benchmark labels")
+    if len({a["initial_capital"] for a in config["accounts"]}) != 1:
+        raise ValueError("Use the same starting capital for all benchmark comparisons")
     universe = config["universe"]
     symbols = [item["symbol"] for item in universe]
-    roles = {item.get("role"): item["symbol"] for item in universe}
+    if any(item.get("role") is not None for item in universe):
+        raise ValueError("Set GEM roles in strategy params")
     if china:
-        if not set(symbols) <= set(cn.SYMBOLS) or set(roles) != {None}:
-            raise ValueError("Choose funds from the China dataset without GEM roles")
-    elif set(roles) != {"us", "international", "bonds", "hurdle"} or set(symbols) != set(us.VENUES):
-        raise ValueError("Assign one distinct ETF to each GEM role")
+        if not set(symbols) <= set(cn.SYMBOLS):
+            raise ValueError("Choose funds from the China dataset")
+    elif set(symbols) != set(us.VENUES):
+        raise ValueError("Use the full GEM universe")
 
     first = next(iter(strategies.values()))
     trend = factors[first.factor]
@@ -108,6 +121,8 @@ def build(config, factors, strategies, portfolios):
         for rule in strategies.values()
     ):
         raise ValueError("Use one momentum screen and review schedule per benchmark")
+    if not china and any(rule.roles != first.roles for rule in strategies.values()):
+        raise ValueError("Use the same GEM roles for a common benchmark")
     for portfolio in portfolios.values():
         if not isinstance(portfolio, EqualWeight):
             risk = factors[portfolio.factor]
@@ -127,16 +142,14 @@ def build(config, factors, strategies, portfolios):
     ]
     if scores.empty or (not china and scores.isna().any().any()):
         raise ValueError("No complete review or insufficient warm-up")
-    available = scores.notna() if china else scores.drop(columns=roles["hurdle"]).notna()
+    available = scores.notna() if china else scores.drop(columns=first.roles["hurdle"]).notna()
     if not available.any(axis=1).all():
         raise ValueError("No eligible assets at review")
 
     plans = {name: {} for name in strategies}
     for day, row in scores.iterrows():
         for name, rule in strategies.items():
-            selected = (
-                rule.select(row.dropna().to_dict()) if china else rule.select(row, roles, day)
-            )
+            selected = rule.select(row.dropna().to_dict()) if china else rule.select(row, day)
             portfolio = portfolios[name]
             vols = {}
             if portfolio.factor:
