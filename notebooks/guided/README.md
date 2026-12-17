@@ -82,11 +82,12 @@ local. Do not install the Pilot distribution alongside Mini because their DAL
 pins differ. GEM imports its signal rule from this checkout. The commands below use the matching named-account interface and daily plugins.
 
 ```sh
+MINI_F2_SHA="77389cbc5b5e476346e0c33abcf7606c5a5b713c"
 uv venv --python 3.12 .venv-reference
 uv pip install --python .venv-reference/bin/python pandas pyarrow matplotlib ipykernel
 uv venv --python 3.12 .venv-guided
-uv pip install --python .venv-guided/bin/python pandas matplotlib ipykernel jupyterlab \
-  "git+https://github.com/hanzhichao2000/joseph-mini.git@d47f9c3dbae05134d337bcc643e70e7f5b0f91f2"
+uv pip install --python .venv-guided/bin/python pandas matplotlib ipykernel jupyterlab pytest exchange-calendars==4.13.4 \
+  "git+https://github.com/hanzhichao2000/joseph-mini.git@$MINI_F2_SHA"
 uv pip install --python .venv-guided/bin/python "git+https://github.com/hanzhichao2000/joseph-alpha.git@f3d529ebb0aaf4dc57a3d280d75d3bac3fae7631"
 uv pip check --python .venv-guided/bin/python
 .venv-reference/bin/python -m ipykernel install --prefix="$PWD/.venv-guided" --name reference
@@ -103,7 +104,7 @@ in the notebook's directory.
 Save each lesson after a fresh Run All. Publish only authorized summaries,
 annual returns, unit NAV and drawdown charts. Keep raw observations, individual
 fills and credentials outside Git. Record the Git commit and parameters for
-each replay. Mini supplies DAL `ce241b88dc41cf3459bb5a8e403dc7a1bdf73b52`.
+each replay. Verify the landed Mini pin and its DAL dependency before a replay.
 
 ## How 05 assembles the account
 
@@ -123,6 +124,29 @@ and Alpha `bed5fd7066f91945086028399c376669581c7fb3`; the precise versions
 behind the saved historical charts are not recorded. These results have not
 been rerun on real daily data with the new configuration. For a fresh comparison
 rerun 04 and 05 with the same authorized inputs and compare every daily account.
+
+The guided daily builder supplies Mini's mandatory offline pre-gateway admission
+check. China accepts a nonempty subset of its listed funds; GEM requires its
+complete four-fund dataset. Both require the source combination shown in their
+YAML, dates within 2015-01-01 through 2024-12-31 inclusive, and at least one
+exchange session in the requested range (XSHG for China, XNYS for GEM). The
+builder checks again. Admission does not guarantee data availability or
+completeness; later data loading can still reject the run. A custom daily builder
+must provide its own synchronous `validate_cash_universe(config)` and return
+`True` only after checking every symbol against its own offline dataset catalog;
+migrate it before upgrading Mini.
+
+Run the admission integration tests in the guided environment; the flag makes
+missing guided dependencies a failure rather than a skip:
+
+```sh
+JOSEPH_GUIDED_TESTS=1 PYTHONPATH=src .venv-guided/bin/python -m pytest -q tests/notebooks/test_guided_batch_admission.py
+```
+
+If a Mini upgrade or adapter migration fails validation, stop the run and restore
+the previously verified Mini and adapter versions together with their original
+configuration. The prior path does not provide Mini-enforced admission. No
+specific rollback release has yet been established; do not automatically fall back.
 
 Each lesson supports the source combination shown in its YAML. The DAL
 plugin supplies daily bars. Pilot uses exchange calendars and checks
