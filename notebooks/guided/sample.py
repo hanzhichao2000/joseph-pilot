@@ -45,15 +45,35 @@ def fixture(case):
     return pd.concat(frames).set_index(["date", "symbol"]).sort_index()
 
 
+def window(frame, case):
+    if case == "gem" and "gem_sessions" in frame.attrs:
+        dates = frame.attrs["gem_sessions"]
+        expected = pd.MultiIndex.from_product([dates, sorted(POOLS[case])])
+        if not frame.index.equals(expected):
+            raise ValueError("Check historical trading dates and ETF coverage")
+        return dates, dates.searchsorted("2015-01-01")
+    validate(frame, case)
+    if "calendar" in frame.attrs:
+        return pd.DatetimeIndex(frame.attrs["calendar"]), 181
+    return DATES, START
+
+
 def validate(frame, case):
-    expected = pd.MultiIndex.from_product([DATES, sorted(POOLS[case])], names=["date", "symbol"])
+    local = "calendar" in frame.attrs
+    dates = pd.DatetimeIndex(frame.attrs["calendar"]) if local else DATES
+    expected = pd.MultiIndex.from_product([dates, sorted(POOLS[case])], names=["date", "symbol"])
     if not frame.index.is_unique:
         raise ValueError("Duplicate date/symbol. Resolve competing rows at source.")
     if not frame.index.equals(expected):
         raise ValueError("Check universe mapping, sorted dates and gaps including warm-up.")
     if (
-        list(frame) != ["close", "total", "dividend", "split"]
-        or not np.isfinite(frame.values).all()
+        set(frame)
+        != (
+            {"close", "total", "dividend", "split", "payment"}
+            if local
+            else {"close", "total", "dividend", "split"}
+        )
+        or not np.isfinite(frame.drop(columns="payment", errors="ignore").values).all()
     ):
         raise ValueError("Restore all finite price and action fields.")
     if (
@@ -64,13 +84,14 @@ def validate(frame, case):
         raise ValueError("Check raw prices, total returns and actions.")
     prior = frame.groupby(level=1).shift()
     implied = (frame.close * frame.split + frame.dividend) / prior.close
+    if local:
+        implied = frame.close / (prior.close - frame.dividend)
     if not np.allclose(implied, frame.total / prior.total, equal_nan=True, rtol=0, atol=1e-12):
         raise ValueError("Conflicting prices and corporate actions. Reconcile before replay.")
 
 
-def dal_sample(case):
+def write_sample(root, case):
     from joseph_api import RevisionFile, RevisionRecord
-    from joseph_dal.verify import admit_receipt_file
 
     data = fixture(case).to_csv().encode()
     digest = hashlib.sha256(data).hexdigest()
@@ -83,10 +104,17 @@ def dal_sample(case):
         files=files,
         content_digest=RevisionRecord.compute_content_digest("daily", "1", "synthetic", files),
     )
+    (root / "daily.csv").write_bytes(data)
+    (root / "receipt").write_text(pin.to_json())
+    return pin
+
+
+def dal_sample(case):
+    from joseph_dal.verify import admit_receipt_file
+
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        (root / "daily.csv").write_bytes(data)
-        (root / "receipt").write_text(pin.to_json())
+        pin = write_sample(root, case)
         raw = admit_receipt_file(root, "receipt", pin=pin).read_bytes("daily.csv")
     frame = pd.read_csv(
         io.BytesIO(raw),
@@ -94,5 +122,5 @@ def dal_sample(case):
         index_col=["date", "symbol"],
     )
     validate(frame, case)
-    print("Synthetic DAL revision", digest, len(frame), "rows")
+    print("Synthetic DAL revision", pin.revision_id, len(frame), "rows")
     return frame
