@@ -149,7 +149,11 @@ def build(config, factors, strategies, portfolios):
     plans = {name: {} for name in strategies}
     for day, row in scores.iterrows():
         for name, rule in strategies.items():
-            selected = rule.select(row.dropna().to_dict()) if china else rule.select(row, day)
+            selected = (
+                rule.select(row.dropna().to_dict(), granularity="asset")
+                if china
+                else rule.select(row, day)
+            )
             portfolio = portfolios[name]
             vols = {}
             if portfolio.factor:

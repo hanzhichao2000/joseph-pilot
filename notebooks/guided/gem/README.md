@@ -48,7 +48,7 @@ aggregate reports and charts are saved in the notebook.
 
 The [configuration](batch.yaml) lists tradable symbols and the hurdle in
 `universe`. The GEM strategy assigns four distinct symbols under `params.roles`.
-Rotation names its own account and uses the `equal` portfolio. The momentum
+Rotation binds its own account with `accounts: [Rotation]` and uses the `equal` portfolio. The momentum
 lookback and review interval both count months. The default
 `us_gate` compares US equities to the hurdle. To test a different rule in
 05, change `gate` to `winner_gate` to compare the leading equity to the hurdle.

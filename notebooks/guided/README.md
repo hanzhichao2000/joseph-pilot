@@ -86,8 +86,8 @@ uv venv --python 3.12 .venv-reference
 uv pip install --python .venv-reference/bin/python pandas pyarrow matplotlib ipykernel
 uv venv --python 3.12 .venv-guided
 uv pip install --python .venv-guided/bin/python pandas matplotlib ipykernel jupyterlab \
-  "git+https://github.com/hanzhichao2000/joseph-mini.git@e15cc409f104b94d2241633a6503b838f42afd86"
-uv pip install --python .venv-guided/bin/python "git+https://github.com/hanzhichao2000/joseph-alpha.git@bed5fd7066f91945086028399c376669581c7fb3"
+  "git+https://github.com/hanzhichao2000/joseph-mini.git@d47f9c3dbae05134d337bcc643e70e7f5b0f91f2"
+uv pip install --python .venv-guided/bin/python "git+https://github.com/hanzhichao2000/joseph-alpha.git@f3d529ebb0aaf4dc57a3d280d75d3bac3fae7631"
 uv pip check --python .venv-guided/bin/python
 .venv-reference/bin/python -m ipykernel install --prefix="$PWD/.venv-guided" --name reference
 .venv-guided/bin/python -m ipykernel install --prefix="$PWD/.venv-guided" --name full
@@ -110,15 +110,19 @@ each replay. Mini supplies DAL `ce241b88dc41cf3459bb5a8e403dc7a1bdf73b52`.
 Run only trusted configurations. Mini loads Alpha's components and discovers
 the installed cash gateway automatically. Only `guided_batch` belongs in
 `plugins` for these lessons. It registers GEM and prepares daily inputs.
-Each strategy references a weighting rule in `portfolios` and a separate,
-equally funded account in `accounts`. The account ID labels the report.
+Each strategy references a weighting rule in `portfolios` and binds one separate,
+equally funded account using `strategies[].accounts: [account_id]`. The account ID labels the report.
 The gateway quotes net orders. Mini sizes whole units, settles cash and
 writes daily results to `cash_daily.json`. Inspect `cash_run.json` for
 account assignments, benchmark names and effective gateway settings.
 
-The saved 05 configuration previews use this schema. The charts and funded
-results retain the earlier historical run. For a fresh comparison rerun
-04 and 05 with the same authorized inputs and compare every daily account.
+The 05 configuration previews show the current YAML. The charts and funded
+results still come from an earlier run.
+The previous setup pinned Mini `e15cc409f104b94d2241633a6503b838f42afd86`
+and Alpha `bed5fd7066f91945086028399c376669581c7fb3`; the precise versions
+behind the saved historical charts are not recorded. These results have not
+been rerun on real daily data with the new configuration. For a fresh comparison
+rerun 04 and 05 with the same authorized inputs and compare every daily account.
 
 Each lesson supports the source combination shown in its YAML. The DAL
 plugin supplies daily bars. Pilot uses exchange calendars and checks
