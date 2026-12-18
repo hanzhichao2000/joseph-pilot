@@ -118,8 +118,9 @@ subsequent notebooks and repeats. A partial status requires checking the
 exact session grid. Unexpected gaps stop the calculation.
 
 Inspect `result.receipt` locally for native revision identity. 03 checks the
-plugin revision against its independent native control and compares the strategy and all
-benchmark accounts daily. The input tolerance is 1e-12, money 1e-7 and metrics 1e-10,
+plugin revision against its independent native control. Each reader generates its own
+Top1, Top2 equal and Top2 inverse-volatility orders. Compare target weights before
+checking daily strategy and benchmark accounts. The input and weight tolerance is 1e-12, money 1e-7 and metrics 1e-10,
 all absolute. Verify the same calendar, distributions and revisions before
 attributing a difference to the reader. A new download may change past data.
 
