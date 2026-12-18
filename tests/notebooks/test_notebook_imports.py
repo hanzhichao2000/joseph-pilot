@@ -368,3 +368,62 @@ def test_china_readme_lake_initialization_native_instruments(tmp_path, monkeypat
         for node in guarded
         for child in ast.walk(node)
     )
+
+
+@pytest.mark.parametrize("interval", [5, 10])
+def test_china_reader_rebuilds_each_strategy_before_nav(monkeypatch, interval):
+    monkeypatch.syspath_prepend(str(ROOT))
+    import numpy as np
+    import pandas as pd
+    from china_history import SYMBOLS
+    from compare import compare
+
+    path = ROOT / "china-etf/03_joseph_dal.ipynb"
+    cells = ["".join(c["source"]) for c in json.loads(path.read_text())["cells"]]
+    signal = next(c for c in cells if "def strategy_plans(" in c)
+    check = next(c for c in cells if "inputs = compare(native" in c)
+    check = check[check.index("inputs = compare(native") :]
+    days = pd.bdate_range("2014-01-01", "2015-03-31")
+    t = np.arange(len(days))
+    prices = pd.DataFrame(
+        {
+            s: 1 + slope * t + 0.001 * np.sin(t)
+            for s, slope in zip(SYMBOLS, [0.003, 0.002, 0.002, 0.001], strict=True)
+        },
+        index=days,
+    )
+    bars = prices.stack().rename("total").to_frame()
+    nav = pd.DataFrame({"nav": 100.0}, index=days)
+    calls = []
+    ns = {
+        "pd": pd,
+        "bars": bars,
+        "SYMBOLS": SYMBOLS,
+        "interval": interval,
+        "display": lambda x: None,
+        "native": bars.copy(),
+        "compare": compare,
+        "fee_bp": 5,
+        "run": lambda *a, **kw: nav,
+        "strategy": nav,
+        "schedules": {},
+        "marks": prices,
+        "funded_basket": lambda data, dates, plan, fee: calls.append(plan) or nav.nav,
+    }
+    exec(signal, ns)  # noqa: S102
+    ns["paths"] = dict.fromkeys(ns["plans"], nav.nav)
+    ns["orders"] = {
+        name: dict(zip(ns["entries"], plan.values(), strict=True))
+        for name, plan in ns["plans"].items()
+    }
+    exec(check, ns)  # noqa: S102
+    assert len(calls) == 3
+    for actual, other in zip(calls, ns["orders"].values(), strict=True):
+        assert actual == other and actual is not other
+        assert all(actual[d] is not other[d] for d in actual)
+    # Within input tolerance, the second-ranked fund changes while Top1 stays put.
+    ns["native"].loc[(pd.Timestamp("2014-12-31"), SYMBOLS[2]), "total"] += 5e-13
+    calls.clear()
+    with pytest.raises(ValueError, match="Top2 equal target weights: First difference 2015-01-01"):
+        exec(check, ns)  # noqa: S102
+    assert not calls
