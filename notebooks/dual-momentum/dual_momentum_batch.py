@@ -4,15 +4,16 @@ import os
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 import china_history as cn
 import exchange_calendars as xc
 import gem_history as us
 import pandas as pd
 from daily_inputs import china_request, gem_panel, gem_request
-from joseph_alpha.components import EqualWeight, Momentum, TopK, Volatility
-from joseph_alpha.portfolio import equal_weight
 from joseph_api import resolve_auth
-from replay import cash_sessions
+from symbol_admission import validate_universe
+from symbol_identity import CHINA_POOL, GEM_POOL, internal, native
 
 from joseph_pilot.strategies.gem.signals import select_holding
 
@@ -25,9 +26,14 @@ def load_inputs(provider_name):
         provider = CnequityProvider(cne_bin=str(Path(sys.executable).with_name("cne")))
         days, excluded = china_request()
         rows = provider.daily(
-            symbols=cn.SYMBOLS, days=days, excluded=excluded, cache_dir=events / "dal-cache"
+            symbols=[native(s) for s in cn.SYMBOLS],
+            days=days,
+            excluded={(native(s), d) for s, d in excluded},
+            cache_dir=events / "dal-cache",
         )
-        return cn.history(pd.DataFrame(rows).rename(columns={"date": "trade_date"}), events)
+        raw = pd.DataFrame(rows).rename(columns={"date": "trade_date"})
+        raw["symbol"] = raw.symbol.map(internal)
+        return cn.history(raw, events)
     if provider_name != "tiingo":
         raise ValueError("Unknown lesson")
     sessions = xc.get_calendar("XNYS", start=us.START, end=us.END).sessions
@@ -48,7 +54,7 @@ class GEM:
             not isinstance(roles, dict)
             or set(roles) != {"us", "international", "bonds", "hurdle"}
             or not all(isinstance(value, str) for value in roles.values())
-            or set(roles.values()) != set(us.VENUES)
+            or len(set(roles.values())) != len(roles)
         ):
             raise ValueError("Assign one distinct ETF to each GEM role")
         self.roles = roles
@@ -74,6 +80,8 @@ class GEM:
 
 def decisions(bars, dates, plans):
     """Mini requests weights by the preceding close, including on the first session."""
+    from replay import cash_sessions
+
     calendar = bars.index.unique("date")
     prior = calendar[calendar.get_loc(dates[0]) - 1].date()
     callbacks = {}
@@ -84,7 +92,22 @@ def decisions(bars, dates, plans):
 
 
 def validate_cash_universe(config):
-    """Admit only symbols covered by the selected offline lesson catalog."""
+    """Admit internal symbols before accessing a calendar or provider."""
+    daily = config["dal"]["sources"]["daily_bars"]
+    if daily not in (["cnequity"], ["tiingo"]):
+        raise ValueError("Unsupported sources for the guided dataset")
+    validate_universe(
+        [item["symbol"] for item in config["universe"]],
+        {
+            f"{i}:{role}": symbol
+            for i, strategy in enumerate(config.get("strategies", []))
+            for role, symbol in strategy.get("params", {}).get("roles", {}).items()
+        },
+        pool=CHINA_POOL if daily == ["cnequity"] else GEM_POOL,
+        complete=daily == ["tiingo"],
+    )
+    if not config["universe"]:
+        raise ValueError("Choose a nonempty universe")
     sources = config["dal"]["sources"]
     daily = sources["daily_bars"]
     if daily not in (["cnequity"], ["tiingo"]):
@@ -107,21 +130,18 @@ def validate_cash_universe(config):
     symbols = [item["symbol"] for item in universe]
     if not symbols or any(item.get("role") is not None for item in universe):
         raise ValueError("Set GEM roles in strategy params and choose a nonempty universe")
-    if china:
-        if not set(symbols) <= set(cn.SYMBOLS):
-            raise ValueError("Choose funds from the China dataset")
-    elif set(symbols) != set(us.VENUES):
-        raise ValueError("Use the full GEM universe")
     return True
 
 
 def build(config, factors, strategies, portfolios):
     validate_cash_universe(config)
+    from joseph_alpha.components import EqualWeight, Momentum, TopK, Volatility
+    from joseph_alpha.portfolio import equal_weight
     provider = config["dal"]["sources"]["daily_bars"][0]
     china = provider == "cnequity"
     start, end = pd.Timestamp(config["start"]), pd.Timestamp(config["end"])
     accounts = {a["id"] for a in config["accounts"]}
-    if (set(strategies) | accounts) & {"Equal weight", *cn.SYMBOLS, *us.VENUES}:
+    if (set(strategies) | accounts) & {"Equal weight", *cn.SYMBOLS, *GEM_POOL}:
         raise ValueError("Use distinct strategy and benchmark labels")
     if len({a["initial_capital"] for a in config["accounts"]}) != 1:
         raise ValueError("Use the same starting capital for all benchmark comparisons")

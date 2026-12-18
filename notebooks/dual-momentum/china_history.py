@@ -1,4 +1,4 @@
-"""Inputs for the 2015–2024 China rotation. See china/SOURCE.md for notices."""
+"""Inputs for the 2015–2024 China rotation. See china-etf/SOURCE.md for notices."""
 
 import re
 from pathlib import Path
@@ -6,31 +6,42 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from sample import POOLS
+from symbol_identity import native
 
 SYMBOLS = POOLS["china"]
 START, END = "2014-01-01", "2024-12-31"
 FIRST = "2015-01-01"
 LISTING = pd.Timestamp("2016-11-04")
 HALTS = {
-    "510500.SH": ["2015-04-13", "2015-04-14"],
-    "512100.SH": ["2022-09-02"],
+    "SSE.510500": ["2015-04-13", "2015-04-14"],
+    "SSE.512100": ["2022-09-02"],
 }
 # Apply the conversion before the first close in new units.
 CONVERSIONS = {
-    ("2015-04-15", "510500.SH"): 0.28032483,
-    ("2022-08-29", "510500.SH"): 1.14539,
-    ("2022-09-05", "512100.SH"): 0.36555,
+    ("2015-04-15", "SSE.510500"): 0.28032483,
+    ("2022-08-29", "SSE.510500"): 1.14539,
+    ("2022-09-05", "SSE.512100"): 0.36555,
 }
+
+
+def notice_location(symbol, folder):
+    ticker = native(symbol).split(".")[0]
+    return f"https://fundf10.eastmoney.com/fhsp_{ticker}.html", Path(folder) / f"{ticker}.html"
 
 
 def distributions(folder):
     """Parse the four archived distribution pages. Amounts are per ten units."""
     pattern = r"(\d{4}-\d\d-\d\d) (\d{4}-\d\d-\d\d) 每10份派现金([\d.]+)元 (\d{4}-\d\d-\d\d)"
     for symbol, count in zip(SYMBOLS, [10, 11, 1, 0], strict=True):
-        html = (Path(folder) / f"{symbol[:6]}.html").read_text(encoding="utf-8")
+        ticker = native(symbol).split(".")[0]
+        html = notice_location(symbol, folder)[1].read_text(encoding="utf-8")
         text = " ".join(re.sub("<[^>]+>", " ", html).split())
         rows = [r for r in re.findall(pattern, text) if START <= r[1] <= END]
-        if "权益登记日" not in text or symbol[:6] not in text or len(rows) != count:
+        if (
+            "权益登记日" not in text
+            or ticker not in text
+            or len(rows) != count
+        ):
             raise ValueError(f"Review the distribution history for {symbol}.")
         for record, ex, amount, pay in rows:
             yield (
@@ -49,9 +60,9 @@ def history(raw, folder):
     dates = xc.get_calendar("XSHG", start=START, end=END).sessions
     parts = []
     for symbol in SYMBOLS:
-        sessions = dates[dates >= LISTING] if symbol == "512100.SH" else dates
+        sessions = dates[dates >= LISTING] if symbol == "SSE.512100" else dates
         halts = pd.to_datetime(HALTS.get(symbol, []))
-        rows = raw.loc[raw.symbol == symbol, ["trade_date", "close", "volume"]].copy()
+        rows = raw.loc[raw.symbol.isin([symbol, native(symbol)]), ["trade_date", "close", "volume"]].copy()
         rows.index = pd.to_datetime(rows.pop("trade_date"))
         rows = rows.sort_index()
         if not rows.index.equals(sessions.difference(halts)):

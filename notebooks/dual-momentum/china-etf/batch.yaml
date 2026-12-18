@@ -10,10 +10,10 @@ dal:
     corporate_actions: [archived_notices]
 
 universe:
-  - {symbol: 510050.SH, name: ChinaAMC SSE 50 ETF, index: SSE 50}
-  - {symbol: 510300.SH, name: Huatai-PineBridge CSI 300 ETF, index: CSI 300}
-  - {symbol: 510500.SH, name: Southern CSI 500 ETF, index: CSI 500}
-  - {symbol: 512100.SH, name: Southern CSI 1000 ETF, index: CSI 1000}
+  - {symbol: SSE.510050, name: ChinaAMC SSE 50 ETF, index: SSE 50}
+  - {symbol: SSE.510300, name: Huatai-PineBridge CSI 300 ETF, index: CSI 300}
+  - {symbol: SSE.510500, name: Southern CSI 500 ETF, index: CSI 500}
+  - {symbol: SSE.512100, name: Southern CSI 1000 ETF, index: CSI 1000}
 
 factors:  # exchange sessions
   - {id: trend, klass: Momentum, params: {lookback: 180}}
