@@ -4,6 +4,7 @@ import china_history as cn
 import exchange_calendars as xc
 import gem_history as us
 import pandas as pd
+from symbol_identity import GEM_POOL, native
 
 
 def china_request():
@@ -11,7 +12,7 @@ def china_request():
     excluded = {
         (symbol, pd.Timestamp(d).date()) for symbol, dates in cn.HALTS.items() for d in dates
     }
-    excluded.update(("512100.SH", d) for d in days if d < cn.LISTING.date())
+    excluded.update(("SSE.512100", d) for d in days if d < cn.LISTING.date())
     return days, excluded
 
 
@@ -20,8 +21,7 @@ def gem_request(sessions):
 
     days = set(sessions.date)
     symbols = [
-        InstrumentMapping(f"{venue}.{ticker}", ticker, min(days), max(days))
-        for ticker, venue in us.VENUES.items()
+        InstrumentMapping(symbol, native(symbol), min(days), max(days)) for symbol in GEM_POOL
     ]
     return days, symbols
 
@@ -29,5 +29,5 @@ def gem_request(sessions):
 def gem_panel(rows, sessions):
     frame = pd.DataFrame(rows).rename(columns={"adj_close": "total"})
     actions = pd.DataFrame(frame.pop("extra").tolist())
-    prices = {name.split(".")[-1]: part for name, part in frame.join(actions).groupby("symbol")}
+    prices = {name: part for name, part in frame.join(actions).groupby("symbol")}
     return us.panel(prices, prices, sessions)

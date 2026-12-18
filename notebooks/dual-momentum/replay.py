@@ -74,9 +74,17 @@ def run_full(frame, case, months=12, bp=5, interval=5, benchmark=False):
             base = (prior.to_period("M") - months).strftime("%Y-%m")
             momentum = prices.loc[prior] / prices.loc[base].iloc[-1] - 1
             choice = select_holding(
-                momentum.SPY, momentum.ACWX, momentum.BIL, mode="us_gate", period=str(prior.date())
+                momentum["NYSE_ARCA.SPY"],
+                momentum["NASDAQ.ACWX"],
+                momentum["NYSE_ARCA.BIL"],
+                mode="us_gate",
+                period=str(prior.date()),
             )
-            return {"us": "SPY", "international": "ACWX", "bonds": "AGG"}[choice]
+            return {
+                "us": "NYSE_ARCA.SPY",
+                "international": "NASDAQ.ACWX",
+                "bonds": "NYSE_ARCA.AGG",
+            }[choice]
         if case == "china" and (i - start + 1) % interval == 0:
             score = prices.iloc[i] / prices.iloc[i - 180] - 1
             best = score.reindex(POOLS[case]).dropna().idxmax()

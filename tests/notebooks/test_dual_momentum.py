@@ -26,7 +26,7 @@ def test_lesson(case, monkeypatch):
     compare(raw, verified, 1e-12)
     book = run(verified, case)
     assert book.signal.iloc[0] == pd.Timestamp("2020-12-31")
-    assert book.symbol.iloc[0] == ("SPY" if case == "gem" else "512100.SH")
+    assert book.symbol.iloc[0] == ("NYSE_ARCA.SPY" if case == "gem" else "SSE.512100")
     assert book.cash.min() >= 0 and book.dividend.sum() > 0
     assert (book.sold.gt(0) & book.bought.gt(0) & book.fee.gt(0)).any()
     changed = book.copy()
@@ -44,7 +44,8 @@ def test_lesson(case, monkeypatch):
 
 def test_gem_history_calendar_and_actions(monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT.resolve()))
-    from gem_history import VENUES, panel
+    from gem_history import panel
+    from symbol_identity import GEM_POOL
 
     days = pd.DatetimeIndex(["2014-12-31", "2015-01-02"])
     rows = {
@@ -57,16 +58,16 @@ def test_gem_history_calendar_and_actions(monkeypatch):
                 "split": [1, 1],
             }
         )
-        for name in VENUES
+        for name in GEM_POOL
     }
     frame = panel(rows, rows, days)
-    assert frame.at[(days[-1], "SPY"), "dividend"] == 1
+    assert frame.at[(days[-1], "NYSE_ARCA.SPY"), "dividend"] == 1
     with pytest.raises(ValueError, match="calendar"):
-        panel({**rows, "SPY": rows["SPY"].iloc[:1]}, rows, days)
+        panel({**rows, "NYSE_ARCA.SPY": rows["NYSE_ARCA.SPY"].iloc[:1]}, rows, days)
     with pytest.raises(ValueError, match="calendar"):
-        panel(rows, {**rows, "AGG": rows["AGG"].assign(date=days[0])}, days)
+        panel(rows, {**rows, "NYSE_ARCA.AGG": rows["NYSE_ARCA.AGG"].assign(date=days[0])}, days)
     with pytest.raises(ValueError, match="conversion"):
-        panel(rows, {**rows, "ACWX": rows["ACWX"].assign(split=2)}, days)
+        panel(rows, {**rows, "NASDAQ.ACWX": rows["NASDAQ.ACWX"].assign(split=2)}, days)
 
 
 def test_gem_month_end_decisions_follow_configured_start(monkeypatch):
@@ -74,12 +75,16 @@ def test_gem_month_end_decisions_follow_configured_start(monkeypatch):
     from reference import signals
 
     dates = pd.date_range("2013-12-31", "2015-03-31", freq="ME")
-    levels = pd.DataFrame(100.0, index=dates, columns=["SPY", "ACWX", "BIL", "AGG"])
-    levels.loc[dates[12], "SPY"] = 110
-    levels.loc[dates[13], ["SPY", "ACWX"]] = [101, 105]
+    levels = pd.DataFrame(
+        100.0,
+        index=dates,
+        columns=["NYSE_ARCA.SPY", "NASDAQ.ACWX", "NYSE_ARCA.BIL", "NYSE_ARCA.AGG"],
+    )
+    levels.loc[dates[12], "NYSE_ARCA.SPY"] = 110
+    levels.loc[dates[13], ["NYSE_ARCA.SPY", "NASDAQ.ACWX"]] = [101, 105]
     choices = signals(levels.stack().to_frame("total"), "gem", 12, dates, 13, 5)
     assert choices.index.equals(dates[12:-1])
-    assert choices.tolist() == ["SPY", "ACWX", "AGG"]
+    assert choices.tolist() == ["NYSE_ARCA.SPY", "NASDAQ.ACWX", "NYSE_ARCA.AGG"]
 
 
 def test_benchmarks_wait_for_eligibility_and_drift_between_reviews(monkeypatch):

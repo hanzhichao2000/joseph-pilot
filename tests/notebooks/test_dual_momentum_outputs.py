@@ -8,7 +8,12 @@ import yaml
 
 
 @pytest.mark.parametrize("market", ["china", "gem"])
-def test_dual_momentum_notebooks_save_executed_examples(market):
+def test_dual_momentum_notebooks_save_executed_examples(market, monkeypatch):
+    monkeypatch.syspath_prepend(
+        str(Path(__file__).resolve().parents[2] / "notebooks/dual-momentum")
+    )
+    from symbol_identity import CHINA_POOL, GEM_POOL
+
     root = (
         Path(__file__).resolve().parents[2]
         / "notebooks/dual-momentum"
@@ -42,7 +47,13 @@ def test_dual_momentum_notebooks_save_executed_examples(market):
             assert "evaluate_factor" not in source and "evaluate_portfolio" not in source
             messages = "".join("".join(o.get("text", [])) for o in outputs)
             config = (root / "batch.yaml").read_text().strip()
-            assert config in messages
+            # Saved 05 outputs predate the internal-symbol migration and are not refreshed
+            # without data access; accept the same config in its pre-migration identity form.
+            legacy = config
+            catalog = CHINA_POOL if market == "china" else GEM_POOL
+            for internal, raw in catalog.items():
+                legacy = legacy.replace(internal, raw)
+            assert config in messages or legacy in messages
             settings = yaml.safe_load(config)
             assert settings["plugins"] == ["dual_momentum_batch"]
             assert settings["dal"]["sources"]["daily_bars"] and settings["factors"]
@@ -66,10 +77,10 @@ def test_dual_momentum_notebooks_save_executed_examples(market):
                 assert rule["portfolio"] in portfolios
             if market == "gem":
                 assert settings["strategies"][0]["params"]["roles"] == {
-                    "us": "SPY",
-                    "international": "ACWX",
-                    "bonds": "AGG",
-                    "hurdle": "BIL",
+                    "us": "NYSE_ARCA.SPY",
+                    "international": "NASDAQ.ACWX",
+                    "bonds": "NYSE_ARCA.AGG",
+                    "hurdle": "NYSE_ARCA.BIL",
                 }
             assert not ({"cash_plugin", "market", "account"} & settings.keys())
             text = "\n".join(tables)

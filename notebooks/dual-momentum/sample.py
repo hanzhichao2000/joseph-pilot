@@ -7,13 +7,11 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from symbol_identity import CHINA_POOL, GEM_POOL
 
 DATES = pd.bdate_range("2019-12-31", "2025-12-31", name="date")
 START = DATES.searchsorted("2021-01-01")
-POOLS = {
-    "gem": ["SPY", "ACWX", "BIL", "AGG"],
-    "china": ["510050.SH", "510300.SH", "510500.SH", "512100.SH"],
-}
+POOLS = {"gem": list(GEM_POOL), "china": list(CHINA_POOL)}
 CAPITAL = 100_000
 
 

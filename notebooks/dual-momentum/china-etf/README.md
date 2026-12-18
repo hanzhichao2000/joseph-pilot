@@ -91,12 +91,14 @@ from cnequity.domain.schemas import with_provenance
 from cnequity.storage.lake_write import publish_frames
 from cnequity.storage.layout import init_data_layout
 from china_history import SYMBOLS, START, END
+from symbol_identity import native
 
+symbols = [native(s) for s in SYMBOLS]
 cfg = load_config(Path(os.environ["CNE_CONFIG"]))
 if cfg.data_root.exists():
     raise ValueError("Use a new teaching lake.")
-instruments = pl.read_parquet(os.environ["ETF_INSTRUMENTS"]).filter(pl.col("symbol").is_in(SYMBOLS))
-if sorted(instruments["symbol"].to_list()) != sorted(SYMBOLS):
+instruments = pl.read_parquet(os.environ["ETF_INSTRUMENTS"]).filter(pl.col("symbol").is_in(symbols))
+if sorted(instruments["symbol"].to_list()) != sorted(symbols):
     raise ValueError("Check the ETF instrument list.")
 sessions = xc.get_calendar("XSHG", start=START, end=END).sessions
 days = pd.date_range(START, END)

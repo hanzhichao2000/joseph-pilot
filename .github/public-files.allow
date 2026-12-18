@@ -68,6 +68,7 @@ notebooks/dual-momentum/reference.py
 notebooks/dual-momentum/replay.py
 notebooks/dual-momentum/report.py
 notebooks/dual-momentum/sample.py
+notebooks/dual-momentum/symbol_identity.py
 pyproject.toml
 src/joseph_pilot/__init__.py
 src/joseph_pilot/__main__.py
@@ -103,6 +104,7 @@ tests/notebooks/test_dual_momentum.py
 tests/notebooks/test_dual_momentum_batch_admission.py
 tests/notebooks/test_dual_momentum_china.py
 tests/notebooks/test_dual_momentum_outputs.py
+tests/notebooks/test_symbol_identity.py
 tests/test_futures_stat_arb.py
 tests/test_futures_stat_arb_future_model.py
 tests/test_futures_stat_arb_model.py
@@ -119,3 +121,6 @@ tests/test_skeleton.py
 tools/check_sources.py
 tools/index_momentum_diagnostic.py
 uv.lock
+
+notebooks/dual-momentum/symbol_admission.py
+tests/notebooks/test_notebook_imports.py

@@ -13,8 +13,8 @@ def signals(frame, case, months, dates, start, interval):
         return scores.idxmax(axis=1).where(scores.max(axis=1) > 0, "")
     ends = levels.groupby(dates.to_period("M")).tail(1)
     scores = ends.pct_change(months, fill_method=None).loc[dates[start - 1] :].iloc[:-1]
-    leader = scores[["SPY", "ACWX"]].idxmax(axis=1)
-    return leader.where(scores.SPY > scores.BIL, "AGG")
+    leader = scores[["NYSE_ARCA.SPY", "NASDAQ.ACWX"]].idxmax(axis=1)
+    return leader.where(scores["NYSE_ARCA.SPY"] > scores["NYSE_ARCA.BIL"], "NYSE_ARCA.AGG")
 
 
 def run(frame, case, months=12, bp=5, benchmark=False, interval=5):

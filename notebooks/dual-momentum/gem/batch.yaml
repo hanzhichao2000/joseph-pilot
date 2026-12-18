@@ -10,10 +10,10 @@ dal:
     corporate_actions: [tiingo]
 
 universe:
-  - {symbol: SPY, name: SPDR S&P 500 ETF Trust, index: S&P 500}
-  - {symbol: ACWX, name: iShares MSCI ACWI ex U.S. ETF, index: MSCI ACWI ex USA}
-  - {symbol: AGG, name: iShares Core U.S. Aggregate Bond ETF, index: Bloomberg US Aggregate Bond}
-  - {symbol: BIL, name: SPDR 1-3 Month T-Bill ETF, index: Bloomberg 1-3 Month US Treasury Bill}
+  - {symbol: NYSE_ARCA.SPY, name: SPDR S&P 500 ETF Trust, index: S&P 500}
+  - {symbol: NASDAQ.ACWX, name: iShares MSCI ACWI ex U.S. ETF, index: MSCI ACWI ex USA}
+  - {symbol: NYSE_ARCA.AGG, name: iShares Core U.S. Aggregate Bond ETF, index: Bloomberg US Aggregate Bond}
+  - {symbol: NYSE_ARCA.BIL, name: SPDR 1-3 Month T-Bill ETF, index: Bloomberg 1-3 Month US Treasury Bill}
 
 factors:  # month ends
   - {id: trend, klass: Momentum, params: {lookback: 12}}
@@ -31,7 +31,7 @@ strategies:
       factor: trend
       gate: us_gate
       rebalance_interval: 1
-      roles: {us: SPY, international: ACWX, bonds: AGG, hurdle: BIL}
+      roles: {us: NYSE_ARCA.SPY, international: NASDAQ.ACWX, bonds: NYSE_ARCA.AGG, hurdle: NYSE_ARCA.BIL}
     portfolio: equal
     accounts: [Rotation]
 

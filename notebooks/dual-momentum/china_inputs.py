@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pandas as pd
 from sample import POOLS, validate
+from symbol_identity import NATIVE_TO_INTERNAL
 
 LOOKBACK = 180
 
@@ -46,13 +47,21 @@ def independent(root):
 def raw_panel(read, raw):
     calendar = pd.read_parquet(io.BytesIO(read("trading-calendar.parquet")))
     dates = pd.DatetimeIndex(calendar.loc[calendar.is_trading, "trade_date"]).sort_values()
+    raw = raw.copy()
+    raw["symbol"] = raw["symbol"].map(NATIVE_TO_INTERNAL)
     raw["date"] = pd.to_datetime(raw.trade_date)
     frame = raw.set_index(["date", "symbol"])[["close", "volume"]].sort_index()
     events = json.loads(read("dividends.json"))
     if events["currency"] != "CNY" or events["amount_basis"] != "per_unit":
         raise ValueError("Expected CNY per unit.")
     actions = [
-        (e["symbol"], e["ex_date"], e["record_date"], e["payment_date"], e["cash_yuan_per_unit"])
+        (
+            NATIVE_TO_INTERNAL[e["symbol"]],
+            e["ex_date"],
+            e["record_date"],
+            e["payment_date"],
+            e["cash_yuan_per_unit"],
+        )
         for e in events["events"]
     ]
     return panel(frame, dates, actions)
@@ -77,12 +86,22 @@ def verified(root):
     market_series(snapshot)
     dates = pd.DatetimeIndex(snapshot["sessions"])
     rows = [
-        (pd.Timestamp(day), symbol, price, volume, snapshot["adjusted"][symbol][day])
+        (
+            pd.Timestamp(day),
+            NATIVE_TO_INTERNAL[symbol],
+            price,
+            volume,
+            snapshot["adjusted"][symbol][day],
+        )
         for symbol, bars in snapshot["bars"].items()
         for day, (price, volume) in bars.items()
     ]
     frame = pd.DataFrame(rows, columns=["date", "symbol", "close", "volume", "total"])
-    return panel(frame.set_index(["date", "symbol"]).sort_index(), dates, snapshot["dividends"])
+    return panel(
+        frame.set_index(["date", "symbol"]).sort_index(),
+        dates,
+        [(NATIVE_TO_INTERNAL[symbol], *rest) for symbol, *rest in snapshot["dividends"]],
+    )
 
 
 def panel(frame, dates, actions):
@@ -129,7 +148,7 @@ def check_mode(mode):
     keys = ("PILOT_ETF_DAL_ROOT", "PILOT_ETF_DAL_REVISION_ID", "ETF_RECEIPT_SHA256")
     if mode == "local":
         if not all(os.environ.get(key) for key in keys):
-            raise ValueError("Set the three local input variables in china/README.md.")
+            raise ValueError("Set the three local input variables in china-etf/README.md.")
         return
     if mode != "synthetic" or any(key in os.environ for key in keys):
         raise ValueError("Select local mode or clear local settings for the synthetic lesson.")
