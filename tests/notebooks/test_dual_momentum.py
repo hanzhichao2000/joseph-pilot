@@ -4,7 +4,7 @@ import nbformat
 import pandas as pd
 import pytest
 
-ROOT = Path("notebooks/guided")
+ROOT = Path("notebooks/dual-momentum")
 
 
 @pytest.mark.parametrize("case", ["gem", "china"])
@@ -14,11 +14,11 @@ def test_lesson(case, monkeypatch):
     from reference import run
     from sample import dal_sample, fixture, validate
 
-    paths = sorted((ROOT / case).glob("*.ipynb"))
+    paths = sorted((ROOT / ("china-etf" if case == "china" else case)).glob("*.ipynb"))
     assert [p.name[:2] for p in paths] == ["01", "02", "03", "04", "05"]
     for path in paths:
         nbformat.validate(nbformat.read(path, 4))
-    source = (ROOT / case / "SOURCE.md").read_text()
+    source = (ROOT / ("china-etf" if case == "china" else case) / "SOURCE.md").read_text()
     for field in ("Publication:", "Edition:", "Chapter:", "Published parameters:"):
         assert field in source
     raw = fixture(case)

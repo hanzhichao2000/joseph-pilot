@@ -6,7 +6,9 @@ import pytest
 
 @pytest.fixture
 def inputs(monkeypatch):
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "notebooks/guided"))
+    monkeypatch.syspath_prepend(
+        str(Path(__file__).resolve().parents[2] / "notebooks/dual-momentum")
+    )
     import china_inputs
 
     return china_inputs

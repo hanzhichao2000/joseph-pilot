@@ -1,6 +1,6 @@
 # Guided ETF research
 
-Start with [GEM](gem/README.md) or try the [China adaptation](china/README.md).
+Start with [GEM](gem/README.md) or try the [China adaptation](china-etf/README.md).
 GEM uses authorized live requests for historical US ETF data. China 01
 uses generated weekdays by default. China 02–05 use historical exchange sessions.
 Open the saved results without credentials. Review the market-specific setup
@@ -92,11 +92,11 @@ uv pip install --python .venv-guided/bin/python "git+https://github.com/hanzhich
 uv pip check --python .venv-guided/bin/python
 .venv-reference/bin/python -m ipykernel install --prefix="$PWD/.venv-guided" --name reference
 .venv-guided/bin/python -m ipykernel install --prefix="$PWD/.venv-guided" --name full
-.venv-guided/bin/jupyter lab notebooks/guided
+.venv-guided/bin/jupyter lab notebooks/dual-momentum
 ```
 
 Before starting Jupyter, complete the [GEM setup](gem/README.md) or the
-[China setup](china/README.md).
+[China setup](china-etf/README.md).
 
 Open a strategy folder, select **reference** for 01 and 02, **full** for 03
 through 05. Restart Kernel and Run All separately in each notebook. Start kernels
@@ -109,7 +109,7 @@ each replay. Verify the landed Mini pin and its DAL dependency before a replay.
 ## How 05 assembles the account
 
 Run only trusted configurations. Mini loads Alpha's components and discovers
-the installed cash gateway automatically. Only `guided_batch` belongs in
+the installed cash gateway automatically. Only `dual_momentum_batch` belongs in
 `plugins` for these lessons. It registers GEM and prepares daily inputs.
 Each strategy references a weighting rule in `portfolios` and binds one separate,
 equally funded account using `strategies[].accounts: [account_id]`. The account ID labels the report.
@@ -140,7 +140,7 @@ Run the admission integration tests in the guided environment; the flag makes
 missing guided dependencies a failure rather than a skip:
 
 ```sh
-JOSEPH_GUIDED_TESTS=1 PYTHONPATH=src .venv-guided/bin/python -m pytest -q tests/notebooks/test_guided_batch_admission.py
+JOSEPH_GUIDED_TESTS=1 PYTHONPATH=src .venv-guided/bin/python -m pytest -q tests/notebooks/test_dual_momentum_batch_admission.py
 ```
 
 If a Mini upgrade or adapter migration fails validation, stop the run and restore

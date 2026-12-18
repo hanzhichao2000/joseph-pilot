@@ -7,5 +7,5 @@ Published parameters: The [author's public GEM description](https://www.optimalm
 
 This teaching adaptation uses a 180-session ranking every five sessions.
 Select the first highest positive score in fund order, otherwise hold cash.
-See the [China example](../../../../notebooks/guided/china/SOURCE.md)
+See the [China example](../../../../notebooks/dual-momentum/china-etf/SOURCE.md)
 for eligibility, instruments and execution assumptions.

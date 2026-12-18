@@ -41,7 +41,7 @@ copy and keep the same 2015–2024 evaluation dates.
 ## Batch replay
 
 Run 05 in the full kernel after installing the provider. The notebook
-passes the guided folder and Pilot source on the child process import path.
+passes the dual-momentum folder and Pilot source on the child process import path.
 The plugin reads input once for all accounts. The cash engine writes daily
 equity, cash, receivables and fees to a temporary `cash_daily.json`. Only
 aggregate reports and charts are saved in the notebook.

@@ -80,7 +80,7 @@ umask 077
 work=$(mktemp -d "$HOME/etf-lesson.XXXXXXXX")
 export CNE_CONFIG="$work/config.toml" ETF_EVENTS="$work/events"
 .venv-reference/bin/cne config create --config "$CNE_CONFIG" --data-root "$work/lake"
-PYTHONPATH=notebooks/guided .venv-reference/bin/python - <<'PY'
+PYTHONPATH=notebooks/dual-momentum .venv-reference/bin/python - <<'PY'
 import os
 from pathlib import Path
 import exchange_calendars as xc
@@ -147,7 +147,7 @@ compare(run(bars, "china"), run_full(bars, "china"))
 ## Batch replay
 
 Run 05 in the full kernel after installing the provider. The notebook
-passes the guided folder and Pilot source on the child process import path.
+passes the dual-momentum folder and Pilot source on the child process import path.
 The plugin reads input once for all accounts. The cash engine writes daily
 equity, cash, receivables and fees to a temporary `cash_daily.json`. Only
 aggregate reports and charts are saved in the notebook.

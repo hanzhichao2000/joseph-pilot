@@ -8,8 +8,12 @@ import yaml
 
 
 @pytest.mark.parametrize("market", ["china", "gem"])
-def test_guided_notebooks_save_executed_examples(market):
-    root = Path(__file__).resolve().parents[2] / "notebooks/guided" / market
+def test_dual_momentum_notebooks_save_executed_examples(market):
+    root = (
+        Path(__file__).resolve().parents[2]
+        / "notebooks/dual-momentum"
+        / ("china-etf" if market == "china" else market)
+    )
     paths = sorted(root.glob("*.ipynb"))
     assert [p.name[:2] for p in paths] == ["01", "02", "03", "04", "05"]
     reconciliations = []
@@ -40,7 +44,7 @@ def test_guided_notebooks_save_executed_examples(market):
             config = (root / "batch.yaml").read_text().strip()
             assert config in messages
             settings = yaml.safe_load(config)
-            assert settings["plugins"] == ["guided_batch"]
+            assert settings["plugins"] == ["dual_momentum_batch"]
             assert settings["dal"]["sources"]["daily_bars"] and settings["factors"]
             assert all("role" not in entry for entry in settings["universe"])
             assert settings["trading_gateway"] == {
