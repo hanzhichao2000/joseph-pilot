@@ -1,0 +1,50 @@
+start: 2015-01-01
+end: 2024-12-31
+plugins:
+  - dual_momentum_batch
+
+dal:
+  sources:
+    daily_bars: [cnequity]
+    trading_calendar: [exchange_calendars]
+    corporate_actions: [archived_notices]
+
+universe:
+  - {symbol: SSE.510050, name: ChinaAMC SSE 50 ETF, index: SSE 50}
+  - {symbol: SSE.510300, name: Huatai-PineBridge CSI 300 ETF, index: CSI 300}
+  - {symbol: SSE.510500, name: Southern CSI 500 ETF, index: CSI 500}
+  - {symbol: SSE.512100, name: Southern CSI 1000 ETF, index: CSI 1000}
+
+factors:  # exchange sessions
+  - {id: trend, klass: Momentum, params: {lookback: 180}}
+  - {id: risk, klass: Volatility, params: {lookback: 60}}
+
+portfolios:
+  - {id: equal, klass: EqualWeight}
+  - {id: inverse, klass: InverseVolatility, params: {factor: risk}}
+
+accounts:
+  - {id: Top1, initial_capital: 100000}
+  - {id: Top2 equal, initial_capital: 100000}
+  - {id: Top2 inverse vol, initial_capital: 100000}
+
+strategies:
+  - id: Top1
+    klass: TopK
+    params: {factor: trend, k: 1, threshold: 0.0, rebalance_interval: 5}
+    portfolio: equal
+    accounts: [Top1]
+  - id: Top2 equal
+    klass: TopK
+    params: {factor: trend, k: 2, threshold: 0.0, rebalance_interval: 5}
+    portfolio: equal
+    accounts: [Top2 equal]
+  - id: Top2 inverse vol
+    klass: TopK
+    params: {factor: trend, k: 2, threshold: 0.0, rebalance_interval: 5}
+    portfolio: inverse
+    accounts: [Top2 inverse vol]
+
+trading_gateway:
+  klass: CashBarGateway
+  params: {fill_timing: next_close, commission_bp: 5, slippage_bp: 0}

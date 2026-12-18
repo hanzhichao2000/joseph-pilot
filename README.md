@@ -37,7 +37,7 @@ uses a synthetic daily snapshot to illustrate weekly long and short selection.
 
 ## Offline quickstart
 
-[Run the synthetic DAL quickstart](examples/quickstart/README.md) to calculate a small daily change table without live market data. Pilot runtime obtains market data only through DAL. See the [Pilot teaching standard](notebooks/guided/README.md) for the five notebooks, three evaluation stages and standalone reference boundary.
+[Run the synthetic DAL quickstart](examples/quickstart/README.md) to calculate a small daily change table without live market data. Pilot runtime obtains market data only through DAL. See the [Pilot teaching standard](notebooks/dual-momentum/README.md) for the five notebooks, three evaluation stages and standalone reference boundary.
 
 ## Index coverage and momentum diagnostic
 

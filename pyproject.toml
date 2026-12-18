@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.17.6", "mypy>=2.4.1", "pre-commit>=3"]
+dev = ["exchange-calendars>=4.13.4", "pytest>=8", "ruff>=0.17.6", "mypy>=2.4.1", "pre-commit>=3"]
 research = ["scikit-learn>=1.9.1"]
 ux = ["rich>=14.3.3", "vectorbt>=0.28.1", "matplotlib>=3.8", "plotly>=6,<7", "nbclient>=0.10", "ipykernel>=6"]
 
