@@ -39,6 +39,10 @@ notebooks/book-examples/natenberg-option-volatility-and-pricing/chapter-12-put-s
 notebooks/book-examples/natenberg-option-volatility-and-pricing/chapter-12-put-spread/put-spread.ipynb
 notebooks/book-examples/natenberg-option-volatility-and-pricing/chapter-12-put-spread/put-spread.manifest.json
 notebooks/book-examples/natenberg-option-volatility-and-pricing/chapter-12-put-spread/put_spread.py
+notebooks/commodity-multifactor/china/01_strategy_idea.ipynb
+notebooks/commodity-multifactor/china/README.md
+notebooks/commodity-multifactor/china/SOURCE.md
+notebooks/commodity-multifactor/china/factors.py
 notebooks/dual-momentum/README.md
 notebooks/dual-momentum/benchmarks.py
 notebooks/dual-momentum/china-etf/01_strategy_idea.ipynb
@@ -100,6 +104,7 @@ tests/notebooks/book-examples/test_chapter_12_put_spread.py
 tests/notebooks/book-examples/test_cn_etf_inputs.py
 tests/notebooks/book-examples/test_cn_etf_momentum_notebook.py
 tests/notebooks/book-examples/test_gem_notebook.py
+tests/notebooks/test_commodity_multifactor.py
 tests/notebooks/test_dual_momentum.py
 tests/notebooks/test_dual_momentum_batch_admission.py
 tests/notebooks/test_dual_momentum_china.py
