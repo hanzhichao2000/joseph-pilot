@@ -49,26 +49,42 @@ def pair_contracts(
 def compute_factors(bars, pairs, *, long_window=230, short_window=20, skew_window=252):
     """Compute factors and price/finite flags on the stitched active-main series.
 
+    ``price_ok`` excludes present but invalid main or far prices within the
+    current row and preceding maximum-window rows; absent bars remain warm-up NaNs.
     ``has_infinite_factor`` distinguishes overflow from ordinary warm-up NaNs;
     infinite factors are replaced with NaN after calculating the flags.
     """
     prices = bars.copy()
+    prices["close"] = pd.to_numeric(prices["close"]).astype(float)
+    prices["present"] = True
     prices["date"] = pd.to_datetime(prices["date"])
     result = pairs.copy()
     result["date"] = pd.to_datetime(result["date"])
     result = result.merge(
-        prices.rename(columns={"contract": "main", "close": "main_close"}),
+        prices.rename(
+            columns={"contract": "main", "close": "main_close", "present": "main_present"}
+        ),
         on=["date", "main"],
         how="left",
         validate="many_to_one",
     )
     result = result.merge(
-        prices.rename(columns={"contract": "far", "close": "far_close"}),
+        prices.rename(columns={"contract": "far", "close": "far_close", "present": "far_present"}),
         on=["date", "far"],
         how="left",
         validate="many_to_one",
     )
     result = result.sort_values(["variety", "date"], kind="stable")
+    bad = pd.Series(False, index=result.index)
+    for leg in ("main", "far"):
+        close = result[f"{leg}_close"].astype(float)
+        invalid = ~np.isfinite(close) | (close <= 0)
+        bad |= invalid & result[f"{leg}_present"].fillna(False).astype(bool)
+        result[f"{leg}_close"] = close.mask(invalid)
+    window = max(long_window, short_window, skew_window) + 1
+    result["price_ok"] = ~bad.groupby(result.variety, sort=False).transform(
+        lambda values: values.rolling(window, min_periods=1).max().astype(bool)
+    ).astype(bool)
     groups = result.groupby("variety", sort=False).main_close
     result["long_mom"] = result.main_close / groups.shift(long_window) - 1
     result["short_mom"] = result.main_close / groups.shift(short_window) - 1
@@ -77,10 +93,6 @@ def compute_factors(bars, pairs, *, long_window=230, short_window=20, skew_windo
     result["skew"] = -returns.groupby(result.variety, sort=False).transform(
         lambda values: values.rolling(skew_window).skew()
     )
-    price_values = result[["main_close", "far_close"]]
-    result["price_ok"] = (
-        price_values.notna() & np.isfinite(price_values) & (price_values > 0)
-    ).all(axis=1)
     result["finite_ok"] = np.isfinite(result[FACTORS]).all(axis=1)
     result["has_infinite_factor"] = np.isinf(result[FACTORS]).any(axis=1)
     result[FACTORS] = result[FACTORS].replace([np.inf, -np.inf], np.nan)
@@ -105,7 +117,16 @@ def basket(frame, k, *, min_valid=10):
         raise ValueError("Choose a positive integer for each side.")
     if type(min_valid) is not int or min_valid < 2 * k:
         raise ValueError("min_valid must be an integer of at least twice the basket size.")
-    valid = frame[FACTORS].dropna().sort_index()
+    duplicates = frame.index[frame.index.notna() & frame.index.duplicated(keep=False)]
+    if len(duplicates):
+        raise ValueError(f"Duplicate contract: {duplicates.unique().tolist()}")
+    if "variety" in frame:
+        duplicates = frame.loc[
+            frame.variety.notna() & frame.variety.duplicated(keep=False), "variety"
+        ]
+        if not duplicates.empty:
+            raise ValueError(f"Duplicate variety: {duplicates.unique().tolist()}")
+    valid = frame[FACTORS].replace([np.inf, -np.inf], np.nan).dropna().sort_index()
     if len(valid) < min_valid:
         raise ValueError(f"Need {min_valid} complete products, found {len(valid)}.")
     ranks = valid.assign(skew=-valid["skew"]).rank(method="average")
@@ -123,14 +144,10 @@ def select_date(factors, date, k):
     ValueError. Computed reversed skew is adapted to basket's raw-skew input.
     """
     frame = factors.loc[pd.to_datetime(factors.date) == pd.Timestamp(date)].copy()
-    for column in ("variety", "contract"):
-        duplicates = frame.loc[frame[column].notna() & frame[column].duplicated(keep=False), column]
-        if not duplicates.empty:
-            raise ValueError(f"Duplicate {column}: {duplicates.unique().tolist()}")
     incomplete = frame[FACTORS].isna().any(axis=1)
     nonfinite = (
         frame.has_infinite_factor
-        | np.isinf(frame[FACTORS]).any(axis=1)
+        | np.isinf(frame[FACTORS].astype(float)).any(axis=1)
         | (~frame.finite_ok & ~incomplete)
     )
     reasons = pd.Series(None, index=frame.index, dtype=object)
@@ -141,10 +158,11 @@ def select_date(factors, date, k):
     reasons.loc[frame.reason.eq("no eligible main")] = "no eligible main"
     exclusions = frame.loc[reasons.notna(), ["contract", "variety"]].copy()
     exclusions["reason"] = reasons.loc[reasons.notna()]
-    valid = frame.loc[reasons.isna()].set_index("contract").copy()
-    valid["skew"] = -valid["skew"]
+    candidate = frame.set_index("contract").copy()
+    candidate.loc[reasons.notna().to_numpy(), FACTORS] = np.nan
+    candidate["skew"] = -candidate["skew"]
     try:
-        selection = basket(valid, k)
+        selection = basket(candidate, k)
     except ValueError as error:
         error.exclusions = exclusions.reset_index(drop=True)
         raise

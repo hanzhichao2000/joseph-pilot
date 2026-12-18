@@ -253,3 +253,76 @@ def test_select_date_rejects_duplicate_cross_section(column):
     frame.loc[1, column] = frame.loc[0, column]
     with pytest.raises(ValueError, match=f"{column}.*a"):
         module.select_date(frame, "2024-01-01", 1)
+
+
+def notebook_snapshot(monkeypatch):
+    import sys
+
+    import nbformat
+
+    monkeypatch.chdir(PATH.parent)
+    monkeypatch.setitem(sys.modules, "factors", module)
+    notebook = nbformat.read(PATH.parent / "01_strategy_idea.ipynb", as_version=4)
+    namespace = {}
+    exec(notebook.cells[3].source, namespace)  # noqa: S102
+    return namespace["snapshot"]
+
+
+def test_notebook_basket_excludes_infinite_factor(monkeypatch):
+    snapshot = notebook_snapshot(monkeypatch)
+    snapshot.loc["CZCE.MA2505", "carry"] = float("inf")
+    result = module.basket(snapshot, 5)
+    assert "CZCE.MA2505" not in result.index
+    assert (result.side == "LONG").sum() == (result.side == "SHORT").sum() == 5
+
+
+def test_notebook_basket_rejects_duplicate_variety(monkeypatch):
+    snapshot = notebook_snapshot(monkeypatch)
+    snapshot.loc["SHFE.cu2506"] = snapshot.loc["SHFE.cu2505"]
+    with pytest.raises(ValueError, match="variety"):
+        module.basket(snapshot, 5)
+
+
+def test_basket_rejects_duplicate_contract():
+    frame = pd.DataFrame(1.0, index=["same", "same"], columns=module.FACTORS)
+    with pytest.raises(ValueError, match="contract"):
+        module.basket(frame, 1)
+
+
+def test_historical_bad_price_excluded():
+    dates = pd.date_range("2023-01-01", periods=270)
+    pairs = pd.DataFrame(
+        [(d, "v", "m", "f", None) for d in dates],
+        columns=["date", "variety", "main", "far", "reason"],
+    )
+    bars = pd.DataFrame(
+        [
+            (d, c, (-1.0 if c == "m" and i == 39 else 100 + i * 0.1))
+            for i, d in enumerate(dates)
+            for c in ("m", "f")
+        ],
+        columns=["date", "contract", "close"],
+    )
+    factors = module.compute_factors(bars, pairs)
+    assert not factors.iloc[-1].price_ok
+    assert pd.isna(factors.iloc[-1].long_mom)
+    with pytest.raises(ValueError) as error:
+        module.select_date(factors, dates[-1], 1)
+    assert error.value.exclusions.reason.tolist() == ["invalid price"]
+
+
+def test_empty_and_mainless_inputs_exclude_cleanly():
+    bars = pd.DataFrame(columns=["date", "contract", "close"])
+    pairs = pd.DataFrame(columns=["date", "variety", "main", "far", "reason"])
+    empty = module.compute_factors(bars, pairs)
+    assert empty.empty and set(module.FACTORS).issubset(empty.columns)
+    assert empty.price_ok.dtype == bool
+    pairs = pd.DataFrame(
+        [(pd.Timestamp("2024-01-01"), v, None, None, "no eligible main") for v in ("a", "b")],
+        columns=pairs.columns,
+    )
+    result = module.compute_factors(bars, pairs)
+    assert result[module.FACTORS].isna().all().all()
+    with pytest.raises(ValueError) as error:
+        module.select_date(result, "2024-01-01", 1)
+    assert error.value.exclusions.reason.tolist() == ["no eligible main"] * 2
