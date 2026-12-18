@@ -913,16 +913,16 @@ wheels = [
 
 [[package]]
 name = "joseph-api"
-version = "0.1.2"
-source = { git = "https://github.com/hanzhichao2000/joseph-api.git?rev=c4961a3c4fe152d7aed94eb9b61e501daac78c95#c4961a3c4fe152d7aed94eb9b61e501daac78c95" }
+version = "0.2.1"
+source = { git = "https://github.com/hanzhichao2000/joseph-api.git?rev=10596353c07b4ec1813d3d3f4fb40db817553645#10596353c07b4ec1813d3d3f4fb40db817553645" }
 dependencies = [
     { name = "pydantic" },
 ]
 
 [[package]]
 name = "joseph-dal"
-version = "0.4.0"
-source = { git = "https://github.com/hanzhichao2000/joseph-dal.git?rev=f60d9357710bf63ce7b2919b9fe569da4423aba7#f60d9357710bf63ce7b2919b9fe569da4423aba7" }
+version = "0.4.2"
+source = { git = "https://github.com/hanzhichao2000/joseph-dal.git?rev=a421345df571ad2b59f6040df27d8b5fca8f5ef8#a421345df571ad2b59f6040df27d8b5fca8f5ef8" }
 dependencies = [
     { name = "joseph-api" },
 ]
@@ -963,8 +963,8 @@ ux = [
 requires-dist = [
     { name = "exchange-calendars", marker = "extra == 'dev'", specifier = ">=4.13.4" },
     { name = "ipykernel", marker = "extra == 'ux'", specifier = ">=6" },
-    { name = "joseph-api", git = "https://github.com/hanzhichao2000/joseph-api.git?rev=c4961a3c4fe152d7aed94eb9b61e501daac78c95" },
-    { name = "joseph-dal", git = "https://github.com/hanzhichao2000/joseph-dal.git?rev=f60d9357710bf63ce7b2919b9fe569da4423aba7" },
+    { name = "joseph-api", git = "https://github.com/hanzhichao2000/joseph-api.git?rev=10596353c07b4ec1813d3d3f4fb40db817553645" },
+    { name = "joseph-dal", git = "https://github.com/hanzhichao2000/joseph-dal.git?rev=a421345df571ad2b59f6040df27d8b5fca8f5ef8" },
     { name = "matplotlib", marker = "extra == 'ux'", specifier = ">=3.8" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=2.4.1" },
     { name = "nbclient", marker = "extra == 'ux'", specifier = ">=0.10" },
