@@ -20,5 +20,5 @@ teaching choices. Historical returns and funded account performance are outside 
 
 The pure-pandas module [factors.py](factors.py) documents its input contracts. From the repository
 root run `.venv/bin/pytest tests/notebooks/test_commodity_multifactor.py -q` for synthetic tests.
-`weekly_decision_dates` identifies weekly decision sessions; `select_date` reports exclusion reasons.
+`pair_contracts` includes a `reason` for missing legs; `weekly_decision_dates` identifies weekly decision sessions; `select_date` reports exclusion reasons.
 A real-data run is pending data access and execution support.

@@ -2,12 +2,13 @@
 
 ``pair_contracts`` expects one row per date and listed contract, with columns
 ``date, variety, contract, expiry, open_interest``. ``compute_factors`` expects
-``date, contract, close`` bars and the pairing output ``date, variety, main, far``.
+``date, contract, close`` bars and pairing columns ``date, variety, main, far, reason``.
 The caller supplies the required main and far bars. A stitched main series is not
 roll-adjusted. Signal ranks and selected sides are not contract notional weights
 or actual whole-lot sizes; those are separate downstream inputs.
 """
 
+import numpy as np
 import pandas as pd
 
 FACTORS = ["long_mom", "short_mom", "carry", "skew"]
@@ -29,6 +30,7 @@ def pair_contracts(
         days = (group.expiry - date).dt.days
         eligible = group.loc[days >= min_near_days].dropna(subset=["open_interest"])
         if eligible.empty:
+            rows.append((date, variety, None, None, "no eligible main"))
             continue
         main = eligible.sort_values(["open_interest", "contract"], ascending=[False, True]).iloc[0]
         candidates = group.loc[
@@ -38,12 +40,18 @@ def pair_contracts(
         candidates["distance"] = ((candidates.expiry - date).dt.days - far_target_days).abs()
         candidates = candidates.sort_values(["distance", "contract"])
         far = candidates.iloc[0].contract if not candidates.empty else None
-        rows.append((date, variety, main.contract, far))
-    return pd.DataFrame(rows, columns=["date", "variety", "main", "far"])
+        rows.append(
+            (date, variety, main.contract, far, None if far is not None else "far month missing")
+        )
+    return pd.DataFrame(rows, columns=["date", "variety", "main", "far", "reason"])
 
 
 def compute_factors(bars, pairs, *, long_window=230, short_window=20, skew_window=252):
-    """Compute momentum, carry, and reversed skew on the stitched active-main series."""
+    """Compute factors and price/finite flags on the stitched active-main series.
+
+    ``has_infinite_factor`` distinguishes overflow from ordinary warm-up NaNs;
+    infinite factors are replaced with NaN after calculating the flags.
+    """
     prices = bars.copy()
     prices["date"] = pd.to_datetime(prices["date"])
     result = pairs.copy()
@@ -69,8 +77,25 @@ def compute_factors(bars, pairs, *, long_window=230, short_window=20, skew_windo
     result["skew"] = -returns.groupby(result.variety, sort=False).transform(
         lambda values: values.rolling(skew_window).skew()
     )
+    price_values = result[["main_close", "far_close"]]
+    result["price_ok"] = (
+        price_values.notna() & np.isfinite(price_values) & (price_values > 0)
+    ).all(axis=1)
+    result["finite_ok"] = np.isfinite(result[FACTORS]).all(axis=1)
+    result["has_infinite_factor"] = np.isinf(result[FACTORS]).any(axis=1)
+    result[FACTORS] = result[FACTORS].replace([np.inf, -np.inf], np.nan)
     return result.rename(columns={"main": "contract"})[
-        ["date", "variety", "contract", "far", *FACTORS]
+        [
+            "date",
+            "variety",
+            "contract",
+            "far",
+            "reason",
+            "price_ok",
+            "finite_ok",
+            "has_infinite_factor",
+            *FACTORS,
+        ]
     ]
 
 
@@ -93,17 +118,30 @@ def basket(frame, k, *, min_valid=10):
 def select_date(factors, date, k):
     """Return selection and excluded contracts with reasons.
 
-    Missing far takes precedence over incomplete factors. If selection is refused,
-    the ValueError carries the exclusions as its ``exclusions`` attribute.
-    Computed reversed skew is adapted to basket's raw-skew input.
+    Varieties and non-null contracts must be unique before exclusions, so the
+    minimum pool counts unique varieties. Refusal carries ``exclusions`` on the
+    ValueError. Computed reversed skew is adapted to basket's raw-skew input.
     """
     frame = factors.loc[pd.to_datetime(factors.date) == pd.Timestamp(date)].copy()
-    missing_far = frame.far.isna()
+    for column in ("variety", "contract"):
+        duplicates = frame.loc[frame[column].notna() & frame[column].duplicated(keep=False), column]
+        if not duplicates.empty:
+            raise ValueError(f"Duplicate {column}: {duplicates.unique().tolist()}")
     incomplete = frame[FACTORS].isna().any(axis=1)
-    exclusions = frame.loc[missing_far | incomplete, ["contract", "variety"]].copy()
-    exclusions["reason"] = "incomplete factors"
-    exclusions.loc[missing_far, "reason"] = "far month missing"
-    valid = frame.loc[~(missing_far | incomplete)].set_index("contract").copy()
+    nonfinite = (
+        frame.has_infinite_factor
+        | np.isinf(frame[FACTORS]).any(axis=1)
+        | (~frame.finite_ok & ~incomplete)
+    )
+    reasons = pd.Series(None, index=frame.index, dtype=object)
+    reasons.loc[incomplete] = "incomplete factors"
+    reasons.loc[nonfinite] = "non-finite factor"
+    reasons.loc[~frame.price_ok] = "invalid price"
+    reasons.loc[frame.far.isna() | frame.reason.eq("far month missing")] = "far month missing"
+    reasons.loc[frame.reason.eq("no eligible main")] = "no eligible main"
+    exclusions = frame.loc[reasons.notna(), ["contract", "variety"]].copy()
+    exclusions["reason"] = reasons.loc[reasons.notna()]
+    valid = frame.loc[reasons.isna()].set_index("contract").copy()
     valid["skew"] = -valid["skew"]
     try:
         selection = basket(valid, k)

@@ -34,8 +34,8 @@ def test_pair_contracts_filters_and_chooses_nearest():
 def test_compute_factors_warmup_and_signs():
     dates = pd.date_range("2024-01-01", periods=5)
     pairs = pd.DataFrame(
-        [(d, v, v + "m", v + "f") for d in dates for v in ("a", "b")],
-        columns=["date", "variety", "main", "far"],
+        [(d, v, v + "m", v + "f", None) for d in dates for v in ("a", "b")],
+        columns=["date", "variety", "main", "far", "reason"],
     )
     values = {
         "am": [100, 110, 121, 150, 165],
@@ -106,6 +106,10 @@ def test_select_date_excludes_missing_far():
             "contract": [f"c{i:02}" for i in range(11)],
             "variety": [f"v{i:02}" for i in range(11)],
             "far": ["f"] * 10 + [None],
+            "reason": [None] * 11,
+            "price_ok": [True] * 11,
+            "finite_ok": [True] * 11,
+            "has_infinite_factor": [False] * 11,
             "long_mom": list(range(11)),
             "short_mom": list(range(11)),
             "carry": list(range(11)),
@@ -184,3 +188,68 @@ def test_warmup_weekend_window():
     assert exclusions.to_dict("records") == [
         {"contract": "v10m", "variety": "v10", "reason": "far month missing"}
     ]
+
+
+def test_pair_reasons_and_invalid_factor_exclusions():
+    date = pd.Timestamp("2024-01-01")
+    listed = pd.DataFrame(
+        [
+            (date, "no_main", "expired", date, 1),
+            (date, "no_far", "only_main", date + pd.Timedelta(days=90), 1),
+        ],
+        columns=["date", "variety", "contract", "expiry", "open_interest"],
+    )
+    pairs = module.pair_contracts(listed)
+    assert pairs.set_index("variety").loc["no_main", "reason"] == "no eligible main"
+    assert pairs.set_index("variety").loc["no_far", "reason"] == "far month missing"
+    assert pairs.set_index("variety").loc["no_far", "main"] == "only_main"
+    extra = pd.DataFrame(
+        [(date, v, v + "m", v + "f", None) for v in ("zero", "nan", "overflow")],
+        columns=["date", "variety", "main", "far", "reason"],
+    )
+    bars = pd.DataFrame(
+        [
+            (date, "only_main", 1.0),
+            (date, "zerom", 1.0),
+            (date, "zerof", 0.0),
+            (date, "nanm", float("nan")),
+            (date, "nanf", 1.0),
+            (date, "overflowm", 1e308),
+            (date, "overflowf", 1e-308),
+        ],
+        columns=["date", "contract", "close"],
+    )
+    factors = module.compute_factors(bars, pd.concat([pairs, extra], ignore_index=True))
+    with pytest.raises(ValueError) as error:
+        module.select_date(factors, date, 1)
+    reasons = error.value.exclusions.set_index("variety").reason.to_dict()
+    assert reasons == {
+        "no_main": "no eligible main",
+        "no_far": "far month missing",
+        "zero": "invalid price",
+        "nan": "invalid price",
+        "overflow": "non-finite factor",
+    }
+    overflow = factors.set_index("variety").loc["overflow"]
+    assert overflow.price_ok and not overflow.finite_ok
+    assert pd.isna(overflow.carry)
+
+
+@pytest.mark.parametrize("column", ["variety", "contract"])
+def test_select_date_rejects_duplicate_cross_section(column):
+    frame = pd.DataFrame(
+        {
+            "date": [pd.Timestamp("2024-01-01")] * 2,
+            "contract": ["a", "b"],
+            "variety": ["a", "b"],
+            "far": [None, None],
+            "reason": [None, None],
+            "price_ok": [False, False],
+            "finite_ok": [False, False],
+            "has_infinite_factor": [False, False],
+            **{factor: [None, None] for factor in module.FACTORS},
+        }
+    )
+    frame.loc[1, column] = frame.loc[0, column]
+    with pytest.raises(ValueError, match=f"{column}.*a"):
+        module.select_date(frame, "2024-01-01", 1)
