@@ -84,7 +84,6 @@ src/joseph_pilot/strategies/.gitkeep
 src/joseph_pilot/strategies/china_rotation/SOURCE.md
 src/joseph_pilot/strategies/china_rotation/__init__.py
 src/joseph_pilot/strategies/china_rotation/daily_provider.py
-src/joseph_pilot/strategies/china_rotation/eligible_universe.py
 src/joseph_pilot/strategies/china_rotation/signals.py
 src/joseph_pilot/strategies/futures_stat_arb/SOURCE.md
 src/joseph_pilot/strategies/futures_stat_arb/__init__.py
@@ -113,7 +112,7 @@ tests/notebooks/test_dual_momentum_china.py
 tests/notebooks/test_dual_momentum_outputs.py
 tests/notebooks/test_symbol_identity.py
 tests/test_china_daily_provider.py
-tests/test_china_eligible_universe.py
+tests/test_china_select_all.py
 tests/test_futures_stat_arb.py
 tests/test_futures_stat_arb_future_model.py
 tests/test_futures_stat_arb_model.py

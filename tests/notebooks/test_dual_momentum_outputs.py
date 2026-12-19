@@ -16,7 +16,6 @@ BENCHMARKS = ["Equal weight", *POOL]
 INSTANCES = [*STRATEGIES, "Equal_weight", *POOL]
 PLUGINS = [
     "joseph_pilot.strategies.china_rotation.daily_provider",
-    "joseph_pilot.strategies.china_rotation.eligible_universe",
 ]
 
 
@@ -243,10 +242,10 @@ def test_china_batch_notebook_reads_unified_results():
     assert 'shutil.which("joseph")' in source and "joseph_mini.__file__" in source
     assert 'sysconfig.get_path("purelib")' in source
     assert 'os.environ.get("CHINA_ETF_FROZEN_ROOT")' in source and '"revisions"' in source
-    assert "$CHINA_ETF_FROZEN_ROOT" in source and "yaml.safe_dump(effective" in source
-    assert "read_results(output)" in source and "def verify(" in source
+    assert "yaml.safe_dump(effective" in source
+    assert "read_results(output)" in source and "def verify(" not in source
     assert "xc.get_calendar(" in source and '"XSHG"' in source
-    assert 'late_listing = {"SSE.512100": date(2016, 11, 4)}' in source
+    assert LATE_LISTING == {"SSE.512100": date(2016, 11, 4)}
     for retired in (
         "sys.path",
         "cash_daily.json",
@@ -293,11 +292,12 @@ def test_china_batch_notebook_reads_unified_results():
     ]
     for rule in settings["strategies"]:
         assert rule["signals"] == ["score"] and rule["accounts"] == [rule["id"]]
-        assert rule["instruments"] == (
-            POOL if rule["id"] in (*STRATEGIES, "Equal_weight") else [rule["id"]]
-        )
+        if rule["id"] in (*STRATEGIES, "Equal_weight"):
+            assert "instruments" not in rule
+        else:
+            assert rule["instruments"] == [rule["id"]]
     for rule in settings["strategies"][3:]:
-        assert rule["klass"] == "EligibleUniverse" and not rule.get("params")
+        assert rule["klass"] == "SelectAll" and not rule.get("params")
         assert rule["subscriptions"] == [ONCE if rule["id"] != "Equal_weight" else CLOCK]
     for rule in settings["strategies"][:3]:
         assert rule["klass"] == "TopK" and rule["subscriptions"] == [CLOCK]
@@ -337,7 +337,8 @@ def test_china_batch_notebook_reads_unified_results():
         {"lookback": 180},
         {"lookback": 60},
     ]
-    assert all(factor["instruments"] == POOL for factor in settings["factors"])
+    assert all("instruments" not in factor for factor in settings["factors"])
+    assert "instruments" not in settings["signal_generators"][0]
     assert settings["signal_generators"][0]["factors"] == ["trend"]
     assert settings["trading_gateway"] == {
         "klass": "NaiveBarGateway",
@@ -357,7 +358,8 @@ def test_china_batch_notebook_reads_unified_results():
     tables = ["".join(o.get("data", {}).get("text/plain", [])) for o in outputs]
     text = "\n".join(tables)
     messages = "".join("".join(o.get("text", [])) for o in outputs)
-    assert config.strip() in messages and not absolute_path.search(messages)
+    assert "Configuration:" in messages and "Results:" in messages
+    assert config.strip() not in messages and not absolute_path.search(messages)
     assert all(
         key in text for key in ("Net P&L", "Sharpe", "Calmar", *BENCHMARKS, "Top2 inverse vol")
     )
@@ -560,22 +562,266 @@ def _unified(settings, installed):
     return SimpleNamespace(manifest=manifest, instances=instances, run=run)
 
 
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+def label(name):
+    return name.replace("_", " ")
+
+
+def verify(
+    batch, settings, benchmarks, first_review, history, lookback, late_listing, installed, sessions
+):
+    """Stop on any account, benchmark, table or decision record the Batch did not publish."""
+    manifest, run = batch.manifest, batch.run or {}
+    require(manifest["status"] == "complete", f"batch status is {manifest['status']!r}")
+    require(
+        manifest["format_version"] in ("v2", "v3"),
+        f"no trace tables in format {manifest['format_version']}",
+    )
+    strategies = [rule["id"] for rule in settings["strategies"]]
+    names = {label(name): name for name in batch.instances}
+    missing = [name for name in benchmarks if name not in names]
+    require(not missing, f"benchmark results missing: {missing}")
+    missing = [name for name in strategies if name not in batch.instances]
+    require(not missing, f"strategy results missing: {missing}")
+    window = (str(settings["start"]), str(settings["end"]))
+    require(
+        (manifest["start"], manifest["end"]) == window,
+        f"valuation window {manifest['start']} to {manifest['end']} differs from {window}",
+    )
+    for entry in manifest["instances"]:
+        require(
+            entry["decision_timing"] == "next_close",
+            f"{entry['instance_id']}: decision timing is {entry['decision_timing']}, not next_close",
+        )
+        require(
+            entry["decisions_recorded"] is True,
+            f"{entry['instance_id']}: decisions were not recorded",
+        )
+    versions = run.get("versions", {})
+    differ = {
+        name: (versions.get(name), value)
+        for name, value in installed.items()
+        if versions.get(name) != value
+    }
+    require(not differ, f"result package versions differ from this kernel: {differ}")
+    capital = {account["id"]: account["initial_capital"] for account in settings["accounts"]}
+    owners = {rule["id"]: rule["accounts"][0] for rule in settings["strategies"]}
+    accounts = {}
+    for row in run.get("account_daily", []):
+        accounts.setdefault(row["account"], []).append(date.fromisoformat(row["trading_date"]))
+    missing = sorted(capital.keys() - accounts.keys())
+    require(not missing, f"account records missing: {missing}")
+    records = {item["instance_id"]: item for item in run.get("strategies", [])}
+    missing = [name for name in batch.instances if name not in records]
+    require(not missing, f"run records missing: {missing}")
+    step = next(
+        item["every_sessions"]
+        for item in settings["strategies"][0]["subscriptions"]
+        if "every_sessions" in item
+    )
+    grid = (history + sessions)[len(history) - 1 :: step]
+    rules = {rule["id"]: rule for rule in settings["strategies"]}
+    for name, instance in batch.instances.items():
+        tables = instance.tables
+        for table in (
+            "daily",
+            "positions",
+            "fills",
+            "ledger",
+            "orders",
+            "allocations",
+            "actions",
+            "decisions",
+        ):
+            require(table in tables, f"{name}: {table} table missing")
+        main = name in strategies and label(name) not in benchmarks
+        owner = records[name].get("account")
+        require(owner in accounts, f"{name}: no account record for {owner!r}")
+        if name in strategies:
+            require(
+                owner == owners[name],
+                f"{name}: run record names account {owner!r}, not {owners[name]!r}",
+            )
+        days = tables["daily"].column("trading_date").to_pylist()
+        require(
+            days and days == sorted(set(days)),
+            f"{name}: daily account dates are not ordered sessions",
+        )
+        require(accounts[owner] == days, f"{name}: account record differs from the daily account")
+        listed = late_listing.get(name)
+        expected = sessions
+        require(
+            days == expected,
+            f"{name}: daily account covers {days[0]} to {days[-1]}, not the exchange "
+            f"sessions {expected[0]} to {expected[-1]}",
+        )
+        for table in ("fills", "positions", "ledger"):
+            outside = set(tables[table].column("trading_date").to_pylist()) - set(days)
+            require(
+                not outside,
+                f"{name}: {table} fall outside the daily account on {min(outside, default=None)}",
+            )
+        summary = instance.summary
+        require(
+            summary["fill_count"] == tables["fills"].num_rows,
+            f"{name}: fill count differs from the fills table",
+        )
+        equity = tables["daily"].column("equity").to_pylist()
+        require(
+            abs(summary["terminal_equity"] - equity[-1]) < 1e-9,
+            f"{name}: terminal equity differs from the daily account",
+        )
+        entries = list(
+            zip(
+                tables["ledger"].column("entry_type").to_pylist(),
+                tables["ledger"].column("amount").to_pylist(),
+                strict=True,
+            )
+        )
+        opening = [amount for kind, amount in entries if kind == "INIT"]
+        require(len(opening) == 1, f"{name}: ledger opens with {len(opening)} INIT entries")
+        if owner in capital:
+            require(
+                opening[0] == capital[owner],
+                f"{name}: INIT amount {opening[0]} differs from the account capital",
+            )
+        eligible = None
+        if listed is not None:
+            listed_start = sessions.index(min(day for day in sessions if day >= listed))
+            eligible = sessions[min(listed_start + lookback, len(sessions) - 1)]
+        warmup = [date.fromisoformat(d) for d in records[name].get("warmup_dates", [])]
+        if main:
+            closes = len(warmup) + (warmup[-1] != first_review if warmup else 0)
+            stretch = warmup == history[-len(warmup) :] or (
+                warmup and warmup == history[-len(warmup) - 1 : -1]
+            )
+            require(
+                stretch and closes >= lookback + 1,
+                f"{name}: warm-up of {len(warmup)} sessions from {warmup[0] if warmup else None} to "
+                f"{warmup[-1] if warmup else None} gives {closes} closes for the {lookback}-session "
+                f"window at {first_review}; expected a final stretch of 2014 with at least {lookback + 1}",
+            )
+        else:
+            require(
+                all(day < days[0] for day in warmup),
+                f"{name}: benchmark warm-up runs into its first session {days[0]}",
+            )
+        decisions = tables["decisions"]
+        require(decisions.num_rows > 0, f"{name}: no decision records")
+        first = min(decisions.column("trading_date").to_pylist())
+        if main or listed is None:
+            require(first == first_review, f"{name}: first review {first} is not {first_review}")
+        else:
+            eligible_review = min(day for day in grid if day >= eligible)
+            require(
+                first == eligible_review,
+                f"{name}: first review {first} is not the first eligible review {eligible_review} "
+                f"after its listing on {listed}",
+            )
+        off_grid = sorted(set(decisions.column("trading_date").to_pylist()) - set(grid))
+        require(
+            not off_grid, f"{name}: decisions off the {step}-session review grid: {off_grid[:3]}"
+        )
+        after = min(day for day in sessions if day > first)
+        if listed is not None:
+            initial = capital[owner]
+            before = tables["daily"].slice(0, days.index(after)).to_pylist()
+            require(
+                all(
+                    row["cash"] == row["equity"] == initial
+                    and row["fill_count"]
+                    == row["fees"]
+                    == row["positions_value"]
+                    == row["receivable"]
+                    == 0
+                    for row in before
+                )
+                and all(d >= after for d in tables["fills"].column("trading_date").to_pylist()),
+                f"{name}: expected cash only before {after}",
+            )
+        require(
+            all(item is not None for item in decisions.column("weight").to_pylist()),
+            f"{name}: a decision carries no weight",
+        )
+        for item in decisions.column("payload").to_pylist():
+            try:
+                recorded = json.loads(item) if item else None
+            except (TypeError, ValueError):
+                raise RuntimeError(f"{name}: a decision payload is not JSON") from None
+            require(
+                isinstance(recorded, dict) and recorded,
+                f"{name}: decision inputs are not recorded",
+            )
+        ids = set(decisions.column("decision_id").to_pylist())
+        for table in ("orders", "allocations", "actions"):
+            linked = {item for item in tables[table].column("decision_id").to_pylist() if item}
+            unknown = sorted(linked - ids)
+            require(not unknown, f"{name}: {table} reference unknown decisions {unknown[:3]}")
+        # A review can publish several target rows, including zero targets. Compare
+        # dates, not row counts, and never infer a missing review from account activity.
+        review_dates = set(decisions.column("trading_date").to_pylist())
+        if name in rules:
+            clock = next(
+                item for item in rules[name]["subscriptions"] if item.get("event") == "clock"
+            )
+            if clock.get("once_when_ready"):
+                require(review_dates == {first}, f"{name}: once-only strategy has repeated reviews")
+            else:
+                expected_reviews = {day for day in grid if day < sessions[-1]}
+                missing_reviews = sorted(expected_reviews - review_dates)
+                require(not missing_reviews, f"{name}: missing reviews: {missing_reviews[:3]}")
+        # Suspended baskets are recorded as decisions, not reconstructed from fills.
+        for row in decisions.to_pylist():
+            payload = json.loads(row["payload"])
+            skipped = payload.get("skipped_suspended")
+            if skipped is not None:
+                require(
+                    isinstance(skipped, list)
+                    and bool(skipped)
+                    and all(
+                        isinstance(symbol, str) and symbol in rules[name].get("instruments", POOL)
+                        for symbol in skipped
+                    )
+                    and len(set(skipped)) == len(skipped),
+                    f"{name}: invalid suspended-basket evidence",
+                )
+                next_session = next((day for day in sessions if day > row["trading_date"]), None)
+                require(
+                    row.get("execution_date") == next_session and next_session is not None,
+                    f"{name}: suspended-basket execution date is not the next session",
+                )
+                linked_orders = [
+                    order
+                    for order in tables["orders"].to_pylist()
+                    if order.get("decision_id") == row["decision_id"]
+                ]
+                require(not linked_orders, f"{name}: suspended-basket decision has an order")
+        published = {}
+        for order_id, kind, decision_id in zip(
+            tables["orders"].column("order_id").to_pylist(),
+            tables["orders"].column("kind").to_pylist(),
+            tables["orders"].column("decision_id").to_pylist(),
+            strict=True,
+        ):
+            if kind == "decision":
+                require(
+                    decision_id, f"{name}: order {order_id} of kind decision carries no decision ID"
+                )
+            published[order_id] = kind
+        filled = tables["fills"].column("order_id").to_pylist()
+        unknown = sorted(set(filled) - published.keys())
+        require(not unknown, f"{name}: fills reference unknown orders {unknown[:3]}")
+        outside = sorted({o for o in filled if published[o] not in ("decision", "finalization")})
+        require(not outside, f"{name}: fills come from orders outside decisions: {outside[:3]}")
+
+
 def test_china_batch_verification_stops_on_unpublished_results():
     import pyarrow as pa
 
-    path = CHINA / "05_joseph_batch.ipynb"
-    cell = next(
-        "".join(c["source"])
-        for c in json.loads(path.read_text())["cells"]
-        if "def verify(" in "".join(c["source"])
-    )
-    namespace = {
-        "json": json,
-        "date": date,
-        "label": lambda name: name.replace("_", " "),
-    }
-    exec(compile(cell, str(path), "exec"), namespace)  # noqa: S102
-    verify = namespace["verify"]
     settings = yaml.safe_load((CHINA / "batch.yaml").read_text())
     sessions = SESSIONS
     assert len(sessions) == 2431 and sessions[0] == date(2015, 1, 5)
@@ -819,19 +1065,6 @@ def test_china_batch_verification_stops_on_unpublished_results():
 def test_china_batch_review_grid_and_suspension_evidence():
     import pyarrow as pa
 
-    path = CHINA / "05_joseph_batch.ipynb"
-    cell = next(
-        "".join(c["source"])
-        for c in json.loads(path.read_text())["cells"]
-        if "def verify(" in "".join(c["source"])
-    )
-    namespace = {
-        "json": json,
-        "date": date,
-        "label": lambda name: name.replace("_", " "),
-    }
-    exec(compile(cell, str(path), "exec"), namespace)  # noqa: S102
-    verify = namespace["verify"]
     settings = yaml.safe_load((CHINA / "batch.yaml").read_text())
     installed = {"joseph-mini": "1.0", "pyarrow": "26.0.1"}
     args = (
@@ -883,3 +1116,131 @@ def test_china_batch_review_grid_and_suspension_evidence():
     batch.instances["Top1"].tables["decisions"] = pa.Table.from_pylist(rows)
     with pytest.raises(RuntimeError, match="invalid suspended-basket evidence"):
         verify(batch, *args)
+
+
+@pytest.mark.parametrize("exit_code", [0, 7])
+def test_china_batch_command_cell_keeps_logs_private(tmp_path, capsys, exit_code):
+    """The live command cell must not echo process output or exception details."""
+    import os
+    import traceback
+
+    root = tmp_path / "private-root"
+    (root / "daily_bars").mkdir(parents=True)
+    (root / "trading_calendar").mkdir()
+    work = tmp_path / "china-etf-batch-test"
+    work.mkdir()
+    secret = "sensitive-example-value"
+    completed = SimpleNamespace(returncode=exit_code, stdout=secret, stderr=secret)
+    cells = json.loads((CHINA / "05_joseph_batch.ipynb").read_text())["cells"]
+    source = "".join(cells[4]["source"])
+    settings = yaml.safe_load((CHINA / "batch.yaml").read_text())
+    namespace = {
+        "Path": Path,
+        "work": work,
+        "shutil": SimpleNamespace(which=lambda _name: "/env/bin/joseph"),
+        "sys": SimpleNamespace(executable="/env/bin/python"),
+        "sysconfig": SimpleNamespace(get_path=lambda _name: "/env/site"),
+        "joseph_mini": SimpleNamespace(__file__="/env/site/joseph_mini/__init__.py"),
+        "importlib": SimpleNamespace(metadata=SimpleNamespace(version=lambda _name: "1")),
+        "frozen_root": str(root),
+        "settings": settings,
+        "yaml": yaml,
+        "os": os,
+        "subprocess": SimpleNamespace(run=lambda *_args, **_kwargs: completed),
+        "traceback": traceback,
+    }
+    if exit_code:
+        with pytest.raises(RuntimeError, match="Batch failed") as error:
+            exec(compile(source, "05-command-cell", "exec"), namespace)  # noqa: S102
+        assert secret not in str(error.value) and str(root) not in str(error.value)
+        assert (work / "diagnostic.log").is_file()
+    else:
+        exec(compile(source, "05-command-cell", "exec"), namespace)  # noqa: S102
+    assert capsys.readouterr().out == ""
+    assert (work / "stdout.log").read_text() == secret
+    assert (work / "stderr.log").read_text() == secret
+
+
+@pytest.mark.parametrize("damage", ["none", "empty", "missing", "duplicate", "owner"])
+def test_china_batch_read_cell_guards_account_records(tmp_path, damage, capsys):
+    """Exercise the teaching cell itself, before the report cells can run."""
+    import traceback
+
+    import exchange_calendars as xc
+
+    settings = yaml.safe_load((CHINA / "batch.yaml").read_text())
+    batch = _unified(settings, {"joseph-mini": "1.0"})
+    if damage == "empty":
+        batch.run["account_daily"] = []
+    elif damage == "missing":
+        batch.run["account_daily"].pop(0)
+    elif damage == "duplicate":
+        batch.run["account_daily"].insert(1, batch.run["account_daily"][0].copy())
+    elif damage == "owner":
+        batch.run["strategies"][0]["account"] = "Top2_equal"
+    path = CHINA / "05_joseph_batch.ipynb"
+    cells = json.loads(path.read_text())["cells"]
+    source = next(
+        "".join(c["source"])
+        for c in cells
+        if "batch = read_results(output)" in "".join(c["source"])
+    )
+    namespace = {
+        "xc": xc,
+        "warmup_year": 2014,
+        "settings": settings,
+        "read_results": lambda _output: batch,
+        "output": tmp_path,
+        "work": tmp_path,
+        "traceback": traceback,
+        "require": require,
+    }
+    if damage == "none":
+        exec(compile(source, str(path), "exec"), namespace)  # noqa: S102
+        assert "Results: 8 accounts, 2431 sessions" in capsys.readouterr().out
+    else:
+        with pytest.raises(RuntimeError, match="Batch results failed validation") as error:
+            exec(compile(source, str(path), "exec"), namespace)  # noqa: S102
+        assert str(tmp_path) not in str(error.value)
+        assert (tmp_path / "diagnostic.log").is_file()
+
+
+def _verify_real_result(output, config):
+    """Run the same case checks on a published Batch output directory."""
+    import importlib.metadata
+
+    from joseph_mini.batch_results import read_results
+
+    settings = yaml.safe_load(Path(config).read_text())
+    packages = (
+        "joseph-mini",
+        "joseph-alpha",
+        "joseph-dal",
+        "joseph-api",
+        "joseph-trading-gw",
+        "joseph-trading-gw-bar",
+        "pyarrow",
+    )
+    installed = {name: importlib.metadata.version(name) for name in packages}
+    verify(
+        read_results(Path(output)),
+        settings,
+        BENCHMARKS,
+        FIRST,
+        HISTORY,
+        180,
+        LATE_LISTING,
+        installed,
+        SESSIONS,
+    )
+    print("Case verification passed")
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Verify published China ETF Batch results")
+    parser.add_argument("output", type=Path)
+    parser.add_argument("config", type=Path)
+    arguments = parser.parse_args()
+    _verify_real_result(arguments.output, arguments.config)

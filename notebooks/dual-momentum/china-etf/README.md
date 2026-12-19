@@ -35,13 +35,19 @@ Their funded results appear alongside equal weight in both panels and in
 the annual table in 02–05. The benchmark includes all eligible funds.
 
 In [batch.yaml](batch.yaml), `universe` lists the eligible funds in their tie
-order. The `factors` compute the 180-session trend and the 60-session risk from
+order. Factors, the score and full-universe strategies inherit that order; the
+four single-fund strategies explicitly narrow their instruments. Daily bar
+subscriptions still list the symbols. The YAML anchor `&pool` names that list
+and `*pool` reuses it for the other subscriptions. Keep this list in sync with
+the universe when changing funds.
+
+The `factors` compute the 180-session trend and the 60-session risk from
 daily bars, `signal_generators` turns the trend into one return per fund, and each
 of the three `strategies` entries selects up to `k` funds strictly above
 `threshold` in decimal units every five exchange sessions, then references its own
 portfolio and account of the same name. The five benchmarks are configured the
 same way on the same signal: `Equal_weight` takes every fund with a score at each
-review, and each fund is held alone by an `EligibleUniverse` strategy that
+review, and each fund is held alone by a `SelectAll` strategy that
 publishes once at its first eligible review (`once_when_ready`) and never again.
 Both kinds leave the weights to EqualWeight. The accounts size whole shares
 (`lot_size: 1`), trade at the next close and pay 5 basis points per side.
@@ -53,7 +59,6 @@ The Python experiment in 04 keeps the original three strategies.
 
 ```yaml
   - id: Top3_equal
-    instruments: *pool
     signals: [score]
     subscriptions: [{event: clock, schedule: session_close, every_sessions: 5}]
     portfolio: top3_equal
@@ -158,10 +163,11 @@ compare(run(bars, "china"), run_full(bars, "china"))
 
 ## Batch replay
 
-Run 05 in the full kernel after installing `joseph-pilot` with its two China
-rotation plugins, `joseph-mini` with Alpha, execution and bar-gateway plugins, and
-the XSHG calendar from `exchange-calendars`. The configuration uses the composed
-decision path in Event mode; `joseph batch` is the only entry.
+Run 05 in a full kernel with the China daily data provider from `joseph-pilot`,
+`joseph-alpha` with built-in `SelectAll`, and `joseph-mini` with support for
+inherited instrument scopes. Install the execution and bar-gateway plugins and
+the XSHG calendar from `exchange-calendars`. The notebook runs the following
+command in Event mode after binding the frozen inputs to a working copy of the configuration.
 
 ```sh
 joseph batch --path-config batch.yaml --dir-output output
@@ -169,33 +175,35 @@ joseph batch --path-config batch.yaml --dir-output output
 
 Set `CHINA_ETF_FROZEN_ROOT` to the directory that holds the two published frozen
 revisions, `daily_bars` and `trading_calendar`, of the `china_etf_daily` provider.
-The public YAML names them only through that variable, so no local path is
-published. The notebook checks that `joseph` resolves beside the running
+The public YAML contains no local revision paths. The notebook checks that `joseph` resolves beside the running
 interpreter and that `joseph_mini` loads from the kernel's site-packages rather
 than a source checkout, creates a new empty working directory, writes the effective
 configuration there with the two revision paths bound under `dal.revisions`, and
-runs the command in it with `PYTHONPATH` removed. The printed directory keeps the
-effective configuration, the manifest, the instance tables and the run record;
-keep it outside Git.
+runs the command in it with `PYTHONPATH` removed. Output shows one configuration
+summary and a result summary with a run ID. To locate the protected run directory,
+join that ID to `tempfile.gettempdir()` in the same kernel. The directory holds
+`batch.yaml`, `stdout.log`, `stderr.log`, results, and, on failure, `diagnostic.log`.
+These files can contain local paths or sensitive details; keep them private and
+inspect them locally. Set `TMPDIR` to a private location before starting the kernel
+if a specific parent directory is needed.
 
-Results are read only through `joseph_mini.batch_results.read_results`: the
-manifest, every instance's daily account, positions, fills, ledger, orders,
-allocations, actions and decisions, and the run's account records. A missing
-strategy, benchmark instance, run record or account record; a configured strategy
-bound to another account; a daily account that differs from the XSHG sessions over
-the valuation window; a decision off the five-session grid, a missing scheduled review, a repeated single-fund review, or malformed suspension-skip evidence; activity in the
-512100 account before the session following its first eligible review; a daily
-account that differs from its account record; a main strategy whose warm-up is not a final
-stretch of 2014 with at least 181 closes for the 180-session window, or whose first
-review is not 2014-12-31; a decision without a recorded payload object; a fill that
-comes from no published decision or finalization order; or a different package
-version stops the notebook before any display. The notebook recomputes no account,
-benchmark or decision; it shows the published ones.
+Results are read through `joseph_mini.batch_results.read_results`. Before display,
+the notebook verifies configured strategy ownership and requires exactly one
+account record per valuation session, as well as complete daily instance tables.
+To run the independent
+case checks on the local run directory from the repository root:
 
-Each scheduled review must appear in the published decisions, including zero-target reviews. A fully suspended basket must carry the explicit `skipped_suspended` list and its execution date must be the next exchange session; 05 does not infer skipped reviews from account activity.
+```sh
+python tests/notebooks/test_dual_momentum_outputs.py /path/to/work/output /path/to/work/batch.yaml
+```
+
+Use the same installed environment for the command and the checker. The tests
+exercise missing records, account ownership, warm-up, review scheduling, late
+listing, suspended baskets, decision links, fills and package versions. They do
+not reconstruct missing data.
 
 The visible window, scores and ranks behind each decision have no published field
-yet; 05 checks only that each decision carries a payload object. The configuration
+yet; the case checker verifies only that each decision carries a payload object. The configuration
 carries no warm-up or first-review field; the host warms up 181 sessions before
-the first valuation session, and 05 checks the published warm-up dates and first
+the first valuation session, and the case checker verifies the published warm-up dates and first
 decisions. The saved output omits local paths. Keep the working directory outside Git when rerunning the notebook.

@@ -9,7 +9,6 @@ start: 2015-01-01
 end: 2024-12-31
 plugins:
   - joseph_pilot.strategies.china_rotation.daily_provider
-  - joseph_pilot.strategies.china_rotation.eligible_universe
 dal:
   sources:
     daily_bars: [china_etf_daily]
@@ -22,24 +21,20 @@ universe:
 factors:
   - id: trend
     klass: Momentum
-    instruments: &pool [SSE.510050, SSE.510300, SSE.510500, SSE.512100]
-    subscriptions: [{event: bar, instruments: *pool, interval: 1d}]
+    subscriptions: [{event: bar, instruments: &pool [SSE.510050, SSE.510300, SSE.510500, SSE.512100], interval: 1d}]
     params: {lookback: 180}
   - id: risk
     klass: Volatility
-    instruments: *pool
     subscriptions: [{event: bar, instruments: *pool, interval: 1d}]
     params: {lookback: 60}
 signal_generators:
   - id: score
-    instruments: *pool
     factors: [trend]
     subscriptions: [{event: bar, instruments: *pool, interval: 1d}]
     klass: ReturnScore
     params: {unit: ratio}
 strategies:
   - id: Top1
-    instruments: *pool
     signals: [score]
     subscriptions: [{event: clock, schedule: session_close, every_sessions: 5}]
     portfolio: top1_equal
@@ -47,7 +42,6 @@ strategies:
     klass: TopK
     params: {k: 1, threshold: 0.0}
   - id: Top2_equal
-    instruments: *pool
     signals: [score]
     subscriptions: [{event: clock, schedule: session_close, every_sessions: 5}]
     portfolio: top2_equal
@@ -55,7 +49,6 @@ strategies:
     klass: TopK
     params: {k: 2, threshold: 0.0}
   - id: Top2_inverse_vol
-    instruments: *pool
     signals: [score]
     subscriptions: [{event: clock, schedule: session_close, every_sessions: 5}]
     portfolio: top2_inverse
@@ -65,40 +58,39 @@ strategies:
   # Benchmarks: equal weight reviews all scored funds; each fund is held alone from
   # its first eligible review and never reviewed again.
   - id: Equal_weight
-    instruments: *pool
     signals: [score]
     subscriptions: [{event: clock, schedule: session_close, every_sessions: 5}]
     portfolio: bench_equal
     accounts: [Equal_weight]
-    klass: EligibleUniverse
+    klass: SelectAll
   - id: SSE.510050
     instruments: [SSE.510050]
     signals: [score]
     subscriptions: [{event: clock, schedule: session_close, every_sessions: 5, once_when_ready: true}]
     portfolio: bench_510050
     accounts: [SSE.510050]
-    klass: EligibleUniverse
+    klass: SelectAll
   - id: SSE.510300
     instruments: [SSE.510300]
     signals: [score]
     subscriptions: [{event: clock, schedule: session_close, every_sessions: 5, once_when_ready: true}]
     portfolio: bench_510300
     accounts: [SSE.510300]
-    klass: EligibleUniverse
+    klass: SelectAll
   - id: SSE.510500
     instruments: [SSE.510500]
     signals: [score]
     subscriptions: [{event: clock, schedule: session_close, every_sessions: 5, once_when_ready: true}]
     portfolio: bench_510500
     accounts: [SSE.510500]
-    klass: EligibleUniverse
+    klass: SelectAll
   - id: SSE.512100
     instruments: [SSE.512100]
     signals: [score]
     subscriptions: [{event: clock, schedule: session_close, every_sessions: 5, once_when_ready: true}]
     portfolio: bench_512100
     accounts: [SSE.512100]
-    klass: EligibleUniverse
+    klass: SelectAll
 portfolios:
   - {id: top1_equal, klass: EqualWeight, subscriptions: [{event: snapshot}], params: {gross: 1.0}}
   - {id: top2_equal, klass: EqualWeight, subscriptions: [{event: snapshot}], params: {gross: 1.0}}
