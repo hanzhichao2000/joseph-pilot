@@ -41,13 +41,9 @@ def test_dual_momentum_notebooks_save_executed_examples(market, monkeypatch):
         cells = json.loads(path.read_text())["cells"]
         code = [cell for cell in cells if cell["cell_type"] == "code"]
         outputs = [out for cell in code for out in cell["outputs"]]
-        if market == "china" and path.name.startswith("05") and not outputs:
-            # 05 saves nothing until the installed Batch has run against the integrated build.
-            assert [cell["execution_count"] for cell in code] == [None] * len(code), path
-        else:
-            assert [cell["execution_count"] for cell in code] == list(range(1, len(code) + 1)), path
-            assert all(out["output_type"] != "error" for out in outputs), path
-            assert any("image/png" in out.get("data", {}) for out in outputs), path
+        assert [cell["execution_count"] for cell in code] == list(range(1, len(code) + 1)), path
+        assert all(out["output_type"] != "error" for out in outputs), path
+        assert any("image/png" in out.get("data", {}) for out in outputs), path
         tables = ["".join(o.get("data", {}).get("text/plain", [])) for o in outputs]
         if path.name.startswith(("04", "05")) and outputs:
             # Compare daily-account reports in the saved Python and CLI runs.
@@ -171,6 +167,12 @@ def test_dual_momentum_notebooks_save_executed_examples(market, monkeypatch):
                             )
 
             text = "\n".join(tables)
+            # Compare the same ETFs even when the engine uses exchange-prefixed symbols.
+            if market == "china" and path.name.startswith("04"):
+                for symbol, ticker in CHINA_POOL.items():
+                    assert symbol in text
+                    tables = [table.replace(symbol, ticker) for table in tables]
+                text = "\n".join(tables)
             # Both gross and funded results must match the independent path.
             rows = [
                 line.split() for line in text.splitlines() if line.startswith("Total return (%)")
@@ -349,9 +351,6 @@ def test_china_batch_notebook_reads_unified_results():
     assert not absolute_path.search(config)
     assert "worktrees" not in config and "revisions" not in settings["dal"]
     outputs = [out for cell in code for out in cell["outputs"]]
-    if not outputs:
-        assert [cell["execution_count"] for cell in code] == [None] * len(code)
-        return
     assert [cell["execution_count"] for cell in code] == list(range(1, len(code) + 1))
     assert all(out["output_type"] != "error" for out in outputs)
     assert any("image/png" in out.get("data", {}) for out in outputs)

@@ -24,8 +24,9 @@ Follow three questions in 02–04. In 05 examine only the final accounts.
 In 04, `joseph_mini.experimental.analytics` supplies `evaluate_factor`,
 `evaluate_portfolio`, `evaluate_equal_weight` and `evaluate_nav`. Mini's `run_cash_plans` settles all three strategies. `run_equal_weight` settles the funded benchmarks. Both the ideal portfolio and the funded account use `evaluate_nav`.
 
-Open 02–04 for saved summaries, annual returns, unit NAV and drawdowns; 05
-has no saved run yet. Read the [sources and assumptions](SOURCE.md) first.
+Open 02–05 for saved summaries, annual returns, unit NAV and drawdowns.
+04 uses the legacy cash interface. The saved 05 replication diagnostic uses
+a candidate Batch build with frozen historical inputs. Read the [sources and assumptions](SOURCE.md) first.
 
 ## Main strategies
 
@@ -197,5 +198,4 @@ The visible window, scores and ranks behind each decision have no published fiel
 yet; 05 checks only that each decision carries a payload object. The configuration
 carries no warm-up or first-review field; the host warms up 181 sessions before
 the first valuation session, and 05 checks the published warm-up dates and first
-decisions. The notebook has no saved outputs until the installed command has run
-against the integrated build.
+decisions. The saved output omits local paths. Keep the working directory outside Git when rerunning the notebook.
