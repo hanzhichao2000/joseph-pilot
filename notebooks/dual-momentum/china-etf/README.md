@@ -1,7 +1,9 @@
 # China ETF rotation
 
-[01 · Hand calculation](01_strategy_idea.ipynb) illustrates one decision on
-generated weekdays by default. Its prices and dates differ from the decade.
+[01 · Hand calculation](01_strategy_idea.ipynb) follows the first decision of the
+2015 simulation. It uses 181 observed closes for the 180-session return.
+The fourth fund had yet to list. Use the same local CNE data and archived
+distributions as 02. Lesson 01 never downloads data.
 
 Run the same 2015–2024 experiment with 2014 warm-up in four ways.
 
@@ -71,8 +73,8 @@ The Python experiment in 04 keeps the original three strategies.
 
 ## Reproduce the decade
 
-For 02–04 follow the [base environment setup](../README.md). Use Python 3.12 and the
-reference kernel for 02, full kernel for 03–04. For 05 use [Batch replay](#batch-replay). Install CNE and the calendar
+For 01–04 follow the [base environment setup](../README.md). Use Python 3.12 and the
+reference kernel for 01–02, full kernel for 03–04. For 05 use [Batch replay](#batch-replay). Install CNE and the calendar
 in both, and the matching authorized plugin in the full kernel.
 
 ```sh
@@ -126,8 +128,7 @@ publish_frames(cfg, frames, run_id="etf-decade", message="ETF instruments and XS
 PY
 ```
 
-Start Jupyter from the same shell. Set `download = True` in the first
-notebook you run only after confirming download, storage and display rights.
+Start Jupyter from the same shell. For a new lake, set `download = True` in 02 only after confirming download, storage and display rights.
 CNE backfills daily prices. The distribution pages are downloaded separately.
 The DAL plugin exports missing ranges from the populated lake into a verified local cache. Set `download = False` for
 subsequent notebooks and repeats. A partial status requires checking the
@@ -139,29 +140,6 @@ Top1, Top2 equal and Top2 inverse-volatility orders. Compare target weights befo
 checking daily strategy and benchmark accounts. The input and weight tolerance is 1e-12, money 1e-7 and metrics 1e-10,
 all absolute. Verify the same calendar, distributions and revisions before
 attributing a difference to the reader. A new download may change past data.
-
-## Optional short-window replay in 01
-
-Use a reviewed ETF bundle without unit changes. Set `PILOT_ETF_DAL_ROOT`,
-`PILOT_ETF_DAL_REVISION_ID` and `ETF_RECEIPT_SHA256` from the trusted
-revision, then select `mode = "local"`. Clear all three for generated runs.
-
-For an optional Mini replay on that same short window, use the full kernel
-from this folder with those variables set. Keep all results local.
-
-```python
-import sys
-from pathlib import Path
-sys.path[:0] = [str(Path.cwd().parent), str(Path.cwd().parents[2] / "src")]
-from china_inputs import lesson
-from compare import compare
-from reference import run
-from replay import run_full
-
-bars = lesson("local", dal=True)
-compare(run(bars, "china"), run_full(bars, "china"))
-```
-
 
 ## Batch replay
 
@@ -182,6 +160,20 @@ for every symbol, including explicit coverage for symbols with no events.
 Keep each trusted expected record separate from its revision and receipt. The assumed
 close time is a replay convention. The source does not establish historical
 receipt times.
+
+The `daily_bars` revision also supplies corporate actions. Both factors use
+`adj_close`. Starting at one, multiply the previous level by today's raw
+close times the conversion ratio divided by yesterday's raw close less
+today's cash distribution per share. Execution and valuation use raw closes.
+
+Check `daily.parquet` in each account for `corporate_actions`. A distribution
+creates a receivable on the ex-date. Payment moves it to cash and creates a
+`DIVIDEND` entry in `ledger.parquet`. Conversions change shares using the
+declared rounding rule and adjust average cost. Source events can include
+warm-up days and dates when an account held no shares.
+
+The live progress bar counts completed account sessions. Set `progress=False`
+in `batch.run` to silence it. Only the final status remains in the saved lesson.
 
 Mini binds these inputs in a private working copy, displays the full component
 paths with Rich, and runs the installed command in a fresh directory.

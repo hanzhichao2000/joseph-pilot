@@ -205,8 +205,13 @@ def test_dual_momentum_notebooks_save_executed_examples(market, monkeypatch):
                 key in str(outputs) for key in ("trade_date", "<th>shares</th>", "<th>close</th>")
             )
         elif market == "china":
-            assert 'mode = "synthetic"' in "".join(code[0]["source"]), path
-            assert "Synthetic weekdays only" in "".join(code[0]["outputs"][0]["text"]), path
+            assert "load_with_receipt" in source and "require_replayable=True" in source
+            assert "window.dropna(axis=1)" in source
+            assert "synthetic" not in json.dumps(cells).lower() and "fixture(" not in source
+            output = "".join("".join(o.get("text", [])) for o in outputs)
+            assert "signal cutoff 2014-12-31" in output
+            assert "earliest trade 2015-01-05" in output
+            assert "Account P&L" in output
     assert reports[0] == reports[1] == reports[2]
     assert all(table == reconciliations[0] for table in reconciliations[1:])
 
@@ -279,11 +284,13 @@ def test_china_batch_notebook_reads_unified_results():
         date(2024, 12, 31),
     )
     assert settings["plugins"] == PLUGINS
+    assert all(item["inputs"] == ["adj_close"] for item in settings["factors"])
     assert settings["dal"] == {
+        "corporate_actions": {"source": "daily_bars"},
         "sources": {
             "daily_bars": ["cnequity_daily"],
             "trading_calendar": ["cnequity_calendar"],
-        }
+        },
     }
     assert [item["symbol"] for item in settings["universe"]] == POOL
     assert all(item["name"] and "role" not in item for item in settings["universe"])
@@ -372,6 +379,7 @@ def test_china_batch_notebook_reads_unified_results():
     for group in ("factors", "signal_generators", "strategies", "portfolios"):
         assert all(item["klass"] in visible for item in settings[group])
     assert settings["trading_gateway"]["klass"] in visible
+    assert "adj_close" in visible
     assert "trading_day_close" in visible
     assert config.strip() not in messages and not absolute_path.search(messages)
     assert all(key in text for key in ("Net P&L", "Sharpe", "Calmar", *INSTANCES))
@@ -1152,8 +1160,27 @@ def _verify_real_result(output, config):
         "pyarrow",
     )
     installed = {name: importlib.metadata.version(name) for name in packages}
+    published = read_results(Path(output))
+    account = published.instances["Equal_weight"].tables
+    events = {
+        (day.isoformat(), event["symbol"], event["action"]): event
+        for day, raw in zip(
+            account["daily"]["trading_date"].to_pylist(),
+            account["daily"]["corporate_actions"].to_pylist(),
+            strict=True,
+        )
+        for event in json.loads(raw or "[]")
+    }
+    accrued = events["2015-01-20", "SSE.510300", "dividend_accrued"]
+    paid = events["2015-01-23", "SSE.510300", "dividend_paid"]
+    assert accrued["units"] == 9315 and accrued["amount"] == paid["amount"] == pytest.approx(
+        326.025
+    )
+    conversion = events["2015-04-15", "SSE.510500", "conversion"]
+    assert (conversion["units"], conversion["new_units"]) == (18429, 5166)
+    assert date(2015, 4, 15) not in account["fills"]["trading_date"].to_pylist()
     verify(
-        read_results(Path(output)),
+        published,
         settings,
         BENCHMARKS,
         FIRST,

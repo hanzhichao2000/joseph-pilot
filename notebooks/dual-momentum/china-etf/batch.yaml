@@ -7,6 +7,7 @@ end: 2024-12-31
 plugins:
   - joseph_dal_cnequity
 dal:
+  corporate_actions: {source: daily_bars}
   sources:
     daily_bars: [cnequity_daily]
     trading_calendar: [cnequity_calendar]
@@ -20,9 +21,11 @@ universe:
 factors:
   - id: trend
     klass: joseph_alpha.components.Momentum
+    inputs: [adj_close]
     params: {lookback: 180}
   - id: risk
     klass: joseph_alpha.components.Volatility
+    inputs: [adj_close]
     params: {lookback: 60}
 
 signal_generators:

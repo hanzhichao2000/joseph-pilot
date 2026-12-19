@@ -1,8 +1,8 @@
 # Guided ETF research
 
 Start with [GEM](gem/README.md) or try the [China adaptation](china-etf/README.md).
-GEM uses authorized live requests for historical US ETF data. China 01
-uses generated weekdays by default. China 02–05 use historical exchange sessions.
+GEM uses authorized live requests for historical US ETF data. China 01–05
+use historical exchange sessions and locally verified inputs.
 Open the saved results without credentials. Review the market-specific setup
 before executing code.
 
