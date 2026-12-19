@@ -26,6 +26,10 @@ or evaluated as a candidate for capital.
 
 ## Notebooks
 
+- [China ETF dual momentum, lessons 01–05](notebooks/dual-momentum/china-etf/README.md) · [Batch results](notebooks/dual-momentum/china-etf/05_joseph_batch.ipynb)
+- [Global equity momentum, lessons 01–05](notebooks/dual-momentum/gem/README.md) · [Batch results](notebooks/dual-momentum/gem/05_joseph_batch.ipynb)
+- [Daily commodity factors, lesson 05](notebooks/commodity-multifactor/china/05_joseph_batch.ipynb) uses synthetic contract histories to illustrate ranking and order execution.
+
 Book examples belong under `notebooks/book-examples/<author-book>/chapter-<number>-<topic>/`.
 Each notebook must have a `SOURCE.md` in its chapter directory identifying publication, edition,
 chapter, and published parameters, with any example assumptions distinguished from the source.

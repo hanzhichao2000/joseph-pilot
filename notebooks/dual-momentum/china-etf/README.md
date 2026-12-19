@@ -1,7 +1,6 @@
 # China ETF rotation
 
-[01 · Hand calculation](01_strategy_idea.ipynb) illustrates one decision on
-generated weekdays by default. Its prices and dates differ from the decade.
+[01 · Hand calculation](01_strategy_idea.ipynb) illustrates one decision using the same historical exchange-session inputs as the decade.
 
 Run the same 2015–2024 experiment with 2014 warm-up in four ways.
 
@@ -9,7 +8,7 @@ Run the same 2015–2024 experiment with 2014 warm-up in four ways.
 |---|---|---|
 | [02 · Native replication](02_independent_replication.ipynb) | Direct CNE read and pandas | Factor ranking, target weights and account P&L |
 | [03 · Joseph DAL](03_joseph_dal.ipynb) | CNE plugin and pandas | Native vs. verified inputs, every signal and daily account |
-| [04 · Joseph Mini](04_joseph_full.ipynb) | Mini experimental analytics and cash settlement | Rank IC, ideal weights, trades and after-fee performance |
+| [04 · Joseph Mini](04_joseph_full.ipynb) | Mini analytics and Batch settlement | Rank IC, ideal weights, trades and after-fee performance |
 | [05 · Joseph Batch](05_joseph_batch.ipynb) | Inspect [batch.yaml](batch.yaml) and run the installed CLI | Funded P&L for Top1, both Top2 strategies and benchmarks |
 
 Follow three questions in 02–04. In 05 examine only the final accounts.
@@ -22,7 +21,7 @@ Follow three questions in 02–04. In 05 examine only the final accounts.
    and the delay between dividend entitlement and payment?
 
 In 04, `joseph_mini.experimental.analytics` supplies `evaluate_factor`,
-`evaluate_portfolio`, `evaluate_equal_weight` and `evaluate_nav`. Mini's `run_cash_plans` settles all three strategies. `run_equal_weight` settles the funded benchmarks. Both the ideal portfolio and the funded account use `evaluate_nav`.
+`evaluate_portfolio`, `evaluate_equal_weight` and `evaluate_nav`. Batch settles the three strategies and benchmarks with the configuration used in 05. The independent ledger in 02–03 can differ: Batch cancels unaffordable orders and sale proceeds are available after fills. Both the ideal portfolio and the funded account use `evaluate_nav`.
 
 Open [lesson 05](05_joseph_batch.ipynb) to see the saved summaries, annual returns, unit NAV and
 drawdowns. Read the [sources and assumptions](SOURCE.md) first.
@@ -47,14 +46,13 @@ the original eight accounts.
 
 ## Reproduce the decade
 
-Follow the [base environment setup](../README.md). Use Python 3.12 and the
-reference kernel for 02, full kernel for 03–05. Install CNE and the calendar
-in both, and the matching authorized plugin in the full kernel.
+For 01 and 02 use a reference kernel with CNE and the Shanghai calendar.
+For 03 and 04 add the matching CNE DAL plugin. For 04 and 05 also install
+the Batch packages described below. Keep the CNE executable on PATH.
 
 ```sh
-uv pip install --python .venv-reference/bin/python 'cnequity==0.25.0' 'exchange-calendars==4.13.4'
-uv pip install --python .venv-guided/bin/python 'cnequity==0.25.0' 'exchange-calendars==4.13.4' \
-  'git+https://github.com/hanzhichao2000/joseph-dal.git@ce241b88dc41cf3459bb5a8e403dc7a1bdf73b52#subdirectory=providers/cnequity'
+uv venv --python 3.12 .venv-reference
+uv pip install --python .venv-reference/bin/python 'cnequity==0.25.0' 'exchange-calendars==4.13.4' pandas pyarrow matplotlib ipykernel
 ```
 
 For an existing dedicated CNE lake set `CNE_CONFIG` to its absolute config
@@ -102,8 +100,7 @@ publish_frames(cfg, frames, run_id="etf-decade", message="ETF instruments and XS
 PY
 ```
 
-Start Jupyter from the same shell. Set `download = True` in the first
-notebook you run only after confirming download, storage and display rights.
+Start Jupyter from the same shell. Set `download = True` in lesson 02 only after confirming download, storage and display rights.
 CNE backfills daily prices. The distribution pages are downloaded separately.
 The DAL plugin exports missing ranges from the populated lake into a verified local cache. Set `download = False` for
 subsequent notebooks and repeats. A partial status requires checking the
@@ -116,28 +113,7 @@ checking daily strategy and benchmark accounts. The input and weight tolerance i
 all absolute. Verify the same calendar, distributions and revisions before
 attributing a difference to the reader. A new download may change past data.
 
-## Optional short-window replay in 01
-
-Use a reviewed ETF bundle without unit changes. Set `PILOT_ETF_DAL_ROOT`,
-`PILOT_ETF_DAL_REVISION_ID` and `ETF_RECEIPT_SHA256` from the trusted
-revision, then select `mode = "local"`. Clear all three for generated runs.
-
-For an optional Mini replay on that same short window, use the full kernel
-from this folder with those variables set. Keep all results local.
-
-```python
-import sys
-from pathlib import Path
-sys.path[:0] = [str(Path.cwd().parent), str(Path.cwd().parents[2] / "src")]
-from china_inputs import lesson
-from compare import compare
-from reference import run
-from replay import run_full
-
-bars = lesson("local", dal=True)
-compare(run(bars, "china"), run_full(bars, "china"))
-```
-
+01 reads the same local CNE history and archived notices as 02; no generated data are used in its saved output.
 
 ## Batch replay
 
@@ -154,7 +130,7 @@ distribution notices, so the CLI needs pandas too.
 uv venv --python 3.13 .venv-05
 . .venv-05/bin/activate
 uv pip install --no-sources "$MINI_DIR" "$DAL_DIR/providers/cnequity" pandas
-uv pip install matplotlib ipykernel nbclient
+uv pip install matplotlib ipykernel nbclient pyarrow PyYAML exchange-calendars
 python -c 'from joseph_dal_cnequity import DAL_PROVIDERS as p; print(p["cnequity_lake_daily"], p["cnequity_lake_calendar"])'
 ```
 

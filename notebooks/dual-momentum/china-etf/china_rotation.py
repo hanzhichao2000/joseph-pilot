@@ -2,15 +2,18 @@
 
 import os
 from datetime import date
-from china_events import security_events
 from math import isfinite
 from statistics import stdev
+from typing import ClassVar
 
+from china_events import security_events
 from joseph_dal import CoverageCell
+from symbol_admission import validate_universe
+from symbol_identity import CHINA_POOL
 
 
 class _Strategy:
-    listings = {"SSE.512100": date(2016, 11, 4)}
+    listings: ClassVar[dict[str, date]] = {"SSE.512100": date(2016, 11, 4)}
     hold_between_reviews = True
     clock = "daily_bars"
     target_kind = "weights"
@@ -20,13 +23,10 @@ class _Strategy:
     session_admission = False
 
     def __init__(self, primary_instrument, additional_instruments):
-        self.security_events = security_events(os.environ["ETF_EVENTS"])
-        self.primary_instrument = primary_instrument
         self.symbols = (primary_instrument, *additional_instruments)
-        if not all(isinstance(s, str) and s.strip() for s in self.symbols) or len(
-            set(self.symbols)
-        ) != len(self.symbols):
-            raise ValueError("Invalid instruments")
+        validate_universe(self.symbols, pool=CHINA_POOL)
+        self.primary_instrument = primary_instrument
+        self.security_events = security_events(os.environ["ETF_EVENTS"])
 
     def plan(self, sessions, warmup):
         self.days = [*warmup, *sessions]

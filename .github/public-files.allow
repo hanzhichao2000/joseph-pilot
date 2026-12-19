@@ -40,9 +40,15 @@ notebooks/book-examples/natenberg-option-volatility-and-pricing/chapter-12-put-s
 notebooks/book-examples/natenberg-option-volatility-and-pricing/chapter-12-put-spread/put-spread.manifest.json
 notebooks/book-examples/natenberg-option-volatility-and-pricing/chapter-12-put-spread/put_spread.py
 notebooks/commodity-multifactor/china/01_strategy_idea.ipynb
+notebooks/commodity-multifactor/china/05_joseph_batch.ipynb
 notebooks/commodity-multifactor/china/README.md
 notebooks/commodity-multifactor/china/SOURCE.md
+notebooks/commodity-multifactor/china/batch.yaml
 notebooks/commodity-multifactor/china/factors.py
+notebooks/commodity-multifactor/china/fixed_leg.py
+notebooks/commodity-multifactor/china/four_factor.py
+notebooks/commodity-multifactor/china/sample_panel.py
+notebooks/commodity-multifactor/china/synthetic_futures.py
 notebooks/dual-momentum/README.md
 notebooks/dual-momentum/benchmarks.py
 notebooks/dual-momentum/china-etf/01_strategy_idea.ipynb
@@ -59,7 +65,6 @@ notebooks/dual-momentum/china_history.py
 notebooks/dual-momentum/china_inputs.py
 notebooks/dual-momentum/compare.py
 notebooks/dual-momentum/daily_inputs.py
-notebooks/dual-momentum/dual_momentum_batch.py
 notebooks/dual-momentum/gem/01_strategy_idea.ipynb
 notebooks/dual-momentum/gem/02_independent_replication.ipynb
 notebooks/dual-momentum/gem/03_joseph_dal.ipynb
@@ -68,12 +73,13 @@ notebooks/dual-momentum/gem/05_joseph_batch.ipynb
 notebooks/dual-momentum/gem/README.md
 notebooks/dual-momentum/gem/SOURCE.md
 notebooks/dual-momentum/gem/batch.yaml
+notebooks/dual-momentum/gem/gem_rotation.py
 notebooks/dual-momentum/gem_history.py
 notebooks/dual-momentum/metrics.py
 notebooks/dual-momentum/reference.py
-notebooks/dual-momentum/replay.py
 notebooks/dual-momentum/report.py
 notebooks/dual-momentum/sample.py
+notebooks/dual-momentum/symbol_admission.py
 notebooks/dual-momentum/symbol_identity.py
 pyproject.toml
 src/joseph_pilot/__init__.py
@@ -111,6 +117,7 @@ tests/notebooks/test_dual_momentum.py
 tests/notebooks/test_dual_momentum_batch_admission.py
 tests/notebooks/test_dual_momentum_china.py
 tests/notebooks/test_dual_momentum_outputs.py
+tests/notebooks/test_notebook_imports.py
 tests/notebooks/test_symbol_identity.py
 tests/test_futures_stat_arb.py
 tests/test_futures_stat_arb_future_model.py
@@ -128,6 +135,3 @@ tests/test_skeleton.py
 tools/check_sources.py
 tools/index_momentum_diagnostic.py
 uv.lock
-
-notebooks/dual-momentum/symbol_admission.py
-tests/notebooks/test_notebook_imports.py

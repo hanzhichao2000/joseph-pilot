@@ -1,0 +1,67 @@
+start: 2025-04-25
+end: 2025-04-28
+plugins: [synthetic_futures, four_factor]
+dal:
+  sources:
+    trading_calendar: [synthetic_futures]
+    futures_bars: [synthetic_futures]
+    contract-day: [synthetic_futures]
+    execution-costs: [synthetic_futures]
+portfolios:
+  - {id: equal, klass: EqualNotional}
+accounts:
+  - {id: simulation, initial_capital: 10000000}
+strategies:
+  - id: leg-rb
+    klass: FourFactor
+    accounts: [simulation]
+    portfolio: equal
+    params: {primary_instrument: SHFE.rb2506, k: 5}
+  - id: leg-hc
+    klass: FourFactor
+    accounts: [simulation]
+    portfolio: equal
+    params: {primary_instrument: SHFE.hc2506, k: 5}
+  - id: leg-cu
+    klass: FourFactor
+    accounts: [simulation]
+    portfolio: equal
+    params: {primary_instrument: SHFE.cu2506, k: 5}
+  - id: leg-al
+    klass: FourFactor
+    accounts: [simulation]
+    portfolio: equal
+    params: {primary_instrument: SHFE.al2506, k: 5}
+  - id: leg-zn
+    klass: FourFactor
+    accounts: [simulation]
+    portfolio: equal
+    params: {primary_instrument: SHFE.zn2506, k: 5}
+  - id: leg-au
+    klass: FourFactor
+    accounts: [simulation]
+    portfolio: equal
+    params: {primary_instrument: SHFE.au2506, k: 5}
+  - id: leg-ag
+    klass: FourFactor
+    accounts: [simulation]
+    portfolio: equal
+    params: {primary_instrument: SHFE.ag2506, k: 5}
+  - id: leg-ni
+    klass: FourFactor
+    accounts: [simulation]
+    portfolio: equal
+    params: {primary_instrument: SHFE.ni2506, k: 5}
+  - id: leg-sn
+    klass: FourFactor
+    accounts: [simulation]
+    portfolio: equal
+    params: {primary_instrument: SHFE.sn2506, k: 5}
+  - id: leg-pb
+    klass: FourFactor
+    accounts: [simulation]
+    portfolio: equal
+    params: {primary_instrument: SHFE.pb2506, k: 5}
+trading_gateway:
+  klass: NaiveBarGateway
+  params: {participation: 1.0}

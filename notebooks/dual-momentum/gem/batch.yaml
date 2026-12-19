@@ -1,40 +1,62 @@
-start: 2015-01-01
+start: 2014-12-31
 end: 2024-12-31
-plugins:
-  - dual_momentum_batch
-
+plugins: [joseph_dal_tiingo.batch, gem_rotation]
 dal:
   sources:
-    daily_bars: [tiingo]
-    trading_calendar: [exchange_calendars]
-    corporate_actions: [tiingo]
-
+    daily_bars: [tiingo_daily]
+    trading_calendar: [tiingo_xnys]
 universe:
-  - {symbol: NYSE_ARCA.SPY, name: SPDR S&P 500 ETF Trust, index: S&P 500}
-  - {symbol: NASDAQ.ACWX, name: iShares MSCI ACWI ex U.S. ETF, index: MSCI ACWI ex USA}
-  - {symbol: NYSE_ARCA.AGG, name: iShares Core U.S. Aggregate Bond ETF, index: Bloomberg US Aggregate Bond}
-  - {symbol: NYSE_ARCA.BIL, name: SPDR 1-3 Month T-Bill ETF, index: Bloomberg 1-3 Month US Treasury Bill}
-
-factors:  # month ends
-  - {id: trend, klass: Momentum, params: {lookback: 12}}
-
+  - {symbol: NYSE_ARCA.SPY, name: SPDR S&P 500 ETF Trust}
+  - {symbol: NASDAQ.ACWX, name: iShares MSCI ACWI ex U.S. ETF}
+  - {symbol: NYSE_ARCA.AGG, name: iShares Core U.S. Aggregate Bond ETF}
+  - {symbol: NYSE_ARCA.BIL, name: SPDR 1-3 Month T-Bill ETF}
 portfolios:
-  - {id: equal, klass: EqualWeight}
-
+  - {id: equal, klass: EqualNotional}
 accounts:
-  - {id: Rotation, initial_capital: 100000}
-
+  - {id: rotation, initial_capital: 100000}
+  - {id: equalweight, initial_capital: 100000}
+  - {id: holdspy, initial_capital: 100000}
+  - {id: holdacwx, initial_capital: 100000}
+  - {id: holdagg, initial_capital: 100000}
 strategies:
-  - id: Rotation
+  - id: rotation
     klass: GEM
-    params:
-      factor: trend
-      gate: us_gate
-      rebalance_interval: 1
-      roles: {us: NYSE_ARCA.SPY, international: NASDAQ.ACWX, bonds: NYSE_ARCA.AGG, hurdle: NYSE_ARCA.BIL}
+    accounts: [rotation]
     portfolio: equal
-    accounts: [Rotation]
-
+    params:
+      primary_instrument: NYSE_ARCA.SPY
+      additional_instruments: [NASDAQ.ACWX, NYSE_ARCA.AGG, NYSE_ARCA.BIL]
+  - id: equalweight
+    klass: EqualWeight
+    accounts: [equalweight]
+    portfolio: equal
+    params:
+      primary_instrument: NYSE_ARCA.SPY
+      additional_instruments: [NASDAQ.ACWX, NYSE_ARCA.AGG, NYSE_ARCA.BIL]
+  - id: holdspy
+    klass: BuyAndHold
+    accounts: [holdspy]
+    portfolio: equal
+    params:
+      primary_instrument: NYSE_ARCA.SPY
+      additional_instruments: [NASDAQ.ACWX, NYSE_ARCA.AGG, NYSE_ARCA.BIL]
+      holding: NYSE_ARCA.SPY
+  - id: holdacwx
+    klass: BuyAndHold
+    accounts: [holdacwx]
+    portfolio: equal
+    params:
+      primary_instrument: NYSE_ARCA.SPY
+      additional_instruments: [NASDAQ.ACWX, NYSE_ARCA.AGG, NYSE_ARCA.BIL]
+      holding: NASDAQ.ACWX
+  - id: holdagg
+    klass: BuyAndHold
+    accounts: [holdagg]
+    portfolio: equal
+    params:
+      primary_instrument: NYSE_ARCA.SPY
+      additional_instruments: [NASDAQ.ACWX, NYSE_ARCA.AGG, NYSE_ARCA.BIL]
+      holding: NYSE_ARCA.AGG
 trading_gateway:
-  klass: CashBarGateway
-  params: {fill_timing: next_close, commission_bp: 5, slippage_bp: 0}
+  klass: NaiveBarGateway
+  params: {participation: 1.0, commission_bp: 5, slippage_bp: 0}

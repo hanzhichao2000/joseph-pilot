@@ -16,22 +16,19 @@ listings for [SPY](https://www.ssga.com/us/en/individual/etfs/state-street-spdr-
 [BIL](https://www.ssga.com/us/en/institutional/etfs/state-street-spdr-bloomberg-1-3-month-t-bill-etf-bil),
 [ACWX](https://www.ishares.com/us/literature/fact-sheet/acwx-ishares-msci-acwi-ex-u-s-etf-fund-fact-sheet-en-us.pdf)
 and [AGG](https://www.ishares.com/us/literature/fact-sheet/agg-ishares-core-u-s-aggregate-bond-etf-fund-fact-sheet-en-us.pdf).
-Use the XNYS calendar from exchange-calendars 4.13.4 as the common US
-session grid. The [Tiingo daily endpoint](https://www.tiingo.com/documentation/end-of-day)
-provides adjusted closes for momentum and ideal returns, raw closes for
-settlement, and cash distributions and split factors for action checks.
-The [plugin](https://github.com/hanzhichao2000/joseph-dal/blob/a540673f469c7b9059ebca5a83255f104f3d2218/providers/tiingo/README.md)
-supplies prices and actions in memory via `include_actions=True`.
+Use the XNYS calendar as the common US session grid. Retained Tiingo records
+supply adjusted closes for momentum and ideal returns, raw closes for fills and
+valuation, and dividend and split fields for the account. Dividends are credited
+on the ex-date, a teaching assumption that can make them available earlier than
+the actual payment date. BIL has a split in the sample and is only a hurdle;
+a split in a traded ETF requires review before proceeding.
 
 Freeze the signal at the last session of each month. Trade at the following
 session close. The final December 2024 holding contributes to account returns
-through year-end but lacks a complete forward evaluation window. BIL is
-only a hurdle. Its adjusted history includes its unit change. A split in
-a traded instrument requires review before proceeding.
-
-The ideal portfolio reinvests distributions via adjusted returns. The
-cash model credits opening shares on the ex-date, which can make dividends
-spendable earlier than the actual payment. Cash earns zero. GEM, monthly equal weight and
-individual holdings of SPY, ACWX and AGG use whole shares, immediate settlement, no taxes or slippage
-and no forced final sale. Retrospective prices and the assumed closing fills
-do not establish point-in-time availability or actual execution.
+through year-end but lacks a complete forward evaluation window. The ideal
+portfolio uses adjusted returns. GEM, monthly equal weight and individual
+holdings use whole shares, zero slippage, 5 basis points commission per side and
+no forced final sale. The Batch gateway sizes orders from available funds at
+decision time; subsequent price movement can prevent execution. Retrospective
+prices and assumed closing fills do not establish point-in-time availability
+or actual execution.

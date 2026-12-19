@@ -22,3 +22,14 @@ The pure-pandas module [factors.py](factors.py) documents its input contracts. F
 root run `.venv/bin/pytest tests/notebooks/test_commodity_multifactor.py -q` for synthetic tests.
 `pair_contracts` records missing-leg reasons; `basket` guards both notebook and historical selection against non-finite factors and duplicates; `select_date` reports exclusions.
 A real-data run is pending data access and execution support.
+
+## Run the weekly decision through Batch
+
+[Lesson 05](05_joseph_batch.ipynb) builds an explicitly synthetic daily panel,
+ranks ten products, and calls the installed `joseph batch` with
+[batch.yaml](batch.yaml). Open the notebook in this directory with a kernel
+that has pandas, matplotlib, PyYAML and pyarrow. Put the matching Mini CLI
+with fixed-contract daily support on PATH. The local `synthetic_futures`
+module supplies invented inputs. Each strategy trades one configured contract
+in the same account. Compare the five long and five short selections with
+the next session's fills. This example has no contract rolls.

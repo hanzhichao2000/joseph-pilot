@@ -38,3 +38,11 @@ Freeze the sample, roll adjustment of the stitched main series, maturity and liq
 skewness estimator, holiday schedule, and fill and cost model before comparing results.
 A week-end signal followed by a trade at the next session close is a proposed simulation
 assumption. No original prices, figures, return series or reported performance are embedded.
+
+## Batch lesson
+
+[05_joseph_batch.ipynb](05_joseph_batch.ipynb) uses invented prices and contract
+terms to demonstrate the Batch workflow. It does not demonstrate a historical
+replication or performance. The fixed-leg implementation and its local file
+adapter cannot model contract rolls. Real inputs require independent coverage,
+provenance and execution-assumption checks before interpretation.
