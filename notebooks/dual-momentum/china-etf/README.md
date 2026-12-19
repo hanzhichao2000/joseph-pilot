@@ -24,7 +24,7 @@ Follow three questions in 02–04. In 05 examine only the final accounts.
 In 04, `joseph_mini.experimental.analytics` supplies `evaluate_factor`,
 `evaluate_portfolio`, `evaluate_equal_weight` and `evaluate_nav`. Mini's `run_cash_plans` settles all three strategies. `run_equal_weight` settles the funded benchmarks. Both the ideal portfolio and the funded account use `evaluate_nav`.
 
-Run lesson 05 to generate summaries, annual returns, unit NAV and
+Open [lesson 05](05_joseph_batch.ipynb) to see the saved summaries, annual returns, unit NAV and
 drawdowns. Read the [sources and assumptions](SOURCE.md) first.
 
 ## Main strategies
