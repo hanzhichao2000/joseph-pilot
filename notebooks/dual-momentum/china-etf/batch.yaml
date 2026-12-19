@@ -1,105 +1,105 @@
-# Unified Batch input on the composed decision path in Event mode. Dates are the
-# valuation window; the host warms up 181 sessions before the first one. The two
-# frozen revisions under CHINA_ETF_FROZEN_ROOT are bound into the effective copy at
-# run time, so no local path is published here.
+# Edit the rules here, then rerun lesson 05. The data stays outside Git.
 decision_path: composed
 mode: event
 timezone: Asia/Shanghai
 start: 2015-01-01
 end: 2024-12-31
 plugins:
-  - joseph_pilot.strategies.china_rotation.daily_provider
+  - joseph_dal_cnequity
 dal:
   sources:
-    daily_bars: [china_etf_daily]
-    trading_calendar: [china_etf_daily]
+    daily_bars: [cnequity_daily]
+    trading_calendar: [cnequity_calendar]
+
 universe:
   - {symbol: SSE.510050, name: ChinaAMC SSE 50 ETF, index: SSE 50}
   - {symbol: SSE.510300, name: Huatai-PineBridge CSI 300 ETF, index: CSI 300}
   - {symbol: SSE.510500, name: Southern CSI 500 ETF, index: CSI 500}
   - {symbol: SSE.512100, name: Southern CSI 1000 ETF, index: CSI 1000}
+
 factors:
   - id: trend
-    klass: Momentum
-    subscriptions: [{event: bar, instruments: &pool [SSE.510050, SSE.510300, SSE.510500, SSE.512100], interval: 1d}]
+    klass: joseph_alpha.components.Momentum
     params: {lookback: 180}
   - id: risk
-    klass: Volatility
-    subscriptions: [{event: bar, instruments: *pool, interval: 1d}]
+    klass: joseph_alpha.components.Volatility
     params: {lookback: 60}
+
 signal_generators:
   - id: score
     factors: [trend]
-    subscriptions: [{event: bar, instruments: *pool, interval: 1d}]
-    klass: ReturnScore
+    klass: joseph_alpha.signals.ReturnScore
     params: {unit: ratio}
+
 strategies:
   - id: Top1
     signals: [score]
-    subscriptions: [{event: clock, schedule: session_close, every_sessions: 5}]
+    schedule: &review {at: trading_day_close, every_trading_days: 5}
     portfolio: top1_equal
     accounts: [Top1]
-    klass: TopK
+    klass: joseph_alpha.components.TopK
     params: {k: 1, threshold: 0.0}
   - id: Top2_equal
     signals: [score]
-    subscriptions: [{event: clock, schedule: session_close, every_sessions: 5}]
+    schedule: *review
     portfolio: top2_equal
     accounts: [Top2_equal]
-    klass: TopK
+    klass: joseph_alpha.components.TopK
     params: {k: 2, threshold: 0.0}
   - id: Top2_inverse_vol
     signals: [score]
-    subscriptions: [{event: clock, schedule: session_close, every_sessions: 5}]
+    schedule: *review
     portfolio: top2_inverse
     accounts: [Top2_inverse_vol]
-    klass: TopK
+    klass: joseph_alpha.components.TopK
     params: {k: 2, threshold: 0.0}
   # Benchmarks: equal weight reviews all scored funds; each fund is held alone from
   # its first eligible review and never reviewed again.
   - id: Equal_weight
     signals: [score]
-    subscriptions: [{event: clock, schedule: session_close, every_sessions: 5}]
+    schedule: *review
     portfolio: bench_equal
     accounts: [Equal_weight]
-    klass: SelectAll
+    klass: joseph_alpha.components.SelectAll
   - id: SSE.510050
     instruments: [SSE.510050]
     signals: [score]
-    subscriptions: [{event: clock, schedule: session_close, every_sessions: 5, once_when_ready: true}]
+    schedule: &first_eligible_review {at: trading_day_close, every_trading_days: 5, once_when_ready: true}
     portfolio: bench_510050
     accounts: [SSE.510050]
-    klass: SelectAll
+    klass: joseph_alpha.components.SelectAll
   - id: SSE.510300
     instruments: [SSE.510300]
     signals: [score]
-    subscriptions: [{event: clock, schedule: session_close, every_sessions: 5, once_when_ready: true}]
+    schedule: *first_eligible_review
     portfolio: bench_510300
     accounts: [SSE.510300]
-    klass: SelectAll
+    klass: joseph_alpha.components.SelectAll
   - id: SSE.510500
     instruments: [SSE.510500]
     signals: [score]
-    subscriptions: [{event: clock, schedule: session_close, every_sessions: 5, once_when_ready: true}]
+    schedule: *first_eligible_review
     portfolio: bench_510500
     accounts: [SSE.510500]
-    klass: SelectAll
+    klass: joseph_alpha.components.SelectAll
   - id: SSE.512100
     instruments: [SSE.512100]
     signals: [score]
-    subscriptions: [{event: clock, schedule: session_close, every_sessions: 5, once_when_ready: true}]
+    schedule: *first_eligible_review
     portfolio: bench_512100
     accounts: [SSE.512100]
-    klass: SelectAll
+    klass: joseph_alpha.components.SelectAll
+
 portfolios:
-  - {id: top1_equal, klass: EqualWeight, subscriptions: [{event: snapshot}], params: {gross: 1.0}}
-  - {id: top2_equal, klass: EqualWeight, subscriptions: [{event: snapshot}], params: {gross: 1.0}}
-  - {id: top2_inverse, klass: InverseVolatility, subscriptions: [{event: snapshot}], params: {gross: 1.0, factor: risk}}
-  - {id: bench_equal, klass: EqualWeight, subscriptions: [{event: snapshot}], params: {gross: 1.0}}
-  - {id: bench_510050, klass: EqualWeight, subscriptions: [{event: snapshot}], params: {gross: 1.0}}
-  - {id: bench_510300, klass: EqualWeight, subscriptions: [{event: snapshot}], params: {gross: 1.0}}
-  - {id: bench_510500, klass: EqualWeight, subscriptions: [{event: snapshot}], params: {gross: 1.0}}
-  - {id: bench_512100, klass: EqualWeight, subscriptions: [{event: snapshot}], params: {gross: 1.0}}
+  - {id: top1_equal, klass: joseph_alpha.components.EqualWeight, params: {gross: 1.0}}
+  - {id: top2_equal, klass: joseph_alpha.components.EqualWeight, params: {gross: 1.0}}
+  - {id: top2_inverse, klass: joseph_alpha.components.InverseVolatility, params: {gross: 1.0, factor: risk}}
+  - {id: bench_equal, klass: joseph_alpha.components.EqualWeight, params: {gross: 1.0}}
+  - {id: bench_510050, klass: joseph_alpha.components.EqualWeight, params: {gross: 1.0}}
+  - {id: bench_510300, klass: joseph_alpha.components.EqualWeight, params: {gross: 1.0}}
+  - {id: bench_510500, klass: joseph_alpha.components.EqualWeight, params: {gross: 1.0}}
+  - {id: bench_512100, klass: joseph_alpha.components.EqualWeight, params: {gross: 1.0}}
+
 accounts:
   - {id: Top1, initial_capital: 100000, lot_size: 1}
   - {id: Top2_equal, initial_capital: 100000, lot_size: 1}
@@ -109,6 +109,7 @@ accounts:
   - {id: SSE.510300, initial_capital: 100000, lot_size: 1}
   - {id: SSE.510500, initial_capital: 100000, lot_size: 1}
   - {id: SSE.512100, initial_capital: 100000, lot_size: 1}
+
 trading_gateway:
-  klass: NaiveBarGateway
+  klass: joseph_trading_gw_bar.BarGateway
   params: {participation: 1.0, commission_bp: 5, round_fees: false}

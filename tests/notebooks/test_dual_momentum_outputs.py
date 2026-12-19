@@ -14,9 +14,7 @@ POOL = ["SSE.510050", "SSE.510300", "SSE.510500", "SSE.512100"]
 STRATEGIES = ["Top1", "Top2_equal", "Top2_inverse_vol"]
 BENCHMARKS = ["Equal weight", *POOL]
 INSTANCES = [*STRATEGIES, "Equal_weight", *POOL]
-PLUGINS = [
-    "joseph_pilot.strategies.china_rotation.daily_provider",
-]
+PLUGINS = ["joseph_dal_cnequity"]
 
 
 @pytest.mark.parametrize("market", ["china", "gem"])
@@ -224,7 +222,7 @@ def _calendar():
 
 
 LATE_LISTING = {"SSE.512100": date(2016, 11, 4)}
-CLOCK = {"event": "clock", "schedule": "session_close", "every_sessions": 5}
+CLOCK = {"at": "trading_day_close", "every_trading_days": 5}
 ONCE = {**CLOCK, "once_when_ready": True}
 
 
@@ -235,16 +233,31 @@ def test_china_batch_notebook_reads_unified_results():
     source = "".join("".join(cell["source"]) for cell in code)
     config = (CHINA / "batch.yaml").read_text()
     settings = yaml.safe_load(config)
-    # A clean kernel runs the installed command from an empty directory, binds the
-    # frozen revisions into an effective copy there and reads the unified results only.
-    assert '"batch", "--path-config", "batch.yaml", "--dir-output", "output"' in source
-    assert "cwd=work" in source and 'if key != "PYTHONPATH"' in source
-    assert 'shutil.which("joseph")' in source and "joseph_mini.__file__" in source
-    assert 'sysconfig.get_path("purelib")' in source
-    assert 'os.environ.get("CHINA_ETF_FROZEN_ROOT")' in source and '"revisions"' in source
-    assert "yaml.safe_dump(effective" in source
-    assert "read_results(output)" in source and "def verify(" not in source
-    assert "xc.get_calendar(" in source and '"XSHG"' in source
+    assert len(code) == 5
+    for cell, call in zip(
+        code,
+        (
+            "batch.show_config(",
+            "batch.run(",
+            "batch.read_results(",
+            "performance(",
+            "report.plot(",
+        ),
+        strict=True,
+    ):
+        assert call in "".join(cell["source"])
+    assert "from joseph_mini import notebook as batch" in source
+    assert (
+        'revisions_root=environ["CHINA_ETF_FROZEN_ROOT"]' in source and 'calendar="XSHG"' in source
+    )
+    assert "joseph_pilot" not in source + config
+    assert all(term not in source for term in ("subprocess", "def ", "sysconfig", "yaml.safe_"))
+    assert "subscriptions" not in config
+    assert [item["klass"] for item in settings["factors"]] == [
+        "joseph_alpha.components.Momentum",
+        "joseph_alpha.components.Volatility",
+    ]
+    assert settings["signal_generators"][0]["klass"] == "joseph_alpha.signals.ReturnScore"
     assert LATE_LISTING == {"SSE.512100": date(2016, 11, 4)}
     for retired in (
         "sys.path",
@@ -268,8 +281,8 @@ def test_china_batch_notebook_reads_unified_results():
     assert settings["plugins"] == PLUGINS
     assert settings["dal"] == {
         "sources": {
-            "daily_bars": ["china_etf_daily"],
-            "trading_calendar": ["china_etf_daily"],
+            "daily_bars": ["cnequity_daily"],
+            "trading_calendar": ["cnequity_calendar"],
         }
     }
     assert [item["symbol"] for item in settings["universe"]] == POOL
@@ -297,37 +310,33 @@ def test_china_batch_notebook_reads_unified_results():
         else:
             assert rule["instruments"] == [rule["id"]]
     for rule in settings["strategies"][3:]:
-        assert rule["klass"] == "SelectAll" and not rule.get("params")
-        assert rule["subscriptions"] == [ONCE if rule["id"] != "Equal_weight" else CLOCK]
+        assert rule["klass"] == "joseph_alpha.components.SelectAll" and not rule.get("params")
+        assert rule["schedule"] == (ONCE if rule["id"] != "Equal_weight" else CLOCK)
     for rule in settings["strategies"][:3]:
-        assert rule["klass"] == "TopK" and rule["subscriptions"] == [CLOCK]
+        assert rule["klass"] == "joseph_alpha.components.TopK" and rule["schedule"] == CLOCK
     assert settings["accounts"] == [
         {"id": name, "initial_capital": 100000, "lot_size": 1} for name in INSTANCES
     ]
     assert settings["portfolios"] == [
         {
             "id": "top1_equal",
-            "klass": "EqualWeight",
-            "subscriptions": [{"event": "snapshot"}],
+            "klass": "joseph_alpha.components.EqualWeight",
             "params": {"gross": 1.0},
         },
         {
             "id": "top2_equal",
-            "klass": "EqualWeight",
-            "subscriptions": [{"event": "snapshot"}],
+            "klass": "joseph_alpha.components.EqualWeight",
             "params": {"gross": 1.0},
         },
         {
             "id": "top2_inverse",
-            "klass": "InverseVolatility",
-            "subscriptions": [{"event": "snapshot"}],
+            "klass": "joseph_alpha.components.InverseVolatility",
             "params": {"gross": 1.0, "factor": "risk"},
         },
         *[
             {
                 "id": f"bench_{name[-6:]}",
-                "klass": "EqualWeight",
-                "subscriptions": [{"event": "snapshot"}],
+                "klass": "joseph_alpha.components.EqualWeight",
                 "params": {"gross": 1.0},
             }
             for name in ("equal", "510050", "510300", "510500", "512100")
@@ -341,7 +350,7 @@ def test_china_batch_notebook_reads_unified_results():
     assert "instruments" not in settings["signal_generators"][0]
     assert settings["signal_generators"][0]["factors"] == ["trend"]
     assert settings["trading_gateway"] == {
-        "klass": "NaiveBarGateway",
+        "klass": "joseph_trading_gw_bar.BarGateway",
         "params": {"participation": 1.0, "commission_bp": 5, "round_fees": False},
     }
     assert (
@@ -358,11 +367,14 @@ def test_china_batch_notebook_reads_unified_results():
     tables = ["".join(o.get("data", {}).get("text/plain", [])) for o in outputs]
     text = "\n".join(tables)
     messages = "".join("".join(o.get("text", [])) for o in outputs)
-    assert "Configuration:" in messages and "Results:" in messages
+    assert "Results: 8 accounts, 2431 sessions" in messages
+    visible = re.sub(r"\s+", "", messages + text)
+    for group in ("factors", "signal_generators", "strategies", "portfolios"):
+        assert all(item["klass"] in visible for item in settings[group])
+    assert settings["trading_gateway"]["klass"] in visible
+    assert "trading_day_close" in visible
     assert config.strip() not in messages and not absolute_path.search(messages)
-    assert all(
-        key in text for key in ("Net P&L", "Sharpe", "Calmar", *BENCHMARKS, "Top2 inverse vol")
-    )
+    assert all(key in text for key in ("Net P&L", "Sharpe", "Calmar", *INSTANCES))
     assert all(str(year) in text for year in range(2015, 2025))
     rows = [
         line.split()[3:]
@@ -618,11 +630,7 @@ def verify(
     records = {item["instance_id"]: item for item in run.get("strategies", [])}
     missing = [name for name in batch.instances if name not in records]
     require(not missing, f"run records missing: {missing}")
-    step = next(
-        item["every_sessions"]
-        for item in settings["strategies"][0]["subscriptions"]
-        if "every_sessions" in item
-    )
+    step = settings["strategies"][0]["schedule"]["every_trading_days"]
     grid = (history + sessions)[len(history) - 1 :: step]
     rules = {rule["id"]: rule for rule in settings["strategies"]}
     for name, instance in batch.instances.items():
@@ -765,9 +773,7 @@ def verify(
         # dates, not row counts, and never infer a missing review from account activity.
         review_dates = set(decisions.column("trading_date").to_pylist())
         if name in rules:
-            clock = next(
-                item for item in rules[name]["subscriptions"] if item.get("event") == "clock"
-            )
+            clock = rules[name]["schedule"]
             if clock.get("once_when_ready"):
                 require(review_dates == {first}, f"{name}: once-only strategy has repeated reviews")
             else:
@@ -1118,91 +1124,15 @@ def test_china_batch_review_grid_and_suspension_evidence():
         verify(batch, *args)
 
 
-@pytest.mark.parametrize("exit_code", [0, 7])
-def test_china_batch_command_cell_keeps_logs_private(tmp_path, capsys, exit_code):
-    """The live command cell must not echo process output or exception details."""
-    import os
-    import traceback
-
-    root = tmp_path / "private-root"
-    (root / "daily_bars").mkdir(parents=True)
-    (root / "trading_calendar").mkdir()
-    work = tmp_path / "china-etf-batch-test"
-    work.mkdir()
-    secret = "sensitive-example-value"
-    completed = SimpleNamespace(returncode=exit_code, stdout=secret, stderr=secret)
-    cells = json.loads((CHINA / "05_joseph_batch.ipynb").read_text())["cells"]
-    source = "".join(cells[4]["source"])
+def test_china_batch_uses_only_installed_components():
+    """The lesson must run without a local provider or source path injection."""
     settings = yaml.safe_load((CHINA / "batch.yaml").read_text())
-    namespace = {
-        "Path": Path,
-        "work": work,
-        "shutil": SimpleNamespace(which=lambda _name: "/env/bin/joseph"),
-        "sys": SimpleNamespace(executable="/env/bin/python"),
-        "sysconfig": SimpleNamespace(get_path=lambda _name: "/env/site"),
-        "joseph_mini": SimpleNamespace(__file__="/env/site/joseph_mini/__init__.py"),
-        "importlib": SimpleNamespace(metadata=SimpleNamespace(version=lambda _name: "1")),
-        "frozen_root": str(root),
-        "settings": settings,
-        "yaml": yaml,
-        "os": os,
-        "subprocess": SimpleNamespace(run=lambda *_args, **_kwargs: completed),
-        "traceback": traceback,
-    }
-    if exit_code:
-        with pytest.raises(RuntimeError, match="Batch failed") as error:
-            exec(compile(source, "05-command-cell", "exec"), namespace)  # noqa: S102
-        assert secret not in str(error.value) and str(root) not in str(error.value)
-        assert (work / "diagnostic.log").is_file()
-    else:
-        exec(compile(source, "05-command-cell", "exec"), namespace)  # noqa: S102
-    assert capsys.readouterr().out == ""
-    assert (work / "stdout.log").read_text() == secret
-    assert (work / "stderr.log").read_text() == secret
-
-
-@pytest.mark.parametrize("damage", ["none", "empty", "missing", "duplicate", "owner"])
-def test_china_batch_read_cell_guards_account_records(tmp_path, damage, capsys):
-    """Exercise the teaching cell itself, before the report cells can run."""
-    import traceback
-
-    import exchange_calendars as xc
-
-    settings = yaml.safe_load((CHINA / "batch.yaml").read_text())
-    batch = _unified(settings, {"joseph-mini": "1.0"})
-    if damage == "empty":
-        batch.run["account_daily"] = []
-    elif damage == "missing":
-        batch.run["account_daily"].pop(0)
-    elif damage == "duplicate":
-        batch.run["account_daily"].insert(1, batch.run["account_daily"][0].copy())
-    elif damage == "owner":
-        batch.run["strategies"][0]["account"] = "Top2_equal"
-    path = CHINA / "05_joseph_batch.ipynb"
-    cells = json.loads(path.read_text())["cells"]
-    source = next(
-        "".join(c["source"])
-        for c in cells
-        if "batch = read_results(output)" in "".join(c["source"])
-    )
-    namespace = {
-        "xc": xc,
-        "warmup_year": 2014,
-        "settings": settings,
-        "read_results": lambda _output: batch,
-        "output": tmp_path,
-        "work": tmp_path,
-        "traceback": traceback,
-        "require": require,
-    }
-    if damage == "none":
-        exec(compile(source, str(path), "exec"), namespace)  # noqa: S102
-        assert "Results: 8 accounts, 2431 sessions" in capsys.readouterr().out
-    else:
-        with pytest.raises(RuntimeError, match="Batch results failed validation") as error:
-            exec(compile(source, str(path), "exec"), namespace)  # noqa: S102
-        assert str(tmp_path) not in str(error.value)
-        assert (tmp_path / "diagnostic.log").is_file()
+    assert settings["plugins"] == ["joseph_dal_cnequity"]
+    assert not (
+        CHINA.parents[2] / "src/joseph_pilot/strategies/china_rotation/daily_provider.py"
+    ).exists()
+    for group in ("factors", "signal_generators", "strategies", "portfolios"):
+        assert all("." in row["klass"] for row in settings[group])
 
 
 def _verify_real_result(output, config):
