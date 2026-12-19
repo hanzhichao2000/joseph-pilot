@@ -24,7 +24,7 @@ Follow three questions in 02–04. In 05 examine only the final accounts.
 In 04, `joseph_mini.experimental.analytics` supplies `evaluate_factor`,
 `evaluate_portfolio`, `evaluate_equal_weight` and `evaluate_nav`. Mini's `run_cash_plans` settles all three strategies. `run_equal_weight` settles the funded benchmarks. Both the ideal portfolio and the funded account use `evaluate_nav`.
 
-Open any of the four for saved summaries, annual returns, unit NAV and
+Run lesson 05 to generate summaries, annual returns, unit NAV and
 drawdowns. Read the [sources and assumptions](SOURCE.md) first.
 
 ## Main strategies
@@ -42,7 +42,7 @@ equal-weight benchmark remains comparable. The risk window must fit within
 the momentum window.
 
 To test a different selection count, edit the relevant TopK entry's
-`k` in place and update its display label in 05. The saved run covers
+`k` in place and update its display label in 05. The default configuration covers
 the original eight accounts.
 
 ## Reproduce the decade
