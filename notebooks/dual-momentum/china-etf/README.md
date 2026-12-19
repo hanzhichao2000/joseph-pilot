@@ -41,17 +41,9 @@ sessions. All accounts share one trend factor and review schedule so the
 equal-weight benchmark remains comparable. The risk window must fit within
 the momentum window.
 
-To try Top3, append `- {id: Top3 equal, initial_capital: 100000}` under
-`accounts`. Append the following item under `strategies` and rerun 05.
-The Python experiment in 04 keeps the original three strategies.
-
-```yaml
-  - id: Top3 equal
-    klass: TopK
-    params: {factor: trend, k: 3, threshold: 0.0, rebalance_interval: 5}
-    portfolio: equal
-    accounts: [Top3 equal]
-```
+To test a different selection count, edit the relevant TopK entry's
+`k` in place and update its display label in 05. The saved run covers
+the original eight accounts.
 
 ## Reproduce the decade
 
@@ -149,8 +141,14 @@ compare(run(bars, "china"), run_full(bars, "china"))
 
 ## Batch replay
 
-Run 05 in the full kernel after installing the provider. The notebook
-passes the dual-momentum folder and Pilot source on the child process import path.
-The plugin reads input once for all accounts. The cash engine writes daily
-equity, cash, receivables and fees to a temporary `cash_daily.json`. Only
-aggregate reports and charts are saved in the notebook.
+Use the matching Mini and CNE plugin candidates. Put `joseph` and `cne`
+on PATH. Set `CNE_CONFIG` for the local lake with 2014–2024 daily prices
+and the XSHG calendar. Set `ETF_EVENTS` to the local archive of distribution
+notices. Run 05 from this directory. The plugin reads the local lake, and
+Batch records the source versions automatically. The lesson starts with
+an empty cache and uses no separate fee file.
+
+The gateway setting `commission_bp: 5` applies a fixed teaching assumption
+on each side. Slippage is zero. Orders in old units are cancelled on
+share conversion. Sales must fill before proceeds can fund a purchase.
+The 2014-12-31 close sets the first targets. Performance covers 2015–2024.

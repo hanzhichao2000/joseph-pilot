@@ -53,6 +53,8 @@ notebooks/dual-momentum/china-etf/05_joseph_batch.ipynb
 notebooks/dual-momentum/china-etf/README.md
 notebooks/dual-momentum/china-etf/SOURCE.md
 notebooks/dual-momentum/china-etf/batch.yaml
+notebooks/dual-momentum/china-etf/china_rotation.py
+notebooks/dual-momentum/china_events.py
 notebooks/dual-momentum/china_history.py
 notebooks/dual-momentum/china_inputs.py
 notebooks/dual-momentum/compare.py

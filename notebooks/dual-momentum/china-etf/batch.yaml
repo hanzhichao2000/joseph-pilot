@@ -1,13 +1,12 @@
-start: 2015-01-01
+# The first close sets targets. Performance starts on the next session.
+start: 2014-12-31
 end: 2024-12-31
-plugins:
-  - dual_momentum_batch
+plugins: [joseph_dal_cnequity, china_rotation]
 
 dal:
   sources:
-    daily_bars: [cnequity]
-    trading_calendar: [exchange_calendars]
-    corporate_actions: [archived_notices]
+    trading_calendar: [cnequity_lake_calendar]
+    daily_bars: [cnequity_lake_daily]
 
 universe:
   - {symbol: SSE.510050, name: ChinaAMC SSE 50 ETF, index: SSE 50}
@@ -15,36 +14,104 @@ universe:
   - {symbol: SSE.510500, name: Southern CSI 500 ETF, index: CSI 500}
   - {symbol: SSE.512100, name: Southern CSI 1000 ETF, index: CSI 1000}
 
-factors:  # exchange sessions
-  - {id: trend, klass: Momentum, params: {lookback: 180}}
-  - {id: risk, klass: Volatility, params: {lookback: 60}}
-
 portfolios:
-  - {id: equal, klass: EqualWeight}
-  - {id: inverse, klass: InverseVolatility, params: {factor: risk}}
+  - {id: equal, klass: EqualNotional}
 
 accounts:
-  - {id: Top1, initial_capital: 100000}
-  - {id: Top2 equal, initial_capital: 100000}
-  - {id: Top2 inverse vol, initial_capital: 100000}
+  - {id: top1, initial_capital: 100000}
+  - {id: top2, initial_capital: 100000}
+  - {id: inverse, initial_capital: 100000}
+  - {id: equalweight, initial_capital: 100000}
+  - {id: hold510050, initial_capital: 100000}
+  - {id: hold510300, initial_capital: 100000}
+  - {id: hold510500, initial_capital: 100000}
+  - {id: hold512100, initial_capital: 100000}
 
 strategies:
-  - id: Top1
+  - id: top1
     klass: TopK
-    params: {factor: trend, k: 1, threshold: 0.0, rebalance_interval: 5}
+    accounts: [top1]
     portfolio: equal
-    accounts: [Top1]
-  - id: Top2 equal
+    params:
+      primary_instrument: SSE.510050
+      additional_instruments: [SSE.510300, SSE.510500, SSE.512100]
+      lookback: 180
+      interval: 5
+      k: 1
+      threshold: 0.0
+  - id: top2
     klass: TopK
-    params: {factor: trend, k: 2, threshold: 0.0, rebalance_interval: 5}
+    accounts: [top2]
     portfolio: equal
-    accounts: [Top2 equal]
-  - id: Top2 inverse vol
+    params:
+      primary_instrument: SSE.510050
+      additional_instruments: [SSE.510300, SSE.510500, SSE.512100]
+      lookback: 180
+      interval: 5
+      k: 2
+      threshold: 0.0
+  - id: inverse
     klass: TopK
-    params: {factor: trend, k: 2, threshold: 0.0, rebalance_interval: 5}
-    portfolio: inverse
-    accounts: [Top2 inverse vol]
+    accounts: [inverse]
+    portfolio: equal
+    params:
+      primary_instrument: SSE.510050
+      additional_instruments: [SSE.510300, SSE.510500, SSE.512100]
+      lookback: 180
+      interval: 5
+      k: 2
+      threshold: 0.0
+      risk_lookback: 60
+  - id: equalweight
+    klass: EqualWeight
+    accounts: [equalweight]
+    portfolio: equal
+    params:
+      primary_instrument: SSE.510050
+      additional_instruments: [SSE.510300, SSE.510500, SSE.512100]
+      lookback: 180
+      interval: 5
+  - id: hold510050
+    klass: BuyAndHold
+    accounts: [hold510050]
+    portfolio: equal
+    params:
+      primary_instrument: SSE.510050
+      additional_instruments: [SSE.510300, SSE.510500, SSE.512100]
+      lookback: 180
+      interval: 5
+      holding: SSE.510050
+  - id: hold510300
+    klass: BuyAndHold
+    accounts: [hold510300]
+    portfolio: equal
+    params:
+      primary_instrument: SSE.510050
+      additional_instruments: [SSE.510300, SSE.510500, SSE.512100]
+      lookback: 180
+      interval: 5
+      holding: SSE.510300
+  - id: hold510500
+    klass: BuyAndHold
+    accounts: [hold510500]
+    portfolio: equal
+    params:
+      primary_instrument: SSE.510050
+      additional_instruments: [SSE.510300, SSE.510500, SSE.512100]
+      lookback: 180
+      interval: 5
+      holding: SSE.510500
+  - id: hold512100
+    klass: BuyAndHold
+    accounts: [hold512100]
+    portfolio: equal
+    params:
+      primary_instrument: SSE.510050
+      additional_instruments: [SSE.510300, SSE.510500, SSE.512100]
+      lookback: 180
+      interval: 5
+      holding: SSE.512100
 
 trading_gateway:
-  klass: CashBarGateway
-  params: {fill_timing: next_close, commission_bp: 5, slippage_bp: 0}
+  klass: NaiveBarGateway
+  params: {participation: 1.0, commission_bp: 5, slippage_bp: 0}
