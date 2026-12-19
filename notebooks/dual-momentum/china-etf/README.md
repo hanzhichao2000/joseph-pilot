@@ -10,7 +10,7 @@ Run the same 2015–2024 experiment with 2014 warm-up in four ways.
 | [02 · Native replication](02_independent_replication.ipynb) | Direct CNE read and pandas | Factor ranking, target weights and account P&L |
 | [03 · Joseph DAL](03_joseph_dal.ipynb) | CNE plugin and pandas | Native vs. verified inputs, every signal and daily account |
 | [04 · Joseph Mini](04_joseph_full.ipynb) | Mini experimental analytics and cash settlement | Rank IC, ideal weights, trades and after-fee performance |
-| [05 · Joseph Batch](05_joseph_batch.ipynb) | Inspect [batch.yaml](batch.yaml) and run the installed CLI | Funded P&L for Top1, both Top2 strategies and benchmarks |
+| [05 · Joseph Batch](05_joseph_batch.ipynb) | Run the installed `joseph batch` from a clean kernel and read the unified results | Funded P&L for Top1, both Top2 strategies and the five benchmarks |
 
 Follow three questions in 02–04. In 05 examine only the final accounts.
 
@@ -24,8 +24,8 @@ Follow three questions in 02–04. In 05 examine only the final accounts.
 In 04, `joseph_mini.experimental.analytics` supplies `evaluate_factor`,
 `evaluate_portfolio`, `evaluate_equal_weight` and `evaluate_nav`. Mini's `run_cash_plans` settles all three strategies. `run_equal_weight` settles the funded benchmarks. Both the ideal portfolio and the funded account use `evaluate_nav`.
 
-Open any of the four for saved summaries, annual returns, unit NAV and
-drawdowns. Read the [sources and assumptions](SOURCE.md) first.
+Open 02–04 for saved summaries, annual returns, unit NAV and drawdowns; 05
+has no saved run yet. Read the [sources and assumptions](SOURCE.md) first.
 
 ## Main strategies
 
@@ -33,24 +33,32 @@ Top1, Top2 equal and Top2 inverse vol share the same three tests in 02–04.
 Their funded results appear alongside equal weight in both panels and in
 the annual table in 02–05. The benchmark includes all eligible funds.
 
-In [batch.yaml](batch.yaml), `universe` lists eligible symbols and their
-tie order. Each `strategies` entry references a portfolio and an independent
-account of the same name. `TopK` selects up to `k` funds strictly above `threshold`
-in decimal units. The factor lookbacks and review interval count exchange
-sessions. All accounts share one trend factor and review schedule so the
-equal-weight benchmark remains comparable. The risk window must fit within
-the momentum window.
+In [batch.yaml](batch.yaml), `universe` lists the eligible funds in their tie
+order. The `factors` compute the 180-session trend and the 60-session risk from
+daily bars, `signal_generators` turns the trend into one return per fund, and each
+of the three `strategies` entries selects up to `k` funds strictly above
+`threshold` in decimal units every five exchange sessions, then references its own
+portfolio and account of the same name. The five benchmarks are configured the
+same way on the same signal: `Equal_weight` takes every fund with a score at each
+review, and each fund is held alone by an `EligibleUniverse` strategy that
+publishes once at its first eligible review (`once_when_ready`) and never again.
+Both kinds leave the weights to EqualWeight. The accounts size whole shares
+(`lot_size: 1`), trade at the next close and pay 5 basis points per side.
 
-To try Top3, append `- {id: Top3 equal, initial_capital: 100000}` under
-`accounts`. Append the following item under `strategies` and rerun 05.
+To try Top3, append `- {id: Top3_equal, initial_capital: 100000, lot_size: 1}`
+under `accounts`, `- {id: top3_equal, klass: EqualWeight, subscriptions: [{event: snapshot}], params: {gross: 1.0}}`
+under `portfolios`, and the following item under `strategies`; then rerun 05.
 The Python experiment in 04 keeps the original three strategies.
 
 ```yaml
-  - id: Top3 equal
+  - id: Top3_equal
+    instruments: *pool
+    signals: [score]
+    subscriptions: [{event: clock, schedule: session_close, every_sessions: 5}]
+    portfolio: top3_equal
+    accounts: [Top3_equal]
     klass: TopK
-    params: {factor: trend, k: 3, threshold: 0.0, rebalance_interval: 5}
-    portfolio: equal
-    accounts: [Top3 equal]
+    params: {k: 3, threshold: 0.0}
 ```
 
 ## Reproduce the decade
@@ -149,8 +157,45 @@ compare(run(bars, "china"), run_full(bars, "china"))
 
 ## Batch replay
 
-Run 05 in the full kernel after installing the provider. The notebook
-passes the dual-momentum folder and Pilot source on the child process import path.
-The plugin reads input once for all accounts. The cash engine writes daily
-equity, cash, receivables and fees to a temporary `cash_daily.json`. Only
-aggregate reports and charts are saved in the notebook.
+Run 05 in the full kernel after installing `joseph-pilot` with its two China
+rotation plugins, `joseph-mini` with Alpha, execution and bar-gateway plugins, and
+the XSHG calendar from `exchange-calendars`. The configuration uses the composed
+decision path in Event mode; `joseph batch` is the only entry.
+
+```sh
+joseph batch --path-config batch.yaml --dir-output output
+```
+
+Set `CHINA_ETF_FROZEN_ROOT` to the directory that holds the two published frozen
+revisions, `daily_bars` and `trading_calendar`, of the `china_etf_daily` provider.
+The public YAML names them only through that variable, so no local path is
+published. The notebook checks that `joseph` resolves beside the running
+interpreter and that `joseph_mini` loads from the kernel's site-packages rather
+than a source checkout, creates a new empty working directory, writes the effective
+configuration there with the two revision paths bound under `dal.revisions`, and
+runs the command in it with `PYTHONPATH` removed. The printed directory keeps the
+effective configuration, the manifest, the instance tables and the run record;
+keep it outside Git.
+
+Results are read only through `joseph_mini.batch_results.read_results`: the
+manifest, every instance's daily account, positions, fills, ledger, orders,
+allocations, actions and decisions, and the run's account records. A missing
+strategy, benchmark instance, run record or account record; a configured strategy
+bound to another account; a daily account that differs from the XSHG sessions over
+the valuation window; a decision off the five-session grid, a missing scheduled review, a repeated single-fund review, or malformed suspension-skip evidence; activity in the
+512100 account before the session following its first eligible review; a daily
+account that differs from its account record; a main strategy whose warm-up is not a final
+stretch of 2014 with at least 181 closes for the 180-session window, or whose first
+review is not 2014-12-31; a decision without a recorded payload object; a fill that
+comes from no published decision or finalization order; or a different package
+version stops the notebook before any display. The notebook recomputes no account,
+benchmark or decision; it shows the published ones.
+
+Each scheduled review must appear in the published decisions, including zero-target reviews. A fully suspended basket must carry the explicit `skipped_suspended` list and its execution date must be the next exchange session; 05 does not infer skipped reviews from account activity.
+
+The visible window, scores and ranks behind each decision have no published field
+yet; 05 checks only that each decision carries a payload object. The configuration
+carries no warm-up or first-review field; the host warms up 181 sessions before
+the first valuation session, and 05 checks the published warm-up dates and first
+decisions. The notebook has no saved outputs until the installed command has run
+against the integrated build.

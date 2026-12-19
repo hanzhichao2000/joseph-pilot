@@ -12,6 +12,7 @@ Reset equal weights every five sessions. Hold each fund separately from its firs
 The separate 120-session horizon is not used. The example assumes whole
 shares, immediate settlement, no board lots or taxes, and no trading during suspensions.
 Local dividends accrue on the ex-date and become spendable on the payment date.
+The 05 configuration sets `round_fees: false` so both estimates and fills retain the full five-basis-point fee used by 02.
 
 ## 2015–2024 experiment in 02 through 05
 
@@ -44,6 +45,20 @@ Lessons 02–05 share the events and timing assumptions. Lessons 02 and 03
 share a pandas cash simulation to isolate transport. Lesson 04 uses Mini
 for settlement and its experimental analytics for factor, portfolio and NAV evaluation. Historical data availability
 at each decision and actual closing execution remain unverified.
+
+Lesson 05 replays the same rules through the installed Batch in Event mode
+and reads only its published results. The review close fixes the selection
+and the weights. The next session close turns them into whole shares from one
+common budget per account, after confirmed sales, at the unadjusted closing
+price with 5 basis points per side and no slippage. Ranking uses the
+180-session total-return window ending at the review close; the risk window
+is the prior 60 daily total returns. 2014 is warm-up, 2014-12-31 is the first
+review and accounts are valued from the first 2015 session to 2024-12-31.
+The five benchmarks run on the same signal as configured strategies: equal
+weight holds every fund with a score at each review, and each fund is held
+alone from its first eligible review onward. The frozen provider treats every
+row as visible at the 15:00 Asia/Shanghai close, a declared assumption rather
+than a recorded receipt time.
 
 
 In 02–05 compare three main strategies, Top1 and two Top2 portfolios. Rank the same 180-session total returns. Split equally or

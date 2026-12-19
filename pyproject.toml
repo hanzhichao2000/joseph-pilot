@@ -39,5 +39,5 @@ files = ["src/joseph_pilot"]
 testpaths = ["tests"]
 
 [[tool.mypy.overrides]]
-module = ["pandas", "pandas.*", "pyarrow", "pyarrow.*"]
+module = ["joseph_alpha", "joseph_alpha.*", "pandas", "pandas.*", "pyarrow", "pyarrow.*"]
 ignore_missing_imports = true

@@ -5,7 +5,6 @@ import importlib
 import importlib.util
 import json
 import os
-import sys
 from copy import deepcopy
 from pathlib import Path
 
@@ -32,8 +31,10 @@ def dual_momentum_batch(monkeypatch):
     return module
 
 
-@pytest.fixture(params=["china", "gem"])
+@pytest.fixture(params=["gem"])
 def config(request):
+    # China's batch.yaml follows the unified Batch contract; only GEM still runs
+    # through the legacy cash admission checked here.
     path = (
         Path(__file__).resolve().parents[2]
         / "notebooks/dual-momentum"
@@ -91,60 +92,50 @@ def test_universe_admission_checks_date_bounds(config, dual_momentum_batch, date
     "date_field,date_value",
     [("start", "2014-12-31"), ("end", "2025-01-01"), ("start", "2024-12-28")],
 )
-def test_rejects_dates_before_gateway_builder_and_data(
-    config, dual_momentum_batch, monkeypatch, tmp_path, date_field, date_value
+def test_gem_reference_checks_dates_before_data(
+    config, dual_momentum_batch, monkeypatch, date_field, date_value
 ):
-    import joseph_trading_gw
-    from joseph_mini import cash_config
-    from joseph_mini.batch_config import BatchConfig
-    from joseph_mini.cash_cli import run_cash_cli
-
-    admission_error = cash_config.CashUniverseAdmissionError
-
-    calls = {"gateway": 0, "builder": 0, "data": 0}
+    from joseph_alpha.components import EqualWeight, Momentum
 
     class ReachedData(Exception):
         pass
 
-    class Gateway:
-        def __init__(self, **params):
-            calls["gateway"] += 1
-            self.effective_params = params
-
-        def quote(self, *args, **kwargs):
-            raise AssertionError("unexpected quote")
-
     def load(provider):
-        calls["data"] += 1
+        assert provider == "tiingo"
         raise ReachedData
 
-    original = dual_momentum_batch.build
-
-    def builder(*args):
-        calls["builder"] += 1
-        return original(*args)
-
-    builder.validate_cash_universe = original.validate_cash_universe
-    monkeypatch.setattr(
-        dual_momentum_batch, "DAILY_INPUTS", dict.fromkeys(("cnequity", "tiingo"), builder)
-    )
     monkeypatch.setattr(dual_momentum_batch, "load_inputs", load)
-    monkeypatch.setitem(sys.modules, "dual_momentum_batch", dual_momentum_batch)
-    monkeypatch.setattr(
-        joseph_trading_gw, "discover_cash_gateways", lambda: {"CashBarGateway": Gateway}
+    components = (
+        {"trend": Momentum(lookback=12)},
+        {"Rotation": dual_momentum_batch.GEM(**config["strategies"][0]["params"])},
+        {"equal": EqualWeight()},
     )
     with pytest.raises(ReachedData):
-        run_cash_cli(BatchConfig.model_validate(config), tmp_path / "valid")
-    assert calls["gateway"] == len(config["accounts"])
-    assert calls["builder"] == calls["data"] == 1
-    calls.update(gateway=0, builder=0, data=0)
+        dual_momentum_batch.build(config, *components)
     invalid = deepcopy(config)
     invalid[date_field] = date_value
     if date_value == "2024-12-28":
         invalid["end"] = "2024-12-29"
-    with pytest.raises(admission_error):
-        run_cash_cli(BatchConfig.model_validate(invalid), tmp_path / "invalid")
-    assert calls == {"gateway": 0, "builder": 0, "data": 0}
+    with pytest.raises(ValueError, match="evaluation period|No trading sessions"):
+        dual_momentum_batch.build(invalid, *components)
+
+
+def test_batch_refuses_retired_gem_configuration_before_loading_plugins(
+    config, monkeypatch, tmp_path, capsys
+):
+    from joseph_mini import batch_cli
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("retired configuration reached plugin loading or replay")
+
+    monkeypatch.setattr(batch_cli, "_load_plugins", unexpected)
+    monkeypatch.setattr(batch_cli, "run_batch", unexpected)
+    path = tmp_path / "batch.yaml"
+    path.write_text(yaml.safe_dump(config))
+    output = tmp_path / "out"
+    assert batch_cli.main(["batch", "--path-config", str(path), "--dir-output", str(output)]) == 1
+    assert "joseph batch:" in capsys.readouterr().err
+    assert not output.exists()
 
 
 def test_china_asset_selection_paths_match_with_ties_and_threshold(
@@ -160,12 +151,21 @@ def test_china_asset_selection_paths_match_with_ties_and_threshold(
         columns=symbols,
     )
     bars = type("Bars", (), {"total": levels.stack()})()
-    config = yaml.safe_load(
-        (
-            Path(__file__).resolve().parents[2] / "notebooks/dual-momentum/china-etf/batch.yaml"
-        ).read_text()
-    )
-    config["start"], config["end"] = "2015-01-01", "2015-01-05"
+    # The China batch.yaml follows the unified Batch contract; the legacy
+    # builder under comparison needs its own cash-shaped configuration.
+    config = {
+        "start": "2015-01-01",
+        "end": "2015-01-05",
+        "dal": {
+            "sources": {
+                "daily_bars": ["cnequity"],
+                "trading_calendar": ["exchange_calendars"],
+                "corporate_actions": ["archived_notices"],
+            }
+        },
+        "universe": [{"symbol": s, "name": s} for s in symbols],
+        "accounts": [{"id": "test", "initial_capital": 100000}],
+    }
     rule = TopK(factor="trend", k=3, threshold=0.0, rebalance_interval=1)
     factors = {"trend": Momentum(lookback=1)}
     monkeypatch.setattr(dual_momentum_batch, "load_inputs", lambda provider: bars)
