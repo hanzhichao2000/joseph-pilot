@@ -141,8 +141,29 @@ compare(run(bars, "china"), run_full(bars, "china"))
 
 ## Batch replay
 
-Use the matching Mini and CNE plugin candidates. Put `joseph` and `cne`
-on PATH. Set `CNE_CONFIG` for the local lake with 2014–2024 daily prices
+The saved simulation used Mini `607dfabc` and the CNE plugin from DAL
+`ca790775`. These are local review builds. The released packages may not
+support this configuration yet.
+
+Use Python 3.13 for the notebook and Batch. With the matching Mini and
+DAL candidate checkouts in `MINI_DIR` and `DAL_DIR`, install both packages
+in the same virtual environment. The strategy imports pandas when it reads
+distribution notices, so the CLI needs pandas too.
+
+```sh
+uv venv --python 3.13 .venv-05
+. .venv-05/bin/activate
+uv pip install --no-sources "$MINI_DIR" "$DAL_DIR/providers/cnequity" pandas
+uv pip install matplotlib ipykernel nbclient
+python -c 'from joseph_dal_cnequity import DAL_PROVIDERS as p; print(p["cnequity_lake_daily"], p["cnequity_lake_calendar"])'
+```
+
+Launch Jupyter with this environment on PATH and select its kernel.
+Keep the CNE 0.25.0 command `cne` on PATH as well. The Batch plugin
+`joseph_dal_cnequity` uses that command to read the local lake.
+`china_rotation` supplies the strategies.
+
+Set `CNE_CONFIG` for the local lake with 2014–2024 daily prices
 and the XSHG calendar. Set `ETF_EVENTS` to the local archive of distribution
 notices. Run 05 from this directory. The plugin reads the local lake, and
 Batch records the source versions automatically. The lesson starts with
