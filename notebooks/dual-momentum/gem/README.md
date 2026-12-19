@@ -13,7 +13,7 @@ Read the [source notes](SOURCE.md) for the calendar and dividend assumptions.
 | [04 · Joseph Mini](04_joseph_full.ipynb) | What do Mini analytics and Batch execution report? | full |
 | [05 · Joseph Batch](05_joseph_batch.ipynb) | Inspect [batch.yaml](batch.yaml) and run the installed CLI | full |
 
-## Reproduce
+## Reproduce with storage rights
 
 The saved run uses local review builds of Mini (`607dfabc`) and the Tiingo DAL plugin (`ea236586`). Released packages may lack these interfaces.
 Check for `joseph_dal_tiingo.batch` and `TiingoProvider.configure_export`
@@ -25,22 +25,12 @@ must include dividend and split fields; incomplete action data stops the run.
 Keep raw data and credentials private and check data-use rights before retaining
 or sharing results.
 
-To create a retained dataset with an authorized Tiingo account, supply
-`TIINGO_TOKEN` privately as an environment variable and export each instrument
-with the official provider. For example, given `mapping`, `days`, `start`, `end`
-and an empty per-ticker output directory `destination`:
-
-```python
-import os
-from joseph_api import resolve_auth
-from joseph_dal.protocols import Window
-from joseph_dal.publish import publish_revision
-from joseph_dal_tiingo import TiingoProvider
-
-provider = TiingoProvider(resolve_auth(TiingoProvider.auth, explicit={"token": os.environ["TIINGO_TOKEN"]}))
-provider.configure_export(mapping, days, enable_persistent_cache=True, include_actions=True)
-publish_revision(provider, "daily_bars", Window(start=start, end=end), destination, receipt_name="receipt.json")
-```
+Do not use a free Tiingo token to prepare these files. The current Batch
+adapter writes daily bars to disk even when its working directory is temporary.
+Run these lessons only with a dataset licensed for local storage and replay.
+An in-memory request with `TiingoProvider.daily(..., include_actions=True)`
+can inspect prices and actions without exporting data, but does not supply
+this file-based Batch workflow.
 
 Use SPY, ACWX, AGG and BIL mappings and XNYS sessions from 2013-12-31 through
 2024-12-31. Run each notebook from its lesson directory with a fresh full kernel.
