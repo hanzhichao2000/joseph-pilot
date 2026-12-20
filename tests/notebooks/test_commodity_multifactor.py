@@ -6,6 +6,9 @@ import pytest
 from pandas.testing import assert_frame_equal
 
 PATH = Path(__file__).parents[2] / "notebooks/commodity-multifactor/china/factors.py"
+WEEKLY_PATH = (
+    Path(__file__).parents[2] / "src/joseph_pilot/strategies/commodity_multifactor/__init__.py"
+)
 spec = importlib.util.spec_from_file_location("commodity_factors", PATH)
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
@@ -361,9 +364,7 @@ def test_empty_and_mainless_inputs_exclude_cleanly():
 def test_weekly_selection_stops_before_unverified_history():
     from datetime import UTC, date, datetime
 
-    case = importlib.util.spec_from_file_location(
-        "weekly_selection", PATH.with_name("weekly_selection.py")
-    )
+    case = importlib.util.spec_from_file_location("weekly_selection", WEEKLY_PATH)
     weekly = importlib.util.module_from_spec(case)
     case.loader.exec_module(weekly)
     cutoff = datetime(2024, 4, 3, 8, tzinfo=UTC)
@@ -375,3 +376,71 @@ def test_weekly_selection_stops_before_unverified_history():
         weekly.decision_window([date(2024, 4, 2), cutoff.date()], cutoff.replace(day=2))
     with pytest.raises(ValueError, match="253 sessions"):
         weekly.decision_window([cutoff.date(), date(2024, 4, 8)], cutoff)
+
+
+def test_weekly_selection_requires_explicit_complete_candidate_scope(monkeypatch):
+    case = importlib.util.spec_from_file_location("weekly_selection", WEEKLY_PATH)
+    weekly = importlib.util.module_from_spec(case)
+    case.loader.exec_module(weekly)
+    monkeypatch.setattr(weekly, "decision_window", lambda calendar, as_of: ())
+    candidates = tuple(f"product-{i}" for i in range(10))
+    common = {"calendar": (), "as_of": None, "contract_products": {}}
+    with pytest.raises(ValueError, match="ten distinct"):
+        weekly.weekly_selection(**common, markets={}, products=candidates[:9])
+    with pytest.raises(ValueError, match="ten distinct"):
+        weekly.weekly_selection(**common, markets={}, products=candidates + candidates[:1])
+    with pytest.raises(ValueError, match="exactly the declared"):
+        weekly.weekly_selection(**common, markets={}, products=candidates)
+    with pytest.raises(ValueError, match="exactly matching"):
+        weekly.research_selection(**common, markets={}, products=candidates)
+
+
+def test_research_selection_with_no_market_history_excludes_all(monkeypatch):
+    from datetime import UTC, date, datetime
+
+    pytest.importorskip("joseph_alpha.multifactor")
+    pytest.importorskip("joseph_dal.ranked_futures")
+    case = importlib.util.spec_from_file_location("weekly_selection", WEEKLY_PATH)
+    weekly = importlib.util.module_from_spec(case)
+    case.loader.exec_module(weekly)
+    monkeypatch.setattr(weekly, "decision_window", lambda calendar, as_of: (date(2022, 3, 4),))
+    markets = {product: {} for product in weekly.PRODUCTS}
+    targets, evidence, excluded = weekly.research_selection(
+        calendar=(),
+        as_of=datetime(2022, 3, 4, tzinfo=UTC),
+        markets=markets,
+        contract_products={},
+        products=weekly.PRODUCTS,
+    )
+    assert targets == evidence == {}
+    assert excluded == dict.fromkeys(weekly.PRODUCTS, "warmup")
+
+
+def test_research_host_requires_admission_and_does_not_infer_decision():
+    from datetime import date, datetime
+    from zoneinfo import ZoneInfo
+
+    pytest.importorskip("joseph_alpha.strategy")
+    from joseph_pilot.strategies.commodity_multifactor import PRODUCTS
+    from joseph_pilot.strategies.commodity_multifactor.host import CommodityResearch
+
+    strategy = CommodityResearch(list(PRODUCTS))
+    strategy.plan([date(2022, 3, 4), date(2022, 3, 7)], [])
+    with pytest.raises(ValueError, match="admitted"):
+        strategy.demands(date(2022, 3, 4), date(2022, 3, 7))
+    strategy.bind_research_inputs(
+        coverage=frozenset(),
+        decoder=lambda row: row,
+        symbol_maps={"raw_to_canonical": {}, "canonical_to_raw": {}, "evidence": {}},
+    )
+
+    class ClockView:
+        verified_clock = "research-decision-clock"
+
+        def rows(self, capability):
+            return [{"day": "2022-03-04", "is_decision_day": None}]
+
+    with pytest.raises(ValueError, match="unknown"):
+        strategy.publish(
+            datetime(2022, 3, 4, 18, tzinfo=ZoneInfo("Asia/Shanghai")), ClockView(), strategy_id="x"
+        )
