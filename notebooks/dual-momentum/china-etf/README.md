@@ -4,6 +4,10 @@
 2015 simulation. It uses 181 observed closes for the 180-session return.
 The fourth fund had yet to list. Use the same local CNE data and archived
 distributions as 02. Lesson 01 never downloads data.
+Missing historical inputs stop the lesson. The separate local export diagnostic
+in `china_inputs.py` accepts only `local` mode and requires `PILOT_ETF_DAL_ROOT`,
+`PILOT_ETF_DAL_REVISION_ID` and the independently retained `ETF_RECEIPT_SHA256`.
+Use the native CNE cells in 02 or the provider cells in 03 for the main study.
 
 Run the same 2015–2024 experiment with 2014 warm-up in four ways.
 

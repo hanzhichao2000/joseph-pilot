@@ -1,6 +1,6 @@
 # Global Equities Momentum · 2015–2024
 
-All five saved lessons use Tiingo daily history. The initial month-end on
+All five lessons use Tiingo daily history. The initial month-end on
 31 December 2013 and the 2014 sessions supply the 12-month lookback.
 The simulation starts at USD 100,000 and charges 5 basis points per side.
 Read the [source notes](SOURCE.md) for the calendar and dividend assumptions.

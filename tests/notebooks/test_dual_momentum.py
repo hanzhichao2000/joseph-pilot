@@ -10,9 +10,10 @@ ROOT = Path("notebooks/dual-momentum")
 @pytest.mark.parametrize("case", ["gem", "china"])
 def test_lesson(case, monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT.resolve()))
+    import reference
+    import sample
     from compare import compare
-    from reference import run
-    from sample import dal_sample, fixture, validate
+    from dual_momentum_fixture import dal_sample, fixture, fixture_window, validate
 
     paths = sorted((ROOT / ("china-etf" if case == "china" else case)).glob("*.ipynb"))
     assert [p.name[:2] for p in paths] == ["01", "02", "03", "04", "05"]
@@ -24,7 +25,12 @@ def test_lesson(case, monkeypatch):
     raw = fixture(case)
     verified = dal_sample(case)
     compare(raw, verified, 1e-12)
-    book = run(verified, case)
+    assert not any(hasattr(sample, name) for name in ("fixture", "dal_sample", "write_sample"))
+    with pytest.raises(ValueError, match="trading calendar"):
+        reference.run(verified, case)
+    # Only this test supplies the generated calendar. Keep the actual signal and ledger.
+    monkeypatch.setattr(reference, "window", fixture_window)
+    book = reference.run(verified, case)
     assert book.signal.iloc[0] == pd.Timestamp("2020-12-31")
     assert book.symbol.iloc[0] == ("NYSE_ARCA.SPY" if case == "gem" else "SSE.512100")
     assert book.cash.min() >= 0 and book.dividend.sum() > 0
@@ -45,6 +51,7 @@ def test_lesson(case, monkeypatch):
 def test_gem_history_calendar_and_actions(monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT.resolve()))
     from gem_history import panel
+    from sample import window
     from symbol_identity import GEM_POOL
 
     days = pd.DatetimeIndex(["2014-12-31", "2015-01-02"])
@@ -61,6 +68,8 @@ def test_gem_history_calendar_and_actions(monkeypatch):
         for name in GEM_POOL
     }
     frame = panel(rows, rows, days)
+    sessions, first = window(frame, "gem")
+    assert sessions.equals(days) and first == 1
     assert frame.at[(days[-1], "NYSE_ARCA.SPY"), "dividend"] == 1
     with pytest.raises(ValueError, match="calendar"):
         panel({**rows, "NYSE_ARCA.SPY": rows["NYSE_ARCA.SPY"].iloc[:1]}, rows, days)

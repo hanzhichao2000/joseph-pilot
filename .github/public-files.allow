@@ -104,6 +104,7 @@ tests/notebooks/book-examples/test_chapter_12_put_spread.py
 tests/notebooks/book-examples/test_cn_etf_inputs.py
 tests/notebooks/book-examples/test_cn_etf_momentum_notebook.py
 tests/notebooks/book-examples/test_gem_notebook.py
+tests/notebooks/dual_momentum_fixture.py
 tests/notebooks/fixtures/gem_legacy_04.yaml
 tests/notebooks/test_commodity_multifactor.py
 tests/notebooks/test_dual_momentum.py

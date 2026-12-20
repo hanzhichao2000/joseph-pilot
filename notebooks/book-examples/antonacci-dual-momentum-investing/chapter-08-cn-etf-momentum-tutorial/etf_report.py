@@ -162,17 +162,14 @@ def plot_timing(lookback, review_every):
     return fig
 
 
-def plot_performance(portfolios, *, data_mode):
-    source = {"dal": "Historical data from Joseph DAL", "synthetic": "Generated test data"}[
-        data_mode
-    ]
+def plot_performance(portfolios):
     nav = pd.DataFrame({name: replay.nav for name, replay in portfolios.items()})
     declines = nav.apply(drawdown) * 100
     dates = pd.to_datetime(nav.index)
     fig, (top, bottom) = plt.subplots(2, 1, figsize=(10, 6), sharex=True, layout="constrained")
     nav.set_axis(dates).plot(
         ax=top,
-        title=f"{source} · Daily portfolio value after costs",
+        title="Historical data from Joseph DAL · Daily portfolio value after costs",
         ylabel="Initial capital = 1",
     )
     declines.set_axis(dates).plot(ax=bottom, legend=False, ylabel="Drawdown (%)")

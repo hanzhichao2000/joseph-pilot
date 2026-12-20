@@ -1,6 +1,5 @@
-"""Input modes for the China ETF teaching example."""
+"""Verified DAL inputs for the China ETF teaching example."""
 
-import hashlib
 import json
 import math
 import os
@@ -105,27 +104,6 @@ def read_revision(root, expected_id, lookback):
     }
 
 
-def fixture(lookback):
-    import pandas as pd
-
-    sessions = pd.bdate_range("2023-01-02", periods=680).strftime("%Y-%m-%d").tolist()
-    bars = {}
-    for j, symbol in enumerate(INSTRUMENTS):
-        bars[symbol] = {
-            day: [round((3 + j) * math.exp(0.09 * math.sin(i / 30 + j) + i * 0.0004), 6), 10000]
-            for i, day in enumerate(sessions)
-            if j < 3 or i >= 90
-        }
-    return {
-        "sessions": sessions,
-        "start": sessions[max(130, lookback + 1)],
-        "end": sessions[-1],
-        "bars": bars,
-        "dividends": [],
-        "splits": [],
-    }
-
-
 def export_source(config, lookback):
     exporter_python = os.environ.get("PILOT_ETF_EXPORT_PYTHON", sys.executable)
     exporter = Path(__file__).with_name("download_dal.py")
@@ -141,7 +119,9 @@ def export_source(config, lookback):
         return read_revision(root, revision_id, lookback), revision_id
 
 
-def load_input(lookback, *, mode):
+def load_input(lookback):
+    if os.environ.get("PILOT_ETF_DATA_MODE", "dal") != "dal":
+        raise ValueError("Only verified Joseph DAL data are supported. Unset PILOT_ETF_DATA_MODE.")
     if os.environ.get("PILOT_ETF_SNAPSHOT"):
         raise ValueError(
             "The notebook requires a verified Joseph DAL revision for historical data."
@@ -149,26 +129,18 @@ def load_input(lookback, *, mode):
     config = os.environ.get("PILOT_ETF_SOURCE_CONFIG")
     root = os.environ.get("PILOT_ETF_DAL_ROOT")
     expected_id = os.environ.get("PILOT_ETF_DAL_REVISION_ID")
-    if mode == "dal":
-        if config:
-            if root or expected_id:
-                raise ValueError("Choose either a DAL source configuration or a saved export.")
-            snapshot, expected_id = export_source(config, lookback)
-        elif root and expected_id:
-            snapshot = read_revision(root, expected_id, lookback)
-        else:
-            raise ValueError(
-                "Set PILOT_ETF_SOURCE_CONFIG to export from your data source, or set both "
-                "PILOT_ETF_DAL_ROOT and PILOT_ETF_DAL_REVISION_ID to replay a saved export."
-            )
-        return snapshot, f"verified Joseph DAL revision {expected_id}"
-    if mode != "synthetic":
-        raise ValueError("Choose the dal or synthetic data mode.")
-    if config or root or expected_id:
-        raise ValueError("Choose DAL mode when configuring a historical data source.")
-    snapshot = fixture(lookback)
-    digest = hashlib.sha256(json.dumps(snapshot, sort_keys=True).encode()).hexdigest()
-    return snapshot, f"synthetic demonstration · SHA-256 {digest}"
+    if config:
+        if root or expected_id:
+            raise ValueError("Choose either a DAL source configuration or a saved export.")
+        snapshot, expected_id = export_source(config, lookback)
+    elif root and expected_id:
+        snapshot = read_revision(root, expected_id, lookback)
+    else:
+        raise ValueError(
+            "Set PILOT_ETF_SOURCE_CONFIG to export from your data source, or set both "
+            "PILOT_ETF_DAL_ROOT and PILOT_ETF_DAL_REVISION_ID to replay a saved export."
+        )
+    return snapshot, f"verified Joseph DAL revision {expected_id}"
 
 
 def market_series(snapshot):
