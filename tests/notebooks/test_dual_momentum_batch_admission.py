@@ -31,16 +31,11 @@ def dual_momentum_batch(monkeypatch):
     return module
 
 
-@pytest.fixture(params=["gem"])
-def config(request):
-    # China's batch.yaml follows the unified Batch contract; only GEM still runs
-    # through the legacy cash admission checked here.
-    path = (
-        Path(__file__).resolve().parents[2]
-        / "notebooks/dual-momentum"
-        / ("china-etf" if request.param == "china" else request.param)
-        / "batch.yaml"
-    )
+@pytest.fixture
+def config():
+    # Preserve the retired, cash-shaped GEM declaration as the 04 builder's
+    # legacy regression input; the 05 YAML now uses registered Mini roles.
+    path = Path(__file__).parent / "fixtures/gem_legacy_04.yaml"
     return yaml.safe_load(path.read_text())
 
 
@@ -123,12 +118,13 @@ def test_gem_reference_checks_dates_before_data(
 def test_batch_refuses_retired_gem_configuration_before_loading_plugins(
     config, monkeypatch, tmp_path, capsys
 ):
-    from joseph_mini import batch_cli
+    from joseph_mini import batch, batch_cli
 
     def unexpected(*args, **kwargs):
         pytest.fail("retired configuration reached plugin loading or replay")
 
-    monkeypatch.setattr(batch_cli, "_load_plugins", unexpected)
+    loader = batch_cli if hasattr(batch_cli, "_load_plugins") else batch
+    monkeypatch.setattr(loader, "_load_plugins", unexpected)
     monkeypatch.setattr(batch_cli, "run_batch", unexpected)
     path = tmp_path / "batch.yaml"
     path.write_text(yaml.safe_dump(config))
@@ -195,3 +191,47 @@ def test_china_asset_selection_paths_match_with_ties_and_threshold(
     expected = {symbols[0]: 0.5, symbols[1]: 0.5}
     assert plans["test"][dates[1]] == expected
     assert namespace["plans"]["test"][dates[1]] == expected
+
+
+def test_gem_05_uses_registered_month_end_components_and_read_only_hurdle():
+    path = Path(__file__).resolve().parents[2] / "notebooks/dual-momentum/gem/batch.yaml"
+    config = yaml.safe_load(path.read_text())
+    assert config["decision_path"] == "composed" and config["mode"] == "event"
+    assert config["timezone"] == "America/New_York"
+    assert config["trading_gateway"]["klass"] == "joseph_trading_gw_bar.BarGateway"
+    assert config["dal"]["sources"]["daily_bars"] == ["tiingo"]
+    assert not (
+        {"cache_dir", "revisions", "expected_records", "replay_manifests"} & config["dal"].keys()
+    )
+    (factor,) = config["factors"]
+    assert factor["klass"] == "joseph_alpha.components.Momentum"
+    assert factor["inputs"] == ["adj_close"] and factor["sampling"] == "month_end"
+    assert factor["params"] == {"lookback": 12}
+    (signal,) = config["signal_generators"]
+    assert signal["klass"] == "joseph_alpha.signals.ReturnScore"
+    assert signal["factors"] == [factor["id"]]
+    tradeable = {"NYSE_ARCA.SPY", "NASDAQ.ACWX", "NYSE_ARCA.AGG"}
+    hurdle = "NYSE_ARCA.BIL"
+    assert {item["symbol"] for item in config["universe"]} == tradeable | {hurdle}
+    memory = config["dal"]["memory"]["providers"]
+    assert memory["tiingo"]["calendar"] == memory["exchange_calendars"]["calendar"] == "XNYS"
+    assert {item["symbol"] for item in memory["tiingo"]["mappings"]} == tradeable | {hurdle}
+    assert all(str(item["start"]) == "2013-12-31" for item in memory["tiingo"]["mappings"])
+    rotation, *benchmarks = config["strategies"]
+    assert rotation["klass"] == "joseph_alpha.gem.GEM"
+    assert rotation["params"]["gate"] == "us_gate"
+    assert rotation["params"]["roles"] == {
+        "us": "NYSE_ARCA.SPY",
+        "international": "NASDAQ.ACWX",
+        "bonds": "NYSE_ARCA.AGG",
+        "hurdle": hurdle,
+    }
+    assert rotation["auxiliary_signals"] == {signal["id"]: [hurdle]}
+    assert set(rotation["instruments"]) == tradeable
+    assert all(rule["schedule"]["at"] == "month_last_close" for rule in config["strategies"])
+    assert all("every_trading_days" not in rule["schedule"] for rule in config["strategies"])
+    assert all(hurdle not in rule["instruments"] for rule in config["strategies"])
+    assert all(rule["klass"] == "joseph_alpha.components.SelectAll" for rule in benchmarks)
+    assert all(
+        item["klass"] == "joseph_alpha.components.EqualWeight" for item in config["portfolios"]
+    )
