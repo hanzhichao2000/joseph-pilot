@@ -34,10 +34,10 @@ the five benchmarks through the installed Batch from the same
 [batch.yaml](batch.yaml) as 05 and reads the published accounts through
 `joseph_mini.notebook`. Both the ideal portfolio and the funded account use `evaluate_nav`.
 
-Open 02–03 for saved summaries, annual returns, unit NAV and drawdowns.
-Lessons 04–05 retain the safe configuration and completion summaries; run them
-with authorized inputs to see their performance tables and figures locally.
-Keep performance outputs private unless their redistribution is permitted.
+Open 02–05 for saved summaries, annual returns, unit NAV and drawdowns.
+Lessons 04–05 also retain a safe configuration and completion summary. The
+saved results reproduce the existing public example; check data rights before
+sharing results from a different input revision.
 Lessons 04 and 05 read the same frozen historical inputs through the
 installed Batch. Read the [sources and assumptions](SOURCE.md) first.
 
