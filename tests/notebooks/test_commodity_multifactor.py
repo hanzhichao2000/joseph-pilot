@@ -1,4 +1,6 @@
 import importlib.util
+import os
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -341,6 +343,7 @@ def test_commodity_batch_matches_hand_calculation(monkeypatch, tmp_path):
     weights, evidence, excluded = research_selection(**inputs)
     assert not excluded
     checks.compare_weights(frame, evidence, weights)
+    monkeypatch.setenv("PATH", str(Path(sys.executable).parent), prepend=os.pathsep)
     config = batch.load(prepare(tmp_path, frame, PATH.parent / "batch.yaml"))
     tables = read_account(batch.run(config, progress=False), "XSHG")
     assert len(checks.reconcile(frame, tables)) == 10
