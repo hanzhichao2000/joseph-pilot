@@ -35,6 +35,9 @@ the five benchmarks through the installed Batch from the same
 `joseph_mini.notebook`. Both the ideal portfolio and the funded account use `evaluate_nav`.
 
 Open 02–05 for saved summaries, annual returns, unit NAV and drawdowns.
+Lessons 04–05 also retain a safe configuration and completion summary. The
+saved results reproduce the existing public example; check data rights before
+sharing results from a different input revision.
 Lessons 04 and 05 read the same frozen historical inputs through the
 installed Batch. Read the [sources and assumptions](SOURCE.md) first.
 
@@ -181,7 +184,8 @@ declared rounding rule and adjust average cost. Source events can include
 warm-up days and dates when an account held no shares.
 
 The live progress bar counts completed account sessions. Set `progress=False`
-in `batch.run` to silence it. Only the final status remains in the saved lesson.
+in `batch.run` to silence it. The result reader checks calendar coverage, while
+the lessons show a concise account count without displaying private receipts.
 
 Mini binds these inputs in a private working copy, displays the full component
 paths with Rich, and runs the installed command in a fresh directory.

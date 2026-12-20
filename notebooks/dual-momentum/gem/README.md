@@ -51,7 +51,8 @@ may observe different revisions; per-decision equality is not established.
 Supply `JOSEPH_TIINGO_TOKEN` privately before starting the kernel (lessons
 01–03 read the same value as `TIINGO_TOKEN`). Disable
 autosave, open 04 or 05 from this folder and run all cells. Keep the results
-in memory and clear outputs before saving. The CLI requires an output
+in memory and clear market-derived outputs before saving. Lesson 05 retains only
+the data-free configuration display. The CLI requires an output
 directory, so it rejects this configuration.
 
 In [batch.yaml](batch.yaml), compare the four input symbols with the three

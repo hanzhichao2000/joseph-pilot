@@ -37,9 +37,15 @@ def test_dual_momentum_notebooks_save_executed_examples(market, monkeypatch):
         cells = json.loads(path.read_text())["cells"]
         code = [cell for cell in cells if cell["cell_type"] == "code"]
         outputs = [out for cell in code for out in cell["outputs"]]
-        if market == "gem" and path.name.startswith("05"):
-            assert len(code) == 5 and not outputs
-            assert all(cell["execution_count"] is None for cell in code)
+        if path.name.startswith("05"):
+            assert len(code) == 5
+            assert code[0]["execution_count"] == 1 and code[0]["outputs"]
+            if market == "gem":
+                assert all(not cell["outputs"] for cell in code[1:])
+            else:
+                assert [cell["execution_count"] for cell in code] == [1, 2, 3, 4, 5]
+                assert any("image/png" in out.get("data", {}) for out in outputs)
+            assert "redirect_stdout(StringIO())" in "".join(code[2]["source"])
             steps = (
                 "batch.show_config(",
                 "batch.run(",
@@ -65,13 +71,6 @@ def test_dual_momentum_notebooks_save_executed_examples(market, monkeypatch):
         saved = not (market == "gem" and path.name.startswith("04"))
         if saved:
             counts = list(range(1, len(code) + 1))
-            if market == "china" and path.name.startswith("04"):
-                # The Batch cell is deliberately cleared while earlier published outputs remain.
-                counts[4] = None
-                assert not code[4]["outputs"] and not code[4]["metadata"].get("execution")
-            if market == "china" and path.name.startswith("05"):
-                counts[2] = None
-                assert not code[2]["outputs"] and not code[2]["metadata"].get("execution")
             assert [cell["execution_count"] for cell in code] == counts, path
             assert all(out["output_type"] != "error" for out in outputs), path
             assert any("image/png" in out.get("data", {}) for out in outputs), path
@@ -111,6 +110,10 @@ def test_dual_momentum_notebooks_save_executed_examples(market, monkeypatch):
                 assert "TopK(" in source and "InverseVolatility(" in source
                 assert "rule.select(" in source and "portfolio.allocate(" in source
                 assert "revisions_root=frozen" in source
+                assert "redirect_stdout(StringIO())" in source
+                visible = json.dumps(outputs)
+                assert "Configuration" in visible and "session coverage checked" in visible
+                assert "joseph-batch-" not in visible
             assert "from joseph_mini.experimental.analytics import" in source
             assert "from joseph_mini import notebook as batch" in source
             assert all(
@@ -353,20 +356,22 @@ def test_china_batch_notebook_reads_unified_results():
     assert not absolute_path.search(config)
     assert "worktrees" not in config and "revisions" not in settings["dal"]
     outputs = [out for cell in code for out in cell["outputs"]]
-    assert [cell["execution_count"] for cell in code] == [1, 2, None, 4, 5]
-    assert not code[2]["outputs"] and not code[2]["metadata"].get("execution")
+    assert [cell["execution_count"] for cell in code] == [1, 2, 3, 4, 5]
     assert all(out["output_type"] != "error" for out in outputs)
-    assert any("image/png" in out.get("data", {}) for out in outputs)
-    tables = ["".join(o.get("data", {}).get("text/plain", [])) for o in outputs]
-    text = "\n".join(tables)
-    messages = "".join("".join(o.get("text", [])) for o in outputs)
-    visible = re.sub(r"\s+", "", messages + text)
+    text = json.dumps(outputs)
+    visible = re.sub(r"\s+", "", text)
     for group in ("factors", "signal_generators", "strategies", "portfolios"):
         assert all(item["klass"] in visible for item in settings[group])
     assert settings["trading_gateway"]["klass"] in visible
-    assert "adj_close" in visible
-    assert "trading_day_close" in visible
-    assert config.strip() not in messages and not absolute_path.search(messages)
+    assert "adj_close" in visible and "trading_day_close" in visible
+    assert "session coverage checked" in text and "Batch completed" in text
+    plain = "".join(
+        "".join(out.get("text", [])) + "".join(out.get("data", {}).get("text/plain", []))
+        for out in outputs
+    )
+    assert "joseph-batch-" not in text and not absolute_path.search(plain)
+    assert "Total return (%)" in text and "image/png" in text
+    tables = ["".join(out.get("data", {}).get("text/plain", [])) for out in outputs]
     assert all(key in text for key in ("Net P&L", "Sharpe", "Calmar", *INSTANCES))
     assert all(str(year) in text for year in range(2015, 2025))
     rows = [
@@ -375,16 +380,15 @@ def test_china_batch_notebook_reads_unified_results():
         for line in table.splitlines()
         if line.startswith("Total return (%)")
     ]
-    lesson = json.loads((CHINA / "04_joseph_full.ipynb").read_text())["cells"]
-    other = [
-        "".join(o.get("data", {}).get("text/plain", []))
-        for cell in lesson
-        if cell["cell_type"] == "code"
-        for o in cell["outputs"]
+    full = json.loads((CHINA / "04_joseph_full.ipynb").read_text())
+    full_tables = [
+        "".join(out.get("data", {}).get("text/plain", []))
+        for cell in full["cells"]
+        for out in cell.get("outputs", [])
     ]
     expected = [
         line.split()[3:]
-        for table in other
+        for table in full_tables
         for line in table.splitlines()
         if line.startswith("Total return (%)")
     ][-1]
