@@ -130,3 +130,7 @@ uv.lock
 
 notebooks/dual-momentum/symbol_admission.py
 tests/notebooks/test_notebook_imports.py
+notebooks/commodity-multifactor/china/05_joseph_batch.ipynb
+src/joseph_pilot/strategies/commodity_multifactor/SOURCE.md
+src/joseph_pilot/strategies/commodity_multifactor/__init__.py
+src/joseph_pilot/strategies/commodity_multifactor/host.py

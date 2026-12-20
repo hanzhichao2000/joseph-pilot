@@ -58,3 +58,45 @@ Only the main contract identifies a possible trade. A product with no qualifying
 far expiry has no carry score. An unverified roster, missing required quote
 or unavailable roll overlap stops the decision. This example does not fetch
 data, submit orders, simulate next-close fills or estimate performance.
+
+An explicitly verified candidate universe can be passed as `products=...`;
+the default remains the twelve products above. Supply at least ten distinct
+products and exactly matching market evidence. This interface still requires
+complete evidence for every candidate; it does not infer a historical universe
+or skip candidates with missing histories. In particular it does not yet run
+the 49-product historical study or provide a Batch execution adapter.
+
+`research_selection` accepts the same evidence and an explicit candidate scope,
+excluding candidates that lack history, a far leg, or a valid ranked-futures
+window. It returns physical-symbol target weights, decision evidence, and
+exclusion reasons; fewer than ten eligible products gives an empty target. The
+default `far_rule="strict"` uses the closest maturity and requires a valid bar;
+`far_rule="liquid"` chooses the closest qualifying maturity with a positive
+close and volume. Neither rule performs execution or produces returns.
+The returned physical symbols come from the same point-in-time near decisions
+used in the factors; a separate default selector must not silently remap them.
+
+The installed package also exposes `research_snapshot`, which returns the
+unweighted Alpha strategy snapshot and the same evidence and exclusions.
+`joseph_pilot.strategies.commodity_multifactor.host` registers a research
+strategy for a compatible Batch host. The host must first admit the calendar,
+research-day coverage and physical symbol mapping, and bind the registered
+decoder and verified inputs through `bind_research_inputs`. The strategy emits
+no update on non-decision sessions and stops when the next session or required
+source evidence is unknown. Standard portfolio composition and execution are
+the host's responsibility. A completed historical Batch run is still required
+before reporting returns, costs, positions, or paper comparisons.
+
+[05 · Joseph Batch](05_joseph_batch.ipynb) loads a locally supplied standard
+Batch YAML from `JOSEPH_BATCH_CONFIG` and the reporting calendar from
+`JOSEPH_BATCH_CALENDAR`. It runs the installed engine, then displays published
+account results, risk, positions, orders and the paper's reference metrics and
+holdings. The short execution diagnostic is not comparable to full-window paper
+metrics. Keep configuration bindings, data and run outputs in an authorized
+private location and clear notebook outputs before sharing. A compatible
+multi-product futures Batch host and verified data providers are prerequisites;
+the locked Pilot environment alone does not install all required Alpha, a
+compatible Mini host, or the research data providers. Install those components
+separately and bind authorized private data. Missing required inputs are
+rejected; inspect and explain rejected, partial and unfilled orders. The short
+diagnostic does not establish a full-window historical Batch run.
