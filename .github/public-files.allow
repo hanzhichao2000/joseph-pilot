@@ -134,3 +134,12 @@ notebooks/commodity-multifactor/china/05_joseph_batch.ipynb
 src/joseph_pilot/strategies/commodity_multifactor/SOURCE.md
 src/joseph_pilot/strategies/commodity_multifactor/__init__.py
 src/joseph_pilot/strategies/commodity_multifactor/host.py
+notebooks/commodity-multifactor/china/02_independent_replication.ipynb
+notebooks/commodity-multifactor/china/03_joseph_dal.ipynb
+notebooks/commodity-multifactor/china/04_joseph_full.ipynb
+notebooks/commodity-multifactor/china/batch.yaml
+notebooks/commodity-multifactor/china/checks.py
+notebooks/commodity-multifactor/china/display_case.py
+notebooks/commodity-multifactor/china/commodity_reference.py
+notebooks/commodity-multifactor/china/commodity_sample.py
+src/joseph_pilot_commodity_demo/__init__.py

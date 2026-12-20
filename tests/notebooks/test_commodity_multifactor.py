@@ -1,4 +1,6 @@
 import importlib.util
+import os
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -280,40 +282,74 @@ def test_basket_rejects_duplicate_variety(basket_snapshot):
         module.basket(frame, 5)
 
 
-def test_notebook_requires_inputs_and_calls_existing_functions(monkeypatch):
-    import sys
-    import types
+def test_saved_commodity_sequence():
+    import base64
 
     import nbformat
 
-    calls = []
-    factors = object()
-    bars, pairs = object(), object()
-    sessions = pd.to_datetime(["2024-01-05", "2024-01-12"])
-    stub = types.SimpleNamespace(
-        compute_factors=lambda b, p: calls.append(("compute", b, p)) or factors,
-        select_date=lambda f, d, k: calls.append(("select", f, d, k)) or ("selection", "excluded"),
-        weekly_decision_dates=module.weekly_decision_dates,
-    )
-    monkeypatch.chdir(PATH.parent)
-    monkeypatch.setitem(sys.modules, "factors", stub)
-    notebook = nbformat.read(PATH.parent / "01_strategy_idea.ipynb", as_version=4)
-    nbformat.validate(notebook)
-    cells = [cell for cell in notebook.cells if cell.cell_type == "code"]
-    assert len(cells) == 2
-    assert all(cell.execution_count is None and not cell.outputs for cell in cells)
-    namespace = {"display": lambda *items: calls.append(("display", *items))}
-    exec(cells[0].source, namespace)  # noqa: S102
-    with pytest.raises(RuntimeError, match="authorized, verified real inputs"):
-        exec(cells[1].source, namespace)  # noqa: S102
-    assert not calls
-    namespace.update(bars=bars, pairs=pairs, sessions=sessions)
-    exec(cells[1].source, namespace)  # noqa: S102
-    assert calls == [
-        ("compute", bars, pairs),
-        ("select", factors, sessions[0], 5),
-        ("display", "selection", "excluded"),
-    ]
+    notebooks = sorted(PATH.parent.glob("0*.ipynb"))
+    assert [p.name[:2] for p in notebooks] == ["01", "02", "03", "04", "05"]
+    for path in notebooks:
+        book = nbformat.read(path, as_version=4)
+        nbformat.validate(book)
+        assert len(book.cells) == 5 and "synthetic" in book.cells[0].source.lower()
+        code = [cell for cell in book.cells if cell.cell_type == "code"]
+        assert [cell.execution_count for cell in code] == [1, 2, 3]
+        assert all(cell.outputs for cell in code)
+        outputs = [out for cell in code for out in cell.outputs]
+        assert not any(out.output_type == "error" for out in outputs)
+        assert any("text/html" in out.get("data", {}) for out in outputs)
+        text = path.read_text()
+        assert all(key not in text for key in ("/tmp/", "joseph-batch-", "revision_id"))
+    assert "batch.run(" in code[0].source
+    assert "Matched pandas" in code[-1].outputs[-1].text
+    images = [o.data["image/png"] for o in outputs if "image/png" in o.get("data", {})]
+    assert len(images) == 1 and base64.b64decode(images[0]).startswith(b"\x89PNG\r\n\x1a\n")
+
+
+def test_hand_calculation_excludes_execution_day(monkeypatch):
+    monkeypatch.syspath_prepend(str(PATH.parent))
+    import commodity_reference as reference
+    from commodity_sample import CAPITAL, EXECUTION, bars
+
+    frame = bars()
+    values = reference.factors(frame)
+    weights = reference.targets(values).weight
+    legs = reference.settle(frame, weights)
+    assert len(values) == 12 and len(legs) == 10
+    assert (weights > 0).sum() == (weights < 0).sum() == 5
+    assert CAPITAL + legs.pnl.sum() == pytest.approx(999785)
+    assert legs.margin.sum() == pytest.approx(93444.11)
+    frame.loc[frame.day == EXECUTION, "close"] *= 2
+    assert_frame_equal(values, reference.factors(frame))
+
+
+def test_commodity_batch_matches_hand_calculation(monkeypatch, tmp_path):
+    pytest.importorskip("joseph_mini")
+    pytest.importorskip("joseph_alpha")
+    from joseph_mini import notebook as batch
+
+    from joseph_pilot.strategies.commodity_multifactor import research_selection
+    from joseph_pilot_commodity_demo import prepare
+
+    monkeypatch.syspath_prepend(str(PATH.parent))
+    import checks
+    from commodity_sample import bars
+    from display_case import read_account
+
+    frame = bars()
+    inputs = checks.inputs(frame)
+    checks.compare_history(frame, checks.windows(inputs))
+    weights, evidence, excluded = research_selection(**inputs)
+    assert not excluded
+    checks.compare_weights(frame, evidence, weights)
+    monkeypatch.setenv("PATH", str(Path(sys.executable).parent), prepend=os.pathsep)
+    config = batch.load(prepare(tmp_path, frame, PATH.parent / "batch.yaml"))
+    tables = read_account(batch.run(config, progress=False), "XSHG")
+    assert len(checks.reconcile(frame, tables)) == 10
+    tables["fills"].loc[0, "fill_price"] += 1.0
+    with pytest.raises(AssertionError):
+        checks.reconcile(frame, tables)
 
 
 def test_basket_rejects_duplicate_contract():

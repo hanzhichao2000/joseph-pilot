@@ -11,7 +11,7 @@ requires-python = ">=3.11"
 dependencies = [
     "pydantic-settings>=2.13.1",
     "joseph-api @ git+https://github.com/hanzhichao2000/joseph-api.git@10596353c07b4ec1813d3d3f4fb40db817553645",
-    "joseph-dal @ git+https://github.com/hanzhichao2000/joseph-dal.git@6965f0e766670b43e77b38d5797409412c7fc6e1",
+    "joseph-dal @ git+https://github.com/hanzhichao2000/joseph-dal.git@main",
     "pandas>=2.2",
     "pyarrow>=26.0.1",
 ]
@@ -33,11 +33,6 @@ joseph-pilot = "joseph_pilot.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-
-[tool.uv]
-override-dependencies = [
-    "joseph-dal @ git+https://github.com/hanzhichao2000/joseph-dal.git@6965f0e766670b43e77b38d5797409412c7fc6e1",
-]
 
 [tool.ruff]
 line-length = 100
