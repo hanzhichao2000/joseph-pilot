@@ -1,7 +1,13 @@
 # China ETF rotation
 
-[01 · Hand calculation](01_strategy_idea.ipynb) illustrates one decision on
-generated weekdays by default. Its prices and dates differ from the decade.
+[01 · Hand calculation](01_strategy_idea.ipynb) follows the first decision of the
+2015 simulation. It uses 181 observed closes for the 180-session return.
+The fourth fund had yet to list. Use the same local CNE data and archived
+distributions as 02. Lesson 01 never downloads data.
+Missing historical inputs stop the lesson. The separate local export diagnostic
+in `china_inputs.py` accepts only `local` mode and requires `PILOT_ETF_DAL_ROOT`,
+`PILOT_ETF_DAL_REVISION_ID` and the independently retained `ETF_RECEIPT_SHA256`.
+Use the native CNE cells in 02 or the provider cells in 03 for the main study.
 
 Run the same 2015–2024 experiment with 2014 warm-up in four ways.
 
@@ -9,8 +15,8 @@ Run the same 2015–2024 experiment with 2014 warm-up in four ways.
 |---|---|---|
 | [02 · Native replication](02_independent_replication.ipynb) | Direct CNE read and pandas | Factor ranking, target weights and account P&L |
 | [03 · Joseph DAL](03_joseph_dal.ipynb) | CNE plugin and pandas | Native vs. verified inputs, every signal and daily account |
-| [04 · Joseph Mini](04_joseph_full.ipynb) | Mini experimental analytics and cash settlement | Rank IC, ideal weights, trades and after-fee performance |
-| [05 · Joseph Batch](05_joseph_batch.ipynb) | Inspect [batch.yaml](batch.yaml) and run the installed CLI | Funded P&L for Top1, both Top2 strategies and benchmarks |
+| [04 · Joseph Mini](04_joseph_full.ipynb) | Mini experimental analytics and the installed Batch | Rank IC, ideal weights, trades and after-fee performance |
+| [05 · Joseph Batch](05_joseph_batch.ipynb) | Run the installed `joseph batch` from a clean kernel and read the unified results | Funded P&L for Top1, both Top2 strategies and the five benchmarks |
 
 Follow three questions in 02–04. In 05 examine only the final accounts.
 
@@ -22,41 +28,61 @@ Follow three questions in 02–04. In 05 examine only the final accounts.
    and the delay between dividend entitlement and payment?
 
 In 04, `joseph_mini.experimental.analytics` supplies `evaluate_factor`,
-`evaluate_portfolio`, `evaluate_equal_weight` and `evaluate_nav`. Mini's `run_cash_plans` settles all three strategies. `run_equal_weight` settles the funded benchmarks. Both the ideal portfolio and the funded account use `evaluate_nav`.
+`evaluate_portfolio`, `evaluate_equal_weight` and `evaluate_nav`. The lesson
+calls the Alpha components explicitly, then settles the three strategies and
+the five benchmarks through the installed Batch from the same
+[batch.yaml](batch.yaml) as 05 and reads the published accounts through
+`joseph_mini.notebook`. Both the ideal portfolio and the funded account use `evaluate_nav`.
 
-Open any of the four for saved summaries, annual returns, unit NAV and
-drawdowns. Read the [sources and assumptions](SOURCE.md) first.
+Open 02–05 for saved summaries, annual returns, unit NAV and drawdowns.
+Lessons 04 and 05 read the same frozen historical inputs through the
+installed Batch. Read the [sources and assumptions](SOURCE.md) first.
 
 ## Main strategies
 
 Top1, Top2 equal and Top2 inverse vol share the same three tests in 02–04.
-Their funded results appear alongside equal weight in both panels and in
-the annual table in 02–05. The benchmark includes all eligible funds.
+In 05 the upper panel and the annual table include all five benchmarks.
+The drawdown panel focuses on the three strategies. The equal-weight
+benchmark includes all eligible funds with a score.
 
-In [batch.yaml](batch.yaml), `universe` lists eligible symbols and their
-tie order. Each `strategies` entry references a portfolio and an independent
-account of the same name. `TopK` selects up to `k` funds strictly above `threshold`
-in decimal units. The factor lookbacks and review interval count exchange
-sessions. All accounts share one trend factor and review schedule so the
-equal-weight benchmark remains comparable. The risk window must fit within
-the momentum window.
+In [batch.yaml](batch.yaml), `universe` lists the eligible funds in their tie
+order. Factors, the score and full-universe strategies inherit that order; the
+four single-fund strategies explicitly narrow their instruments. Mini infers daily bar and portfolio
+snapshot subscriptions from the declared inputs. Each `klass` gives the full
+registered Python path. The shared `review` schedule starts at the last warm-up
+close and repeats every five trading days. A trading day can span several
+sessions. Only its final close triggers the review.
 
-To try Top3, append `- {id: Top3 equal, initial_capital: 100000}` under
-`accounts`. Append the following item under `strategies` and rerun 05.
+The `factors` compute the 180-session trend and the 60-session risk from
+daily bars, `signal_generators` turns the trend into one return per fund, and each
+of the three `strategies` entries selects up to `k` funds strictly above
+`threshold` in decimal units every five exchange sessions, then references its own
+portfolio and a separately funded account. The five benchmarks are configured the
+same way on the same signal: `Equal_weight` takes every fund with a score at each
+review, and each fund is held alone by a `SelectAll` strategy that
+publishes once at its first eligible review (`once_when_ready`) and never again.
+Both kinds leave the weights to EqualWeight. The accounts size whole shares
+(`lot_size: 1`), trade at the next close and pay 5 basis points per side.
+
+To try Top3, append `- {id: Top3_equal, initial_capital: 100000, lot_size: 1}`
+under `accounts`, `- {id: top3_equal, klass: joseph_alpha.components.EqualWeight, params: {gross: 1.0}}`
+under `portfolios`, and the following item under `strategies` after Top1. Rerun 05 and add `Top3_equal` to the plot if desired.
 The Python experiment in 04 keeps the original three strategies.
 
 ```yaml
-  - id: Top3 equal
-    klass: TopK
-    params: {factor: trend, k: 3, threshold: 0.0, rebalance_interval: 5}
-    portfolio: equal
-    accounts: [Top3 equal]
+  - id: Top3_equal
+    signals: [score]
+    schedule: *review
+    portfolio: top3_equal
+    accounts: [Top3_equal]
+    klass: joseph_alpha.components.TopK
+    params: {k: 3, threshold: 0.0}
 ```
 
 ## Reproduce the decade
 
-Follow the [base environment setup](../README.md). Use Python 3.12 and the
-reference kernel for 02, full kernel for 03–05. Install CNE and the calendar
+For 01–03 follow the [base environment setup](../README.md). Use Python 3.12 and the
+reference kernel for 01–02 and the full kernel for 03. For 04–05 use [Batch replay](#batch-replay). Install CNE and the calendar
 in both, and the matching authorized plugin in the full kernel.
 
 ```sh
@@ -110,8 +136,7 @@ publish_frames(cfg, frames, run_id="etf-decade", message="ETF instruments and XS
 PY
 ```
 
-Start Jupyter from the same shell. Set `download = True` in the first
-notebook you run only after confirming download, storage and display rights.
+Start Jupyter from the same shell. For a new lake, set `download = True` in 02 only after confirming download, storage and display rights.
 CNE backfills daily prices. The distribution pages are downloaded separately.
 The DAL plugin exports missing ranges from the populated lake into a verified local cache. Set `download = False` for
 subsequent notebooks and repeats. A partial status requires checking the
@@ -124,33 +149,70 @@ checking daily strategy and benchmark accounts. The input and weight tolerance i
 all absolute. Verify the same calendar, distributions and revisions before
 attributing a difference to the reader. A new download may change past data.
 
-## Optional short-window replay in 01
-
-Use a reviewed ETF bundle without unit changes. Set `PILOT_ETF_DAL_ROOT`,
-`PILOT_ETF_DAL_REVISION_ID` and `ETF_RECEIPT_SHA256` from the trusted
-revision, then select `mode = "local"`. Clear all three for generated runs.
-
-For an optional Mini replay on that same short window, use the full kernel
-from this folder with those variables set. Keep all results local.
-
-```python
-import sys
-from pathlib import Path
-sys.path[:0] = [str(Path.cwd().parent), str(Path.cwd().parents[2] / "src")]
-from china_inputs import lesson
-from compare import compare
-from reference import run
-from replay import run_full
-
-bars = lesson("local", dal=True)
-compare(run(bars, "china"), run_full(bars, "china"))
-```
-
-
 ## Batch replay
 
-Run 05 in the full kernel after installing the provider. The notebook
-passes the dual-momentum folder and Pilot source on the child process import path.
-The plugin reads input once for all accounts. The cash engine writes daily
-equity, cash, receivables and fees to a temporary `cash_daily.json`. Only
-aggregate reports and charts are saved in the notebook.
+Run 04 and 05 beside [batch.yaml](batch.yaml) in a clean kernel. Use compatible
+installed builds of `joseph-mini[ux]` with `joseph_mini.notebook`, Alpha with
+`SelectAll`, DAL and its `joseph-dal-cnequity` provider with `cnequity_daily`,
+the execution plugin and the bar gateway with configurable fee rounding.
+Install pandas, Matplotlib and exchange-calendars for reporting and the XSHG
+session check. The Pilot package is unnecessary.
+
+Set `CHINA_ETF_FROZEN_ROOT` to a protected directory with the verified
+`daily_bars/` and `trading_calendar/` revisions and their independently trusted
+records in `expected/daily_bars.json` and `expected/trading_calendar.json`.
+Use the CNE provider’s `publish_daily_revision` and `publish_calendar_revision`
+with the original raw data, listings, halts and archived distribution notices.
+Check distributions, conversions and rounding against independent inventories
+for every symbol, including explicit coverage for symbols with no events.
+Keep each trusted expected record separate from its revision and receipt. The assumed
+close time is a replay convention. The source does not establish historical
+receipt times.
+
+The `daily_bars` revision also supplies corporate actions. Both factors use
+`adj_close`. Starting at one, multiply the previous level by today's raw
+close times the conversion ratio divided by yesterday's raw close less
+today's cash distribution per share. Execution and valuation use raw closes.
+
+Check `daily.parquet` in each account for `corporate_actions`. A distribution
+creates a receivable on the ex-date. Payment moves it to cash and creates a
+`DIVIDEND` entry in `ledger.parquet`. Conversions change shares using the
+declared rounding rule and adjust average cost. Source events can include
+warm-up days and dates when an account held no shares.
+
+The live progress bar counts completed account sessions. Set `progress=False`
+in `batch.run` to silence it. Only the final status remains in the saved lesson.
+
+Mini binds these inputs in a private working copy, displays the full component
+paths with Rich, and runs the installed command in a fresh directory.
+
+```sh
+joseph batch --path-config batch.yaml --dir-output output
+```
+
+Keep the working directory, effective configuration and diagnostics private.
+The notebook uses the public Mini runner and imports the optional
+`performance` helper from `joseph_mini.experimental.performance` separately.
+The five code cells show the configuration, run the command, check the published
+accounts, compare performance and plot selected strategies. To reproduce a
+different comparison, edit the strategy or portfolio in YAML and rerun the cells.
+
+Results are read through `joseph_mini.batch_results.read_results`. Before display,
+Mini verifies configured strategy ownership and requires exactly one
+account record per valuation session, as well as complete daily instance tables.
+Run the independent case checks on the original eight-account configuration
+from the repository root. The output directory is available as `run.output`.
+
+```sh
+python tests/notebooks/test_dual_momentum_outputs.py /path/to/work/output /path/to/work/batch.yaml
+```
+
+Use the same installed environment for the command and the checker. The tests
+exercise missing records, account ownership, warm-up, review scheduling, late
+listing, suspended baskets, decision links, fills and package versions. They do
+not reconstruct missing data.
+
+The case checker verifies that each decision has a payload. It cannot recover
+the full input window, scores or ranks from that field. The host supplies 181
+warm-up sessions. The checker verifies those dates and the first decisions.
+Keep all inputs and the working directory outside Git.

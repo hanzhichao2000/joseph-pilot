@@ -11,10 +11,10 @@ The equal-weight comparator keeps a 120-session eligibility lookback and monthly
 unadjusted closes and proportional trading costs are simulation conventions. The neighboring
 [GEM notebook](../chapter-08-global-equities-momentum/gem.ipynb) describes the published model.
 
-Run the notebook in an installed Pilot environment with the `ux` extra. The default
-mode requests historical `etf_daily_inputs` from Joseph DAL using the local source
-configuration. To smoke-test the notebook offline, set
-`PILOT_ETF_DATA_MODE=synthetic` for generated data. Verified native closes drive
+Run the notebook in an installed Pilot environment with the `ux` extra. This lesson requires
+historical `etf_daily_inputs` from Joseph DAL. Supply either a source configuration
+or a saved export and its expected revision ID. Missing inputs stop the run.
+Verified native closes drive
 fills, verified total-return closes drive ranking, and verified CNY cash dividends drive
 cash accounting. Keep source bars and executed historical outputs outside the public repository.
 A fixed revision supports replay; point-in-time availability requires separate evidence.

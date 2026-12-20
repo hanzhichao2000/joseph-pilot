@@ -9,3 +9,11 @@ This teaching adaptation uses a 180-session ranking every five sessions.
 Select the first highest positive score in fund order, otherwise hold cash.
 See the [China example](../../../../notebooks/dual-momentum/china-etf/SOURCE.md)
 for eligibility, instruments and execution assumptions.
+
+The five Batch benchmarks use the standard Alpha `SelectAll` strategy with the
+score explicitly bound. It includes zero and negative scores, preserves the
+declared universe order, and leaves weights to EqualWeight. The equal-weight
+benchmark reviews every five sessions; each single-fund benchmark explicitly
+declares its one instrument and publishes once at its first eligible review.
+These are teaching choices for the lesson's five benchmarks, not published GEM
+parameters.

@@ -19,7 +19,7 @@ def test_local_mode_never_substitutes_generated_prices(inputs, monkeypatch, tmp_
     monkeypatch.delenv("ETF_RECEIPT_SHA256", raising=False)
     with pytest.raises(ValueError, match="three local"):
         inputs.lesson("local", dal=False)
-    with pytest.raises(ValueError, match="clear local"):
+    with pytest.raises(ValueError, match="Only local"):
         inputs.lesson("synthetic", dal=True)
     (tmp_path / "etf_daily_inputs.revision.json").write_text("{}")
     monkeypatch.setenv("ETF_RECEIPT_SHA256", "wrong")
@@ -27,6 +27,16 @@ def test_local_mode_never_substitutes_generated_prices(inputs, monkeypatch, tmp_
         inputs.independent(tmp_path)
     with pytest.raises(ValueError, match="digest"):
         inputs.verified(tmp_path)
+
+
+@pytest.mark.parametrize("dal", [True, False])
+def test_no_generated_lesson_without_local_settings(inputs, monkeypatch, dal):
+    for key in ("PILOT_ETF_DAL_ROOT", "PILOT_ETF_DAL_REVISION_ID", "ETF_RECEIPT_SHA256"):
+        monkeypatch.delenv(key, raising=False)
+    with pytest.raises(ValueError, match="Only local"):
+        inputs.lesson("synthetic", dal=dal)
+    with pytest.raises(ValueError, match="three local"):
+        inputs.lesson("local", dal=dal)
 
 
 def test_warmup_and_deferred_income(inputs):

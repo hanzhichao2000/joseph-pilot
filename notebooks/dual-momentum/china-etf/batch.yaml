@@ -1,13 +1,16 @@
+# Edit the rules here, then rerun lesson 05. The data stays outside Git.
+decision_path: composed
+mode: event
+timezone: Asia/Shanghai
 start: 2015-01-01
 end: 2024-12-31
 plugins:
-  - dual_momentum_batch
-
+  - joseph_dal_cnequity
 dal:
+  corporate_actions: {source: daily_bars}
   sources:
-    daily_bars: [cnequity]
-    trading_calendar: [exchange_calendars]
-    corporate_actions: [archived_notices]
+    daily_bars: [cnequity_daily]
+    trading_calendar: [cnequity_calendar]
 
 universe:
   - {symbol: SSE.510050, name: ChinaAMC SSE 50 ETF, index: SSE 50}
@@ -15,36 +18,101 @@ universe:
   - {symbol: SSE.510500, name: Southern CSI 500 ETF, index: CSI 500}
   - {symbol: SSE.512100, name: Southern CSI 1000 ETF, index: CSI 1000}
 
-factors:  # exchange sessions
-  - {id: trend, klass: Momentum, params: {lookback: 180}}
-  - {id: risk, klass: Volatility, params: {lookback: 60}}
+factors:
+  - id: trend
+    klass: joseph_alpha.components.Momentum
+    inputs: [adj_close]
+    params: {lookback: 180}
+  - id: risk
+    klass: joseph_alpha.components.Volatility
+    inputs: [adj_close]
+    params: {lookback: 60}
 
-portfolios:
-  - {id: equal, klass: EqualWeight}
-  - {id: inverse, klass: InverseVolatility, params: {factor: risk}}
-
-accounts:
-  - {id: Top1, initial_capital: 100000}
-  - {id: Top2 equal, initial_capital: 100000}
-  - {id: Top2 inverse vol, initial_capital: 100000}
+signal_generators:
+  - id: score
+    factors: [trend]
+    klass: joseph_alpha.signals.ReturnScore
+    params: {unit: ratio}
 
 strategies:
   - id: Top1
-    klass: TopK
-    params: {factor: trend, k: 1, threshold: 0.0, rebalance_interval: 5}
-    portfolio: equal
+    signals: [score]
+    schedule: &review {at: trading_day_close, every_trading_days: 5}
+    portfolio: top1_equal
     accounts: [Top1]
-  - id: Top2 equal
-    klass: TopK
-    params: {factor: trend, k: 2, threshold: 0.0, rebalance_interval: 5}
-    portfolio: equal
-    accounts: [Top2 equal]
-  - id: Top2 inverse vol
-    klass: TopK
-    params: {factor: trend, k: 2, threshold: 0.0, rebalance_interval: 5}
-    portfolio: inverse
-    accounts: [Top2 inverse vol]
+    klass: joseph_alpha.components.TopK
+    params: {k: 1, threshold: 0.0}
+  - id: Top2_equal
+    signals: [score]
+    schedule: *review
+    portfolio: top2_equal
+    accounts: [Top2_equal]
+    klass: joseph_alpha.components.TopK
+    params: {k: 2, threshold: 0.0}
+  - id: Top2_inverse_vol
+    signals: [score]
+    schedule: *review
+    portfolio: top2_inverse
+    accounts: [Top2_inverse_vol]
+    klass: joseph_alpha.components.TopK
+    params: {k: 2, threshold: 0.0}
+  # Benchmarks: equal weight reviews all scored funds; each fund is held alone from
+  # its first eligible review and never reviewed again.
+  - id: Equal_weight
+    signals: [score]
+    schedule: *review
+    portfolio: bench_equal
+    accounts: [Equal_weight]
+    klass: joseph_alpha.components.SelectAll
+  - id: SSE.510050
+    instruments: [SSE.510050]
+    signals: [score]
+    schedule: &first_eligible_review {at: trading_day_close, every_trading_days: 5, once_when_ready: true}
+    portfolio: bench_510050
+    accounts: [SSE.510050]
+    klass: joseph_alpha.components.SelectAll
+  - id: SSE.510300
+    instruments: [SSE.510300]
+    signals: [score]
+    schedule: *first_eligible_review
+    portfolio: bench_510300
+    accounts: [SSE.510300]
+    klass: joseph_alpha.components.SelectAll
+  - id: SSE.510500
+    instruments: [SSE.510500]
+    signals: [score]
+    schedule: *first_eligible_review
+    portfolio: bench_510500
+    accounts: [SSE.510500]
+    klass: joseph_alpha.components.SelectAll
+  - id: SSE.512100
+    instruments: [SSE.512100]
+    signals: [score]
+    schedule: *first_eligible_review
+    portfolio: bench_512100
+    accounts: [SSE.512100]
+    klass: joseph_alpha.components.SelectAll
+
+portfolios:
+  - {id: top1_equal, klass: joseph_alpha.components.EqualWeight, params: {gross: 1.0}}
+  - {id: top2_equal, klass: joseph_alpha.components.EqualWeight, params: {gross: 1.0}}
+  - {id: top2_inverse, klass: joseph_alpha.components.InverseVolatility, params: {gross: 1.0, factor: risk}}
+  - {id: bench_equal, klass: joseph_alpha.components.EqualWeight, params: {gross: 1.0}}
+  - {id: bench_510050, klass: joseph_alpha.components.EqualWeight, params: {gross: 1.0}}
+  - {id: bench_510300, klass: joseph_alpha.components.EqualWeight, params: {gross: 1.0}}
+  - {id: bench_510500, klass: joseph_alpha.components.EqualWeight, params: {gross: 1.0}}
+  - {id: bench_512100, klass: joseph_alpha.components.EqualWeight, params: {gross: 1.0}}
+
+accounts:
+  - {id: Top1, initial_capital: 100000, lot_size: 1}
+  - {id: Top2_equal, initial_capital: 100000, lot_size: 1}
+  - {id: Top2_inverse_vol, initial_capital: 100000, lot_size: 1}
+  - {id: Equal_weight, initial_capital: 100000, lot_size: 1}
+  - {id: SSE.510050, initial_capital: 100000, lot_size: 1}
+  - {id: SSE.510300, initial_capital: 100000, lot_size: 1}
+  - {id: SSE.510500, initial_capital: 100000, lot_size: 1}
+  - {id: SSE.512100, initial_capital: 100000, lot_size: 1}
 
 trading_gateway:
-  klass: CashBarGateway
-  params: {fill_timing: next_close, commission_bp: 5, slippage_bp: 0}
+  klass: joseph_trading_gw_bar.BarGateway
+  params: {participation: 1.0, commission_bp: 5, round_fees: false}

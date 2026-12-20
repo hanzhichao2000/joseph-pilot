@@ -58,7 +58,8 @@ def test_compute_factors_warmup_and_signs():
     assert last.loc["b", "long_mom"] < 0
 
 
-def test_basket_selection_missing_and_shuffle():
+@pytest.fixture
+def basket_snapshot():
     rows = [
         ("SHFE.cu2505", 8, 4, 3, -0.9),
         ("SHFE.al2505", 6, 3, 2, -0.4),
@@ -76,6 +77,11 @@ def test_basket_selection_missing_and_shuffle():
     frame = pd.DataFrame(
         rows, columns=["symbol", "long_mom", "short_mom", "carry", "skew"]
     ).set_index("symbol")
+    return frame
+
+
+def test_basket_selection_missing_and_shuffle(basket_snapshot):
+    frame = basket_snapshot
     result = module.basket(frame, 5)
     assert result.index[result.side == "LONG"].tolist() == [
         "SHFE.cu2505",
@@ -255,32 +261,56 @@ def test_select_date_rejects_duplicate_cross_section(column):
         module.select_date(frame, "2024-01-01", 1)
 
 
-def notebook_snapshot(monkeypatch):
-    import sys
-
-    import nbformat
-
-    monkeypatch.chdir(PATH.parent)
-    monkeypatch.setitem(sys.modules, "factors", module)
-    notebook = nbformat.read(PATH.parent / "01_strategy_idea.ipynb", as_version=4)
-    namespace = {}
-    exec(notebook.cells[3].source, namespace)  # noqa: S102
-    return namespace["snapshot"]
-
-
-def test_notebook_basket_excludes_infinite_factor(monkeypatch):
-    snapshot = notebook_snapshot(monkeypatch)
-    snapshot.loc["CZCE.MA2505", "carry"] = float("inf")
-    result = module.basket(snapshot, 5)
+def test_basket_excludes_infinite_factor(basket_snapshot):
+    frame = basket_snapshot.copy()
+    frame.loc["CZCE.MA2505", "carry"] = float("inf")
+    result = module.basket(frame, 5)
     assert "CZCE.MA2505" not in result.index
     assert (result.side == "LONG").sum() == (result.side == "SHORT").sum() == 5
 
 
-def test_notebook_basket_rejects_duplicate_variety(monkeypatch):
-    snapshot = notebook_snapshot(monkeypatch)
-    snapshot.loc["SHFE.cu2506"] = snapshot.loc["SHFE.cu2505"]
+def test_basket_rejects_duplicate_variety(basket_snapshot):
+    frame = basket_snapshot.copy()
+    frame["variety"] = frame.index.str.split(".").str[-1].str.rstrip("0123456789")
+    frame.loc["SHFE.cu2506"] = frame.loc["SHFE.cu2505"]
     with pytest.raises(ValueError, match="variety"):
-        module.basket(snapshot, 5)
+        module.basket(frame, 5)
+
+
+def test_notebook_requires_inputs_and_calls_existing_functions(monkeypatch):
+    import sys
+    import types
+
+    import nbformat
+
+    calls = []
+    factors = object()
+    bars, pairs = object(), object()
+    sessions = pd.to_datetime(["2024-01-05", "2024-01-12"])
+    stub = types.SimpleNamespace(
+        compute_factors=lambda b, p: calls.append(("compute", b, p)) or factors,
+        select_date=lambda f, d, k: calls.append(("select", f, d, k)) or ("selection", "excluded"),
+        weekly_decision_dates=module.weekly_decision_dates,
+    )
+    monkeypatch.chdir(PATH.parent)
+    monkeypatch.setitem(sys.modules, "factors", stub)
+    notebook = nbformat.read(PATH.parent / "01_strategy_idea.ipynb", as_version=4)
+    nbformat.validate(notebook)
+    cells = [cell for cell in notebook.cells if cell.cell_type == "code"]
+    assert len(cells) == 2
+    assert all(cell.execution_count is None and not cell.outputs for cell in cells)
+    namespace = {"display": lambda *items: calls.append(("display", *items))}
+    exec(cells[0].source, namespace)  # noqa: S102
+    with pytest.raises(RuntimeError, match="authorized, verified real inputs"):
+        exec(cells[1].source, namespace)  # noqa: S102
+    assert not calls
+    namespace.update(bars=bars, pairs=pairs, sessions=sessions)
+    exec(cells[1].source, namespace)  # noqa: S102
+    assert calls == [
+        ("compute", bars, pairs),
+        ("select", factors, sessions[0], 5),
+        ("display", "selection", "excluded"),
+    ]
 
 
 def test_basket_rejects_duplicate_contract():
@@ -326,3 +356,22 @@ def test_empty_and_mainless_inputs_exclude_cleanly():
     with pytest.raises(ValueError) as error:
         module.select_date(result, "2024-01-01", 1)
     assert error.value.exclusions.reason.tolist() == ["no eligible main"] * 2
+
+
+def test_weekly_selection_stops_before_unverified_history():
+    from datetime import UTC, date, datetime
+
+    case = importlib.util.spec_from_file_location(
+        "weekly_selection", PATH.with_name("weekly_selection.py")
+    )
+    weekly = importlib.util.module_from_spec(case)
+    case.loader.exec_module(weekly)
+    cutoff = datetime(2024, 4, 3, 8, tzinfo=UTC)
+    with pytest.raises(ValueError, match="offset-aware"):
+        weekly.decision_window([], cutoff.replace(tzinfo=None))
+    with pytest.raises(ValueError, match="following calendar"):
+        weekly.decision_window([cutoff.date()], cutoff)
+    with pytest.raises(ValueError, match="last of the week"):
+        weekly.decision_window([date(2024, 4, 2), cutoff.date()], cutoff.replace(day=2))
+    with pytest.raises(ValueError, match="253 sessions"):
+        weekly.decision_window([cutoff.date(), date(2024, 4, 8)], cutoff)

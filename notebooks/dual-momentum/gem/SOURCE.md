@@ -35,3 +35,8 @@ spendable earlier than the actual payment. Cash earns zero. GEM, monthly equal w
 individual holdings of SPY, ACWX and AGG use whole shares, immediate settlement, no taxes or slippage
 and no forced final sale. Retrospective prices and the assumed closing fills
 do not establish point-in-time availability or actual execution.
+
+Lesson 04 first computes teaching targets and analytics, then Batch independently
+calculates decisions using the same rules. The teaching targets are not passed
+to Batch and per-decision equality is not established. Its two live Tiingo reads
+may observe different revisions, so even matching rules do not ensure matching inputs.

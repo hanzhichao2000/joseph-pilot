@@ -25,12 +25,12 @@ A real-data run is pending registered DAL providers, verified CNE coverage, and 
 ## What the demonstration adds
 
 - Average ranks preserve the ordering of the published sum for a complete four-factor row.
-- Invented exposures represent one decision. Larger carry indicates stronger backwardation.
-  The futures symbols illustrate identity only. The example makes no listing or liquidity claim.
+- The notebook uses the existing factor functions without constructing a data snapshot.
+  Larger carry indicates stronger backwardation.
 - Exclude a product with an unavailable factor before ranking. Never replace an absent
   distant contract with a different maturity or zero. Equal exposures get average ranks.
   The symbol breaks final score ties for this exercise. Changing the basket size is a sensitivity check.
-- Stop before forming overlapping baskets. The notebook produces selections only.
+- Stop before forming overlapping baskets. The notebook does not produce selections without verified real inputs.
 
 ## Open questions for historical work
 
@@ -38,3 +38,15 @@ Freeze the sample, roll adjustment of the stitched main series, maturity and liq
 skewness estimator, holiday schedule, and fill and cost model before comparing results.
 A week-end signal followed by a trade at the next session close is a proposed simulation
 assumption. No original prices, figures, return series or reported performance are embedded.
+
+## Weekly component example
+
+The separate weekly example chooses the highest open interest among eligible
+contracts, breaking ties by symbol. At a switch it rescales earlier prices by
+the new contract's previous traded close divided by the old contract's previous
+traded close. The current close enters both momentum windows and the 252 simple
+returns used for sample skewness. The ranking step reverses raw skew once.
+Carry uses the two physical closes. Final ties follow current main-contract
+symbol order. Equal absolute weights share one unit of gross exposure.
+These are simulation assumptions. The unadjusted notebook remains a distinct
+illustration and cannot verify a series that switches contracts.

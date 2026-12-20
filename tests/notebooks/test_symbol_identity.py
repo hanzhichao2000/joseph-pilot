@@ -108,52 +108,15 @@ def test_china_notice_locations(tmp_path):
     assert len(paths) == 4
 
 
-def test_dataset_admission_before_calendar(monkeypatch):
-    import dual_momentum_batch as batch
-
-    monkeypatch.setattr(
-        batch.xc, "get_calendar", lambda *args, **kwargs: pytest.fail("calendar accessed")
-    )
-    monkeypatch.setattr(batch, "load_inputs", lambda *args: pytest.fail("provider accessed"))
-
-    def config(provider, symbols):
-        return {
-            "dal": {"sources": {"daily_bars": [provider]}},
-            "universe": [{"symbol": s} for s in symbols],
-        }
-
-    for provider, symbols, offending in [
-        ("cnequity", ["NYSE_ARCA.SPY"], "NYSE_ARCA.SPY"),
-        ("tiingo", ["SSE.510050"], "SSE.510050"),
-        ("tiingo", list(identity().GEM_POOL)[:-1], "NYSE_ARCA.AGG"),
+def test_dataset_universe_admission():
+    for symbols, pool, complete, offending in [
+        (["NYSE_ARCA.SPY"], identity().CHINA_POOL, False, "NYSE_ARCA.SPY"),
+        (["SSE.510050"], identity().GEM_POOL, True, "SSE.510050"),
+        (list(identity().GEM_POOL)[:-1], identity().GEM_POOL, True, "NYSE_ARCA.AGG"),
     ]:
         with pytest.raises(ValueError, match=re.escape(offending)):
-            batch.validate_cash_universe(config(provider, symbols))
-
-
-def test_china_subset_admitted(monkeypatch):
-    import dual_momentum_batch as batch
-
-    class Calendar:
-        def sessions_in_range(self, start, end):
-            import pandas as pd
-
-            return pd.DatetimeIndex([start])
-
-    monkeypatch.setattr(batch.xc, "get_calendar", lambda *args, **kwargs: Calendar())
-    config = {
-        "dal": {
-            "sources": {
-                "daily_bars": ["cnequity"],
-                "trading_calendar": ["exchange_calendars"],
-                "corporate_actions": ["archived_notices"],
-            }
-        },
-        "universe": [{"symbol": s} for s in list(identity().CHINA_POOL)[:2]],
-        "start": "2020-01-02",
-        "end": "2020-01-03",
-    }
-    assert batch.validate_cash_universe(config)
+            admission().validate_universe(symbols, pool=pool, complete=complete)
+    admission().validate_universe(list(identity().CHINA_POOL)[:2], pool=identity().CHINA_POOL)
 
 
 def test_china_history_accepts_native_listing(monkeypatch, tmp_path):
