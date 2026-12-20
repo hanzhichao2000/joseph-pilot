@@ -33,7 +33,7 @@ Label results as replication diagnostics, not evidence of strategy validity. See
 [notebook authoring guide](notebooks/book-examples/README.md) for runtime and reporting requirements.
 
 [Chinese commodity futures · Four-factor selection](notebooks/commodity-multifactor/china/01_strategy_idea.ipynb)
-uses a synthetic daily snapshot to illustrate weekly long and short selection.
+uses verified historical inputs supplied by the reader to select weekly long and short positions.
 
 ## Offline quickstart
 

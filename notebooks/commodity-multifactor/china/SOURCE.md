@@ -25,12 +25,12 @@ A real-data run is pending registered DAL providers, verified CNE coverage, and 
 ## What the demonstration adds
 
 - Average ranks preserve the ordering of the published sum for a complete four-factor row.
-- Invented exposures represent one decision. Larger carry indicates stronger backwardation.
-  The futures symbols illustrate identity only. The example makes no listing or liquidity claim.
+- The notebook uses the existing factor functions without constructing a data snapshot.
+  Larger carry indicates stronger backwardation.
 - Exclude a product with an unavailable factor before ranking. Never replace an absent
   distant contract with a different maturity or zero. Equal exposures get average ranks.
   The symbol breaks final score ties for this exercise. Changing the basket size is a sensitivity check.
-- Stop before forming overlapping baskets. The notebook produces selections only.
+- Stop before forming overlapping baskets. The notebook does not produce selections without verified real inputs.
 
 ## Open questions for historical work
 
