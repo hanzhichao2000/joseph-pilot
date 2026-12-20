@@ -1,40 +1,99 @@
+decision_path: composed
+mode: event
+timezone: America/New_York
 start: 2015-01-01
 end: 2024-12-31
-plugins:
-  - dual_momentum_batch
 
+plugins: [joseph_dal_tiingo]
 dal:
+  memory:
+    providers:
+      exchange_calendars: {calendar: XNYS}
+      tiingo:
+        calendar: XNYS
+        mappings:
+          - {symbol: NYSE_ARCA.SPY, ticker: SPY, start: 2013-12-31, end: 2024-12-31}
+          - {symbol: NASDAQ.ACWX, ticker: ACWX, start: 2013-12-31, end: 2024-12-31}
+          - {symbol: NYSE_ARCA.AGG, ticker: AGG, start: 2013-12-31, end: 2024-12-31}
+          - {symbol: NYSE_ARCA.BIL, ticker: BIL, start: 2013-12-31, end: 2024-12-31}
   sources:
     daily_bars: [tiingo]
     trading_calendar: [exchange_calendars]
-    corporate_actions: [tiingo]
 
+# BIL supplies the hurdle. Each strategy excludes it from trading.
 universe:
   - {symbol: NYSE_ARCA.SPY, name: SPDR S&P 500 ETF Trust, index: S&P 500}
   - {symbol: NASDAQ.ACWX, name: iShares MSCI ACWI ex U.S. ETF, index: MSCI ACWI ex USA}
   - {symbol: NYSE_ARCA.AGG, name: iShares Core U.S. Aggregate Bond ETF, index: Bloomberg US Aggregate Bond}
-  - {symbol: NYSE_ARCA.BIL, name: SPDR 1-3 Month T-Bill ETF, index: Bloomberg 1-3 Month US Treasury Bill}
+  - {symbol: NYSE_ARCA.BIL, name: SPDR Bloomberg 1-3 Month T-Bill ETF, index: Bloomberg 1-3 Month US Treasury Bill}
 
-factors:  # month ends
-  - {id: trend, klass: Momentum, params: {lookback: 12}}
-
-portfolios:
-  - {id: equal, klass: EqualWeight}
-
-accounts:
-  - {id: Rotation, initial_capital: 100000}
+factors:
+  - id: trend
+    klass: joseph_alpha.components.Momentum
+    inputs: [adj_close]
+    sampling: month_end
+    params: {lookback: 12}
+signal_generators:
+  - id: score
+    factors: [trend]
+    klass: joseph_alpha.signals.ReturnScore
+    params: {unit: ratio}
 
 strategies:
   - id: Rotation
-    klass: GEM
+    klass: joseph_alpha.gem.GEM
+    instruments: [NYSE_ARCA.SPY, NASDAQ.ACWX, NYSE_ARCA.AGG]
+    signals: [score]
+    auxiliary_signals: {score: [NYSE_ARCA.BIL]}
+    schedule: &monthly {at: month_last_close}
     params:
       factor: trend
-      gate: us_gate
       rebalance_interval: 1
+      gate: us_gate
       roles: {us: NYSE_ARCA.SPY, international: NASDAQ.ACWX, bonds: NYSE_ARCA.AGG, hurdle: NYSE_ARCA.BIL}
-    portfolio: equal
+    portfolio: rotation
     accounts: [Rotation]
+  - id: Equal_weight
+    klass: joseph_alpha.components.SelectAll
+    instruments: [NYSE_ARCA.SPY, NASDAQ.ACWX, NYSE_ARCA.AGG]
+    signals: [score]
+    schedule: *monthly
+    portfolio: equal_weight
+    accounts: [Equal_weight]
+  - id: SPY
+    klass: joseph_alpha.components.SelectAll
+    instruments: [NYSE_ARCA.SPY]
+    signals: [score]
+    schedule: &first_month {at: month_last_close, once_when_ready: true}
+    portfolio: spy
+    accounts: [SPY]
+  - id: ACWX
+    klass: joseph_alpha.components.SelectAll
+    instruments: [NASDAQ.ACWX]
+    signals: [score]
+    schedule: *first_month
+    portfolio: acwx
+    accounts: [ACWX]
+  - id: AGG
+    klass: joseph_alpha.components.SelectAll
+    instruments: [NYSE_ARCA.AGG]
+    signals: [score]
+    schedule: *first_month
+    portfolio: agg
+    accounts: [AGG]
 
+portfolios:
+  - {id: rotation, klass: joseph_alpha.components.EqualWeight, params: {gross: 1.0}}
+  - {id: equal_weight, klass: joseph_alpha.components.EqualWeight, params: {gross: 1.0}}
+  - {id: spy, klass: joseph_alpha.components.EqualWeight, params: {gross: 1.0}}
+  - {id: acwx, klass: joseph_alpha.components.EqualWeight, params: {gross: 1.0}}
+  - {id: agg, klass: joseph_alpha.components.EqualWeight, params: {gross: 1.0}}
+accounts:
+  - {id: Rotation, initial_capital: 100000, lot_size: 1}
+  - {id: Equal_weight, initial_capital: 100000, lot_size: 1}
+  - {id: SPY, initial_capital: 100000, lot_size: 1}
+  - {id: ACWX, initial_capital: 100000, lot_size: 1}
+  - {id: AGG, initial_capital: 100000, lot_size: 1}
 trading_gateway:
-  klass: CashBarGateway
-  params: {fill_timing: next_close, commission_bp: 5, slippage_bp: 0}
+  klass: joseph_trading_gw_bar.BarGateway
+  params: {participation: 1.0, commission_bp: 5, round_fees: false}

@@ -11,7 +11,7 @@ requires-python = ">=3.11"
 dependencies = [
     "pydantic-settings>=2.13.1",
     "joseph-api @ git+https://github.com/hanzhichao2000/joseph-api.git@10596353c07b4ec1813d3d3f4fb40db817553645",
-    "joseph-dal @ git+https://github.com/hanzhichao2000/joseph-dal.git@a421345df571ad2b59f6040df27d8b5fca8f5ef8",
+    "joseph-dal @ git+https://github.com/hanzhichao2000/joseph-dal.git@473bd0baae4fbc16f3270a8d93bede1c8a54eddb",
     "pandas>=2.2",
     "pyarrow>=26.0.1",
 ]
@@ -39,5 +39,5 @@ files = ["src/joseph_pilot"]
 testpaths = ["tests"]
 
 [[tool.mypy.overrides]]
-module = ["pandas", "pandas.*", "pyarrow", "pyarrow.*"]
+module = ["joseph_alpha", "joseph_alpha.*", "pandas", "pandas.*", "pyarrow", "pyarrow.*"]
 ignore_missing_imports = true

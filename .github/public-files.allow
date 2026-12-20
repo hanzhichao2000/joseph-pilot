@@ -43,6 +43,7 @@ notebooks/commodity-multifactor/china/01_strategy_idea.ipynb
 notebooks/commodity-multifactor/china/README.md
 notebooks/commodity-multifactor/china/SOURCE.md
 notebooks/commodity-multifactor/china/factors.py
+notebooks/commodity-multifactor/china/weekly_selection.py
 notebooks/dual-momentum/README.md
 notebooks/dual-momentum/benchmarks.py
 notebooks/dual-momentum/china-etf/01_strategy_idea.ipynb
@@ -57,7 +58,6 @@ notebooks/dual-momentum/china_history.py
 notebooks/dual-momentum/china_inputs.py
 notebooks/dual-momentum/compare.py
 notebooks/dual-momentum/daily_inputs.py
-notebooks/dual-momentum/dual_momentum_batch.py
 notebooks/dual-momentum/gem/01_strategy_idea.ipynb
 notebooks/dual-momentum/gem/02_independent_replication.ipynb
 notebooks/dual-momentum/gem/03_joseph_dal.ipynb
@@ -69,7 +69,6 @@ notebooks/dual-momentum/gem/batch.yaml
 notebooks/dual-momentum/gem_history.py
 notebooks/dual-momentum/metrics.py
 notebooks/dual-momentum/reference.py
-notebooks/dual-momentum/replay.py
 notebooks/dual-momentum/report.py
 notebooks/dual-momentum/sample.py
 notebooks/dual-momentum/symbol_identity.py
@@ -104,12 +103,14 @@ tests/notebooks/book-examples/test_chapter_12_put_spread.py
 tests/notebooks/book-examples/test_cn_etf_inputs.py
 tests/notebooks/book-examples/test_cn_etf_momentum_notebook.py
 tests/notebooks/book-examples/test_gem_notebook.py
+tests/notebooks/dual_momentum_fixture.py
 tests/notebooks/test_commodity_multifactor.py
 tests/notebooks/test_dual_momentum.py
 tests/notebooks/test_dual_momentum_batch_admission.py
 tests/notebooks/test_dual_momentum_china.py
 tests/notebooks/test_dual_momentum_outputs.py
 tests/notebooks/test_symbol_identity.py
+tests/test_china_select_all.py
 tests/test_futures_stat_arb.py
 tests/test_futures_stat_arb_future_model.py
 tests/test_futures_stat_arb_model.py

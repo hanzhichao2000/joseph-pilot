@@ -17,17 +17,17 @@ components where the contracts match.
 
 ## Let the reader reproduce the data
 
-- Use a verified Joseph DAL revision for historical notebook data. Treat an offline synthetic
-  fixture as a separate teaching mode. If an input revision is missing or verification fails,
-  stop the historical run rather than falling back to a local archive or fixture.
+- Use real historical inputs. Stop if coverage or verification fails. Never substitute
+  generated market data. For memory-only sources such as the GEM Tiingo example, use
+  the in-memory reader and check coverage against the exchange calendar. Keep prices,
+  responses and restricted outputs out of files, including temporary files.
 - Introduce the instruments, their exchange and role, the benchmark, the start and end
   dates, and the lookback or warm-up needed before trading.
-- Include copyable Joseph DAL acquisition commands or a runnable export script. State the
+- For stored sources, include Joseph DAL acquisition commands or an export script. State the
   required provider and access, capability, symbols, date range including warm-up, output
   directory, and how to pass the resulting revision to the notebook. If the source is
-  permissioned, explain how an authorized reader obtains access and provide an offline
-  teaching mode where practical.
-- Verify the revision ID and file digests through DAL before use. Show actual coverage and
+  permissioned, explain how an authorized reader obtains access and how to supply it securely.
+- For stored sources, verify the revision ID and file digests through DAL before use. Show actual coverage and
   explain the calendar, raw and adjusted prices, corporate actions and any missing
   observations. Keep credentials, restricted source data and restricted outputs out of Git.
 

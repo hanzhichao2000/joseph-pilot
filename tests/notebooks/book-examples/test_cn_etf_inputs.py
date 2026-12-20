@@ -66,12 +66,21 @@ def test_rejects_actions_without_native_bar(inputs, snapshot, action):
 
 
 def test_historical_mode_requires_dal_and_does_not_fall_back(inputs, monkeypatch):
+    monkeypatch.delenv("PILOT_ETF_DATA_MODE", raising=False)
     monkeypatch.delenv("PILOT_ETF_DAL_ROOT", raising=False)
     monkeypatch.delenv("PILOT_ETF_DAL_REVISION_ID", raising=False)
     monkeypatch.delenv("PILOT_ETF_SNAPSHOT", raising=False)
     monkeypatch.delenv("PILOT_ETF_SOURCE_CONFIG", raising=False)
     with pytest.raises(ValueError, match="Set PILOT_ETF_SOURCE_CONFIG"):
-        inputs.load_input(180, mode="dal")
+        inputs.load_input(180)
     monkeypatch.setenv("PILOT_ETF_SNAPSHOT", "legacy.json")
     with pytest.raises(ValueError, match="requires a verified Joseph DAL revision"):
-        inputs.load_input(180, mode="synthetic")
+        inputs.load_input(180)
+
+
+def test_retired_mode_never_starts_an_export(inputs, monkeypatch):
+    monkeypatch.setenv("PILOT_ETF_DATA_MODE", "synthetic")
+    monkeypatch.setenv("PILOT_ETF_SOURCE_CONFIG", "unused")
+    monkeypatch.setattr(inputs, "export_source", lambda *_: pytest.fail("started export"))
+    with pytest.raises(ValueError, match="Only verified Joseph DAL"):
+        inputs.load_input(180)

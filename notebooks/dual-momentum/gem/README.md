@@ -1,6 +1,6 @@
 # Global Equities Momentum · 2015–2024
 
-All five saved lessons use Tiingo daily history. The initial month-end on
+All five lessons use Tiingo daily history. The initial month-end on
 31 December 2013 and the 2014 sessions supply the 12-month lookback.
 The simulation starts at USD 100,000 and charges 5 basis points per side.
 Read the [source notes](SOURCE.md) for the calendar and dividend assumptions.
@@ -10,13 +10,13 @@ Read the [source notes](SOURCE.md) for the calendar and dividend assumptions.
 | [01 · Strategy idea](01_strategy_idea.ipynb) | When do bonds replace the leading equity? | reference |
 | [02 · Independent replication](02_independent_replication.ipynb) | Does GEM beat monthly equal weighting after costs? | reference |
 | [03 · Joseph DAL](03_joseph_dal.ipynb) | Does the plugin reproduce the native daily accounts? | full |
-| [04 · Joseph Mini](04_joseph_full.ipynb) | What do Mini analytics and cash settlement report? | full |
-| [05 · Joseph Batch](05_joseph_batch.ipynb) | Inspect [batch.yaml](batch.yaml) and run the installed CLI | full |
+| [04 · Joseph Mini](04_joseph_full.ipynb) | What do Mini analytics and the in-memory Batch report? | batch |
+| [05 · Joseph Batch](05_joseph_batch.ipynb) | How does [Batch](batch.yaml) compare five accounts in memory? | batch |
 
 ## Reproduce
 
 Follow the [shared setup](../README.md) through kernel registration.
-Install the calendar in both environments and the matching DAL plugin in
+For lessons 01–03, install the calendar in both environments and the matching DAL plugin in
 the full environment. Run from the Pilot root.
 
 ```sh
@@ -27,7 +27,7 @@ uv pip install --python .venv-guided/bin/python 'exchange-calendars==4.13.4' \
 
 Start Jupyter with an authorized `TIINGO_TOKEN` supplied privately in the
 environment. Never paste it into a notebook. Restart the selected kernel
-and run all cells. Each lesson makes four requests. Only 03 adds four native
+and run all cells. Each of lessons 01–03 makes four requests. Only 03 adds four native
 requests for independent checks. These requests use memory
 only. Errors or incomplete coverage stop the run. Later vendor revisions
 can change the results.
@@ -40,16 +40,27 @@ copy and keep the same 2015–2024 evaluation dates.
 
 ## Batch replay
 
-Run 05 in the full kernel after installing the provider. The notebook
-passes the dual-momentum folder and Pilot source on the child process import path.
-The plugin reads input once for all accounts. The cash engine writes daily
-equity, cash, receivables and fees to a temporary `cash_daily.json`. Only
-aggregate reports and charts are saved in the notebook.
+Use a separate kernel for 04 and 05. They need Mini with in-memory Batch and the UX
+extra, Alpha with `joseph_alpha.gem.GEM`, DAL with its Tiingo memory extra,
+and the bar gateway with unrounded fees. The older provider pin above is
+for 03. Lesson 04 calls the Alpha components explicitly and then runs the
+same in-memory Batch entry as 05. Batch calculates its own decisions from the
+configured rules, independently of the teaching targets. The two Tiingo reads
+may observe different revisions; per-decision equality is not established.
 
-The [configuration](batch.yaml) lists tradable symbols and the hurdle in
-`universe`. The GEM strategy assigns four distinct symbols under `params.roles`.
-Rotation binds its own account with `accounts: [Rotation]` and uses the `equal` portfolio. The momentum
-lookback and review interval both count months. The default
-`us_gate` compares US equities to the hurdle. To test a different rule in
-05, change `gate` to `winner_gate` to compare the leading equity to the hurdle.
-Only one fund is held at a time. The research lessons keep their original rule.
+Supply `JOSEPH_TIINGO_TOKEN` privately before starting the kernel (lessons
+01–03 read the same value as `TIINGO_TOKEN`). Disable
+autosave, open 04 or 05 from this folder and run all cells. Keep the results
+in memory and clear outputs before saving. The CLI requires an output
+directory, so it rejects this configuration.
+
+In [batch.yaml](batch.yaml), compare the four input symbols with the three
+tradable funds. BIL supplies the hurdle only. At the last New York close
+each month, SPY must beat BIL on 12-month adjusted returns. If it does,
+hold the stronger of SPY and ACWX. Otherwise hold AGG. Equal weight reviews
+monthly and the single-fund accounts invest once.
+
+The model uses the next session’s raw close for fills and credits dividends
+on the ex-date. It assumes closing prices are available at session close.
+Actual receipt and payment times can differ. Changes to vendor history can
+change the results.

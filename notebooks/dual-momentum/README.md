@@ -1,21 +1,22 @@
 # Guided ETF research
 
 Start with [GEM](gem/README.md) or try the [China adaptation](china-etf/README.md).
-GEM uses authorized live requests for historical US ETF data. China 01
-uses generated weekdays by default. China 02–05 use historical exchange sessions.
-Open the saved results without credentials. Review the market-specific setup
-before executing code.
+GEM uses authorized live requests for historical US ETF data. China 01–05
+use historical exchange sessions and locally verified inputs.
+Open [China 05](china-etf/05_joseph_batch.ipynb) to inspect saved results.
+[GEM 05](gem/05_joseph_batch.ipynb) keeps results in memory. Review the
+market-specific setup before executing code.
 
 ## Pilot teaching standard
 
-Use five standalone, executed notebooks per strategy. Lead with the trading
+Use five standalone notebooks per strategy. Lead with the trading
 idea in 01. Draw the choice, information cutoff and earliest fill. Use a
 handwritten or third-party implementation throughout 02. In 03 change only
 data access to Joseph DAL and check both inputs and daily account results
 against the native reader. In 04 use Joseph components for data, strategy,
-analytics and settlement. Keep independent comparisons in tests. In 05 read the
-YAML, run the installed `joseph batch` command and interpret only funded
-profit and loss. Compare 04 and 05 on every date outside the lessons.
+analytics and an independent Batch account run. Keep independent comparisons in tests. In 05 read the
+YAML, run the installed Batch engine and interpret only funded
+profit and loss. Compare results only when inputs and assumptions are aligned; no per-decision equality is established here.
 
 ### Three research questions in 01–04
 
@@ -52,14 +53,13 @@ China starts with three ETFs and adds the fourth after a complete lookback.
 |---|---|---|---|
 | 02 | Direct CNE or Tiingo | pandas | pandas |
 | 03 | Joseph DAL | pandas | Same cash ledger and metrics as 02 |
-| 04 | Joseph DAL | Alpha factors, selection and weights, Mini analytics | Mini cash settlement and analytics |
-| 05 | Joseph DAL | Same strategy via a Pilot cash plugin | Joseph Batch and funded reports only |
+| 04 | Joseph DAL | Alpha factors, selection and weights, Mini analytics | Installed Batch settlement and Mini analytics |
+| 05 | Joseph DAL | Registered Alpha components | Joseph Batch and funded reports only |
 
 Pilot supplies calendar alignment and strategy-specific rules. Alpha produces the investment targets. In both 04 lessons,
 `joseph_mini.experimental.analytics` evaluates cross-sectional ranks, applies
 closing weights to subsequent returns and measures both NAV paths.
-The [adapter](replay.py) formats cash sessions and settlements. Mini receives
-decisions based on the prior close. Only retrospective scoring sees future returns.
+Both 04 lessons then run the installed Batch entry used by 05. Batch calculates its own decisions from the configured rules; it does not receive the teaching targets, and their equality is not established. Only retrospective scoring sees future returns.
 
 ## Standalone reference boundary
 
@@ -78,8 +78,8 @@ Stop if any are missing. Never substitute sample data for a failed request.
 
 Use Python 3.12, Git and uv on Linux or macOS. Keep this entire Pilot checkout
 including `src`. Run from its root in a fresh directory. Environment names are
-local. Do not install the Pilot distribution alongside Mini because their DAL
-pins differ. GEM imports its signal rule from this checkout. The commands below use the matching named-account interface and daily plugins.
+local. The setup below is for 01–03. Use the separate 04–05 environment below
+for the current component pins.
 
 ```sh
 MINI_F2_SHA="77389cbc5b5e476346e0c33abcf7606c5a5b713c"
@@ -95,69 +95,59 @@ uv pip check --python .venv-guided/bin/python
 .venv-guided/bin/jupyter lab notebooks/dual-momentum
 ```
 
+For 04 and 05, create a separate environment from the Pilot lock and install
+these matching component revisions. The Pilot package is optional for these
+lessons; the components do not import it. Use the appropriate provider or both.
+The first sync is controlled by Pilot’s `uv.lock`. The subsequent install can
+change that resolved graph: its direct Git revisions are pinned, but its
+transitive dependencies (including the calendar lower bound) are not locked by
+Pilot. Record the final resolved package versions for a replay; this procedure
+alone does not reproduce an identical complete environment.
+
+```sh
+UV_PROJECT_ENVIRONMENT=.venv-batch uv sync --locked --extra ux
+uv pip install --python .venv-batch/bin/python \
+  'joseph-mini[ux] @ git+https://github.com/hanzhichao2000/joseph-mini.git@4400e69e26b260131a6fcc46a78d991e35f6a9e2' \
+  'joseph-alpha @ git+https://github.com/hanzhichao2000/joseph-alpha.git@926621605bda9580587f67b8836c59179bec35eb' \
+  'joseph-dal-cnequity @ git+https://github.com/hanzhichao2000/joseph-dal.git@473bd0baae4fbc16f3270a8d93bede1c8a54eddb#subdirectory=providers/cnequity' \
+  'joseph-dal-tiingo @ git+https://github.com/hanzhichao2000/joseph-dal.git@473bd0baae4fbc16f3270a8d93bede1c8a54eddb#subdirectory=providers/tiingo' \
+  'joseph-trading-gw @ git+https://github.com/hanzhichao2000/joseph-trading-gw.git@4e40fd3f9a0c07a9f083536402fc09d89a906391' \
+  'joseph-trading-gw-bar @ git+https://github.com/hanzhichao2000/joseph-trading-gw.git@4e40fd3f9a0c07a9f083536402fc09d89a906391#subdirectory=plugins/bar' \
+  'exchange-calendars>=4.13.4'
+uv pip check --python .venv-batch/bin/python
+.venv-batch/bin/python -m ipykernel install --prefix="$PWD/.venv-guided" --name batch
+```
+
 Before starting Jupyter, complete the [GEM setup](gem/README.md) or the
 [China setup](china-etf/README.md).
 
-Open a strategy folder, select **reference** for 01 and 02, **full** for 03
-through 05. Restart Kernel and Run All separately in each notebook. Start kernels
+Open a strategy folder, select **reference** for 01 and 02 and **full** for 03.
+Select **batch** for 04 and 05. Restart Kernel and Run All separately in each notebook. Start kernels
 in the notebook's directory.
-Save each lesson after a fresh Run All. Publish only authorized summaries,
+Clear Tiingo outputs before saving. Publish only authorized summaries,
 annual returns, unit NAV and drawdown charts. Keep raw observations, individual
 fills and credentials outside Git. Record the Git commit and parameters for
 each replay. Verify the landed Mini pin and its DAL dependency before a replay.
 
 ## How 05 assembles the account
 
-Run only trusted configurations. Mini loads Alpha's components and discovers
-the installed cash gateway automatically. Only `dual_momentum_batch` belongs in
-`plugins` for these lessons. It registers GEM and prepares daily inputs.
-Each strategy references a weighting rule in `portfolios` and binds one separate,
-equally funded account using `strategies[].accounts: [account_id]`. The account ID labels the report.
-The gateway quotes net orders. Mini sizes whole units, settles cash and
-writes daily results to `cash_daily.json`. Inspect `cash_run.json` for
-account assignments, benchmark names and effective gateway settings.
+Inspect the full component paths and price fields in each configuration.
+The momentum factor reads adjusted closes. Orders use the next session’s
+raw close. Check distributions and fund conversions separately from the
+factor series. Each strategy and benchmark has its own funded account.
 
-The 05 configuration previews show the current YAML. The charts and funded
-results still come from an earlier run.
-The previous setup pinned Mini `e15cc409f104b94d2241633a6503b838f42afd86`
-and Alpha `bed5fd7066f91945086028399c376669581c7fb3`; the precise versions
-behind the saved historical charts are not recorded. These results have not
-been rerun on real daily data with the new configuration. For a fresh comparison
-rerun 04 and 05 with the same authorized inputs and compare every daily account.
+[China 05](china-etf/README.md) runs the installed CLI on frozen local
+CNE revisions and reads the new output directory. [GEM 05](gem/README.md)
+uses the same engine in process. Tiingo bars and results stay in memory.
+Both stop on missing required inputs. Neither requires a Pilot strategy
+plugin. The two 04 lessons call the Alpha components explicitly for teaching,
+then independently run the same Batch entry and read its published accounts.
 
-The guided daily builder supplies Mini's mandatory offline pre-gateway admission
-check. China accepts a nonempty subset of its listed funds; GEM requires its
-complete four-fund dataset. Both require the source combination shown in their
-YAML, dates within 2015-01-01 through 2024-12-31 inclusive, and at least one
-exchange session in the requested range (XSHG for China, XNYS for GEM). The
-builder checks again. Admission does not guarantee data availability or
-completeness; later data loading can still reject the run. A custom daily builder
-must provide its own synchronous `validate_cash_universe(config)` and return
-`True` only after checking every symbol against its own offline dataset catalog;
-migrate it before upgrading Mini.
-
-Run the admission integration tests in the guided environment; the flag makes
-missing guided dependencies a failure rather than a skip:
+Run the admission checks in the guided environment.
 
 ```sh
-JOSEPH_GUIDED_TESTS=1 PYTHONPATH=src .venv-guided/bin/python -m pytest -q tests/notebooks/test_dual_momentum_batch_admission.py
+JOSEPH_GUIDED_TESTS=1 PYTHONPATH=src python -m pytest -q tests/notebooks/test_dual_momentum_batch_admission.py
 ```
-
-If a Mini upgrade or adapter migration fails validation, stop the run and restore
-the previously verified Mini and adapter versions together with their original
-configuration. The prior path does not provide Mini-enforced admission. No
-specific rollback release has yet been established; do not automatically fall back.
-
-Each lesson supports the source combination shown in its YAML. The DAL
-plugin supplies daily bars. Pilot uses exchange calendars and checks
-corporate actions against the configured source. China uses local notices
-and GEM receives actions with the Tiingo bars. Index names describe ETF
-exposure. All trades use the listed ETF symbols.
-
-To test friction, set `trading_gateway.params.commission_bp` to
-zero or change `slippage_bp` and rerun 05. The Fees column shows commissions.
-Slippage changes the execution price and therefore account P&L.
-The only supported timing here is the next session's close.
 
 ## Adapt the lesson
 

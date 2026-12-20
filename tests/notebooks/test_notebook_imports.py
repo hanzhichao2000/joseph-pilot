@@ -90,7 +90,7 @@ def test_notebooks_have_no_undefined_names():
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-@pytest.mark.parametrize("name", ["02_independent_replication", "03_joseph_dal", "04_joseph_full"])
+@pytest.mark.parametrize("name", ["02_independent_replication", "03_joseph_dal"])
 def test_china_download_cell(name, tmp_path, monkeypatch):
     import io
     import urllib.request
@@ -172,13 +172,12 @@ def test_reference_notebook_local_modules_without_joseph():
     assert result.returncode == 0, f"{sorted(modules)}: {result.stderr}"
 
 
-@pytest.mark.parametrize("name", ["03_joseph_dal", "04_joseph_full", "batch"])
-def test_provider_boundary(name, tmp_path, monkeypatch):
+def test_provider_boundary(tmp_path, monkeypatch):
+    name = "03_joseph_dal"
     import types
     from datetime import date
 
     import china_history
-    import dual_momentum_batch as batch
     import pandas as pd
 
     calls = []
@@ -202,28 +201,25 @@ def test_provider_boundary(name, tmp_path, monkeypatch):
     )
     monkeypatch.setattr(china_history, "history", history)
     monkeypatch.setenv("ETF_EVENTS", str(tmp_path))
-    if name == "batch":
-        batch.load_inputs("cnequity")
-    else:
-        notebook = json.loads((ROOT / "china-etf" / f"{name}.ipynb").read_text())
-        cell = next(
-            "".join(c["source"])
-            for c in notebook["cells"]
-            if "provider.daily(" in "".join(c.get("source", []))
-        )
-        from china_history import SYMBOLS
+    notebook = json.loads((ROOT / "china-etf" / f"{name}.ipynb").read_text())
+    cell = next(
+        "".join(c["source"])
+        for c in notebook["cells"]
+        if "provider.daily(" in "".join(c.get("source", []))
+    )
+    from china_history import SYMBOLS
 
-        exec(  # noqa: S102
-            compile(cell, name, "exec"),
-            {
-                "SYMBOLS": SYMBOLS,
-                "events": tmp_path,
-                "cne": "cne",
-                "sys": sys,
-                "pd": pd,
-                "history": history,
-            },
-        )
+    exec(  # noqa: S102
+        compile(cell, name, "exec"),
+        {
+            "SYMBOLS": SYMBOLS,
+            "events": tmp_path,
+            "cne": "cne",
+            "sys": sys,
+            "pd": pd,
+            "history": history,
+        },
+    )
     assert calls[0]["symbols"] == symbols
     excluded = calls[0]["excluded"]
     assert ("510500.SH", date(2015, 4, 13)) in excluded

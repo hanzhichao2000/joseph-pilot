@@ -145,22 +145,13 @@ def load(*, dal):
 
 
 def check_mode(mode):
+    if mode != "local":
+        raise ValueError("Only local exports are supported. Use 02 or 03 for CNE.")
     keys = ("PILOT_ETF_DAL_ROOT", "PILOT_ETF_DAL_REVISION_ID", "ETF_RECEIPT_SHA256")
-    if mode == "local":
-        if not all(os.environ.get(key) for key in keys):
-            raise ValueError("Set the three local input variables in china-etf/README.md.")
-        return
-    if mode != "synthetic" or any(key in os.environ for key in keys):
-        raise ValueError("Select local mode or clear local settings for the synthetic lesson.")
-    print("Synthetic weekdays only")
+    if not all(os.environ.get(key) for key in keys):
+        raise ValueError("Set the three local input variables in china-etf/README.md.")
 
 
 def lesson(mode, *, dal):
-    from sample import dal_sample, fixture
-
     check_mode(mode)
-    if mode == "cne":
-        raise ValueError("Use the explicit native and plugin cells in 02 and 03.")
-    if mode == "local":
-        return load(dal=dal)
-    return dal_sample("china") if dal else fixture("china")
+    return load(dal=dal)
