@@ -1,0 +1,72 @@
+plugins:
+- joseph_pilot.strategies.commodity_multifactor.host
+- joseph_pilot_commodity_demo
+start: '2022-03-04'
+end: '2022-03-07'
+portfolios:
+- id: combined
+  klass: joseph_alpha.components.EqualWeight
+  params:
+    gross: 1.0
+accounts:
+- id: main
+  initial_capital: 1000000
+strategies:
+- id: four_factor
+  klass: joseph_pilot.strategies.commodity_multifactor.host.CommodityResearch
+  portfolio: combined
+  accounts:
+  - main
+  params:
+    products:
+    - CZCE.MA
+    - CZCE.TA
+    - DCE.i
+    - DCE.m
+    - DCE.p
+    - DCE.y
+    - SHFE.ag
+    - SHFE.al
+    - SHFE.au
+    - SHFE.cu
+    - SHFE.rb
+    - SHFE.zn
+    far_rule: strict
+trading_gateway:
+  klass: NaiveBarGateway
+  params:
+    participation: 1.0
+    commission_bp: 0
+    slippage_bp: 0
+    post_close_time: '15:00'
+dal:
+  sources:
+    research-futures-day:
+    - synthetic_research_day
+    research-decision-clock:
+    - synthetic_research_clock
+    contract-day:
+    - synthetic_contract_day
+    futures_bars:
+    - synthetic_futures_bars
+    trading_calendar:
+    - synthetic_calendar
+    execution-costs:
+    - synthetic_costs
+    contract-authority:
+    - synthetic_authority
+  revisions:
+    research-futures-day:
+    - revisions/synthetic_research_day
+    research-decision-clock:
+    - revisions/synthetic_research_clock
+    contract-day:
+    - revisions/synthetic_contract_day
+    futures_bars:
+    - revisions/synthetic_futures_bars
+    trading_calendar:
+    - revisions/synthetic_calendar
+    execution-costs:
+    - revisions/synthetic_costs
+    contract-authority:
+    - revisions/synthetic_authority

@@ -20,33 +20,29 @@ Published parameters: Rank the daily commodity cross-section by long and short m
 | Minimum 10 valid varieties | working assumption — not verified against the paper |
 | Exclude varieties missing a far month | working assumption — not verified against the paper |
 
-A real-data run is pending registered DAL providers, verified CNE coverage, and Mini next-close futures timing.
+## Reproducible teaching case
 
-## What the demonstration adds
+The notebooks use synthetic quotes, synthetic contract specifications and
+the XSHG session calendar as a teaching convention. Contract labels are examples.
+The 253 closes through Friday 4 March 2022 exclude the execution session.
+The contract with greater open interest remains the same throughout, so
+the unadjusted pandas series and the DAL ratio series coincide here. This
+does not test historical rolls or establish the original index methodology.
 
-- Average ranks preserve the ordering of the published sum for a complete four-factor row.
-- The notebook uses the existing factor functions without constructing a data snapshot.
-  Larger carry indicates stronger backwardation.
-- Exclude a product with an unavailable factor before ranking. Never replace an absent
-  distant contract with a different maturity or zero. Equal exposures get average ranks.
-  The symbol breaks final score ties for this exercise. Changing the basket size is a sensitivity check.
-- Stop before forming overlapping baskets. The notebook does not produce selections without verified real inputs.
+Carry is near close divided by far close minus one. Rank sample skewness
+in reverse once. Average tied ranks, then sort the mean of the four ranks
+descending, keeping contract code order on ties. A complete row has four
+ranks, so averaging preserves the order of the published rank sum.
 
-## Open questions for historical work
+The example starts with 1,000,000. Each selected leg gets a signed weight
+of 10%. Divide the target notional by Friday close times multiplier and
+truncate toward zero. Friday's observations are available at 17:00 Shanghai
+time. Submit at 18:00 and fill at the next session close with sufficient
+volume, no fees and no slippage. Settlement P&L equals signed lots times
+multiplier times the change from execution close to settlement. The synthetic
+multiplier is 10 and the margin rate is 10%. Positions stay open.
 
-Freeze the sample, roll adjustment of the stitched main series, maturity and liquidity tests, factor windows,
-skewness estimator, holiday schedule, and fill and cost model before comparing results.
-A week-end signal followed by a trade at the next session close is a proposed simulation
-assumption. No original prices, figures, return series or reported performance are embedded.
-
-## Weekly component example
-
-The separate weekly example chooses the highest open interest among eligible
-contracts, breaking ties by symbol. At a switch it rescales earlier prices by
-the new contract's previous traded close divided by the old contract's previous
-traded close. The current close enters both momentum windows and the 252 simple
-returns used for sample skewness. The ranking step reverses raw skew once.
-Carry uses the two physical closes. Final ties follow current main-contract
-symbol order. Equal absolute weights share one unit of gross exposure.
-These are simulation assumptions. The unadjusted notebook remains a distinct
-illustration and cannot verify a series that switches contracts.
+The synthetic adapter publishes separate local revisions for the calendar,
+clock, observations, contracts, bars, zero costs and contract lineage. The
+lineage binds this fixture only. Do not infer real listing coverage, market
+availability or trading performance from this exercise.

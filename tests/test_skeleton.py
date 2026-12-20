@@ -229,7 +229,7 @@ def test_ci_uses_isolated_python_environment():
         "python3 -I .github/check_public.py",
         'python3 -c "import sys; assert sys.version_info >= (3, 11), sys.version"',
         "uv lock --check",
-        "uv sync --locked --no-editable --extra dev --extra ux --extra research",
+        "uv sync --locked --no-editable --extra dev --extra ux --extra research --extra batch",
         ".venv/bin/pre-commit run --all-files",
         ".venv/bin/pre-commit run --hook-stage pre-push --all-files",
         ".venv/bin/ruff check src tests tools",

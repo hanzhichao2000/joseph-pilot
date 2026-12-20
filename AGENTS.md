@@ -13,7 +13,7 @@ a non-editable install from the lock.
 ```sh
 dev_env="$(mktemp -d)"
 uv lock --check
-UV_PROJECT_ENVIRONMENT="$dev_env" uv sync --locked --extra dev --extra ux --extra research
+UV_PROJECT_ENVIRONMENT="$dev_env" uv sync --locked --extra dev --extra ux --extra research --extra batch
 "$dev_env/bin/ruff" check src tests tools
 "$dev_env/bin/ruff" format --check src tests tools
 "$dev_env/bin/mypy"
