@@ -43,6 +43,7 @@ notebooks/commodity-multifactor/china/01_strategy_idea.ipynb
 notebooks/commodity-multifactor/china/README.md
 notebooks/commodity-multifactor/china/SOURCE.md
 notebooks/commodity-multifactor/china/factors.py
+notebooks/commodity-multifactor/china/weekly_selection.py
 notebooks/dual-momentum/README.md
 notebooks/dual-momentum/benchmarks.py
 notebooks/dual-momentum/china-etf/01_strategy_idea.ipynb

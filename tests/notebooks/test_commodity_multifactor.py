@@ -356,3 +356,22 @@ def test_empty_and_mainless_inputs_exclude_cleanly():
     with pytest.raises(ValueError) as error:
         module.select_date(result, "2024-01-01", 1)
     assert error.value.exclusions.reason.tolist() == ["no eligible main"] * 2
+
+
+def test_weekly_selection_stops_before_unverified_history():
+    from datetime import UTC, date, datetime
+
+    case = importlib.util.spec_from_file_location(
+        "weekly_selection", PATH.with_name("weekly_selection.py")
+    )
+    weekly = importlib.util.module_from_spec(case)
+    case.loader.exec_module(weekly)
+    cutoff = datetime(2024, 4, 3, 8, tzinfo=UTC)
+    with pytest.raises(ValueError, match="offset-aware"):
+        weekly.decision_window([], cutoff.replace(tzinfo=None))
+    with pytest.raises(ValueError, match="following calendar"):
+        weekly.decision_window([cutoff.date()], cutoff)
+    with pytest.raises(ValueError, match="last of the week"):
+        weekly.decision_window([date(2024, 4, 2), cutoff.date()], cutoff.replace(day=2))
+    with pytest.raises(ValueError, match="253 sessions"):
+        weekly.decision_window([cutoff.date(), date(2024, 4, 8)], cutoff)

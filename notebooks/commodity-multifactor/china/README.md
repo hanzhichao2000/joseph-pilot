@@ -25,3 +25,36 @@ returns remain unverified.
 From the Pilot repository root, run `uv sync --locked --extra ux` and select the
 project Python kernel. The focused checks are
 `.venv/bin/pytest tests/notebooks/test_commodity_multifactor.py -q`.
+
+## One weekly research decision
+
+[weekly_selection.py](weekly_selection.py) uses the installed DAL and Alpha
+components. It requires a DAL build supporting `open_interest_min_days`
+and an Alpha build exposing `joseph_alpha.multifactor`. The base notebook
+environment alone does not provide these optional components.
+
+Supply a verified common trading calendar of ordered local dates, known at
+the decision time, including the next actual session. Only the 253 sessions
+ending on the decision day contribute observations. For each of the twelve
+products in `PRODUCTS`, supply a date-to-`joseph_dal.ranked_futures.MarketDay`
+mapping with a complete roster and physical quotes, including reported amount,
+volume, open interest and offset-aware availability. Supply one dated
+`ContractMapping` per session covering all products. Verify these sources,
+units, permissions and clocks independently before calling the example.
+
+```python
+from weekly_selection import weekly_selection
+
+portfolio, evidence = weekly_selection(
+    calendar=sessions, as_of=decision_time, markets=markets,
+    contract_products=contract_products,
+)
+```
+
+`portfolio.targets` contains five positive and five negative logical weights
+under one gross budget. For each target, `evidence[target.asset]` contains
+the linked price window with physical main contract and the original far bar.
+Only the main contract identifies a possible trade. A product with no qualifying
+far expiry has no carry score. An unverified roster, missing required quote
+or unavailable roll overlap stops the decision. This example does not fetch
+data, submit orders, simulate next-close fills or estimate performance.

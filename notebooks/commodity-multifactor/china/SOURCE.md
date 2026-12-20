@@ -38,3 +38,15 @@ Freeze the sample, roll adjustment of the stitched main series, maturity and liq
 skewness estimator, holiday schedule, and fill and cost model before comparing results.
 A week-end signal followed by a trade at the next session close is a proposed simulation
 assumption. No original prices, figures, return series or reported performance are embedded.
+
+## Weekly component example
+
+The separate weekly example chooses the highest open interest among eligible
+contracts, breaking ties by symbol. At a switch it rescales earlier prices by
+the new contract's previous traded close divided by the old contract's previous
+traded close. The current close enters both momentum windows and the 252 simple
+returns used for sample skewness. The ranking step reverses raw skew once.
+Carry uses the two physical closes. Final ties follow current main-contract
+symbol order. Equal absolute weights share one unit of gross exposure.
+These are simulation assumptions. The unadjusted notebook remains a distinct
+illustration and cannot verify a series that switches contracts.
