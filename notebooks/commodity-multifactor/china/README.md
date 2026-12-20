@@ -93,10 +93,18 @@ Batch YAML from `JOSEPH_BATCH_CONFIG` and the reporting calendar from
 account results, risk, positions, orders and the paper's reference metrics and
 holdings. The short execution diagnostic is not comparable to full-window paper
 metrics. Keep configuration bindings, data and run outputs in an authorized
-private location and clear notebook outputs before sharing. A compatible
-multi-product futures Batch host and verified data providers are prerequisites;
-the locked Pilot environment alone does not install all required Alpha, a
-compatible Mini host, or the research data providers. Install those components
-separately and bind authorized private data. Missing required inputs are
-rejected; inspect and explain rejected, partial and unfilled orders. The short
-diagnostic does not establish a full-window historical Batch run.
+private location and clear notebook outputs before sharing. From the Pilot root,
+run `uv sync --locked --extra batch`, then select that environment's Python
+kernel and ensure its `joseph` command is on the kernel's PATH. The optional
+extra supplies the compatible Mini and Alpha components, reporting calendar,
+plotting and notebook kernel dependencies. The base dependency set is unchanged;
+its DAL pin is updated to the compatible version.
+It does not install a data provider or supply data. Install an independently
+verified provider separately and bind authorized private data. Mini declares a
+moving DAL reference, so Pilot's uv override resolves it to Pilot's fixed DAL
+commit, including the built-in futures filter. The override applies to this
+repository's uv lock, not wheel metadata; installing the wheel's `batch` extra
+with another resolver can fail on the conflicting DAL references. Missing
+required inputs are rejected; inspect and explain rejected, partial and unfilled
+orders. The short diagnostic does not establish a full-window historical Batch
+run.
