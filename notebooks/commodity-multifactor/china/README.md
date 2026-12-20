@@ -97,14 +97,12 @@ private location and clear notebook outputs before sharing. From the Pilot root,
 run `uv sync --locked --extra batch`, then select that environment's Python
 kernel and ensure its `joseph` command is on the kernel's PATH. The optional
 extra supplies the compatible Mini and Alpha components, reporting calendar,
-plotting and notebook kernel dependencies. The base dependency set is unchanged;
-its DAL pin is updated to the compatible version.
-It does not install a data provider or supply data. Install an independently
-verified provider separately and bind authorized private data. Mini declares a
-moving DAL reference, so Pilot's uv override resolves it to Pilot's fixed DAL
-commit, including the built-in futures filter. The override applies to this
-repository's uv lock, not wheel metadata; installing the wheel's `batch` extra
-with another resolver can fail on the conflicting DAL references. Missing
+plotting and notebook kernel dependencies. It does not install a data provider
+or supply data. Install an independently verified provider separately and bind
+authorized private data. Pilot and Mini both declare DAL from `main`; the uv
+lock records the exact resolved DAL commit and `uv sync --locked` preserves it.
+Installing a wheel with pip resolves DAL `main` independently of the uv lock,
+so it does not by itself reproduce the locked environment. Missing
 required inputs are rejected; inspect and explain rejected, partial and unfilled
 orders. The short diagnostic does not establish a full-window historical Batch
 run.
