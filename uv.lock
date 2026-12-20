@@ -16,6 +16,9 @@ resolution-markers = [
     "python_full_version < '3.12' and sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 
+[manifest]
+overrides = [{ name = "joseph-dal", git = "https://github.com/hanzhichao2000/joseph-dal.git?rev=6965f0e766670b43e77b38d5797409412c7fc6e1" }]
+
 [[package]]
 name = "annotated-types"
 version = "0.8.0"
@@ -912,6 +915,16 @@ wheels = [
 ]
 
 [[package]]
+name = "joseph-alpha"
+version = "0.4.0"
+source = { git = "https://github.com/hanzhichao2000/joseph-alpha.git?rev=926621605bda9580587f67b8836c59179bec35eb#926621605bda9580587f67b8836c59179bec35eb" }
+dependencies = [
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "pyarrow" },
+]
+
+[[package]]
 name = "joseph-api"
 version = "0.2.1"
 source = { git = "https://github.com/hanzhichao2000/joseph-api.git?rev=10596353c07b4ec1813d3d3f4fb40db817553645#10596353c07b4ec1813d3d3f4fb40db817553645" }
@@ -922,9 +935,45 @@ dependencies = [
 [[package]]
 name = "joseph-dal"
 version = "0.4.2"
-source = { git = "https://github.com/hanzhichao2000/joseph-dal.git?rev=473bd0baae4fbc16f3270a8d93bede1c8a54eddb#473bd0baae4fbc16f3270a8d93bede1c8a54eddb" }
+source = { git = "https://github.com/hanzhichao2000/joseph-dal.git?rev=6965f0e766670b43e77b38d5797409412c7fc6e1#6965f0e766670b43e77b38d5797409412c7fc6e1" }
 dependencies = [
     { name = "joseph-api" },
+]
+
+[[package]]
+name = "joseph-exec"
+version = "0.1.0"
+source = { git = "https://github.com/hanzhichao2000/joseph-exec.git?rev=14dd7878c337a0113cd399330fdb4720b801947e#14dd7878c337a0113cd399330fdb4720b801947e" }
+dependencies = [
+    { name = "joseph-api" },
+    { name = "rfc8785" },
+]
+
+[[package]]
+name = "joseph-exec-immediate"
+version = "0.1.0"
+source = { git = "https://github.com/hanzhichao2000/joseph-exec.git?subdirectory=plugins%2Fimmediate&rev=14dd7878c337a0113cd399330fdb4720b801947e#14dd7878c337a0113cd399330fdb4720b801947e" }
+dependencies = [
+    { name = "joseph-exec" },
+]
+
+[[package]]
+name = "joseph-mini"
+version = "0.6.1"
+source = { git = "https://github.com/hanzhichao2000/joseph-mini.git?rev=983164c7d0a87736116a6aa2ac2e22a605322a09#983164c7d0a87736116a6aa2ac2e22a605322a09" }
+dependencies = [
+    { name = "joseph-api" },
+    { name = "joseph-dal" },
+    { name = "joseph-exec" },
+    { name = "joseph-exec-immediate" },
+    { name = "joseph-trading-gw" },
+    { name = "joseph-trading-gw-bar" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "pyarrow" },
+    { name = "pydantic-settings" },
+    { name = "pyyaml" },
+    { name = "rfc8785" },
 ]
 
 [[package]]
@@ -940,6 +989,13 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+batch = [
+    { name = "exchange-calendars" },
+    { name = "ipykernel" },
+    { name = "joseph-alpha" },
+    { name = "joseph-mini" },
+    { name = "matplotlib" },
+]
 dev = [
     { name = "exchange-calendars" },
     { name = "mypy" },
@@ -961,10 +1017,15 @@ ux = [
 
 [package.metadata]
 requires-dist = [
+    { name = "exchange-calendars", marker = "extra == 'batch'", specifier = ">=4.13.4" },
     { name = "exchange-calendars", marker = "extra == 'dev'", specifier = ">=4.13.4" },
+    { name = "ipykernel", marker = "extra == 'batch'", specifier = ">=6" },
     { name = "ipykernel", marker = "extra == 'ux'", specifier = ">=6" },
+    { name = "joseph-alpha", marker = "extra == 'batch'", git = "https://github.com/hanzhichao2000/joseph-alpha.git?rev=926621605bda9580587f67b8836c59179bec35eb" },
     { name = "joseph-api", git = "https://github.com/hanzhichao2000/joseph-api.git?rev=10596353c07b4ec1813d3d3f4fb40db817553645" },
-    { name = "joseph-dal", git = "https://github.com/hanzhichao2000/joseph-dal.git?rev=473bd0baae4fbc16f3270a8d93bede1c8a54eddb" },
+    { name = "joseph-dal", git = "https://github.com/hanzhichao2000/joseph-dal.git?rev=6965f0e766670b43e77b38d5797409412c7fc6e1" },
+    { name = "joseph-mini", marker = "extra == 'batch'", git = "https://github.com/hanzhichao2000/joseph-mini.git?rev=983164c7d0a87736116a6aa2ac2e22a605322a09" },
+    { name = "matplotlib", marker = "extra == 'batch'", specifier = ">=3.8" },
     { name = "matplotlib", marker = "extra == 'ux'", specifier = ">=3.8" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=2.4.1" },
     { name = "nbclient", marker = "extra == 'ux'", specifier = ">=0.10" },
@@ -979,7 +1040,24 @@ requires-dist = [
     { name = "scikit-learn", marker = "extra == 'research'", specifier = ">=1.9.1" },
     { name = "vectorbt", marker = "extra == 'ux'", specifier = ">=0.28.1" },
 ]
-provides-extras = ["dev", "research", "ux"]
+provides-extras = ["batch", "dev", "research", "ux"]
+
+[[package]]
+name = "joseph-trading-gw"
+version = "0.1.3"
+source = { git = "https://github.com/hanzhichao2000/joseph-trading-gw.git?rev=9d11fc5314e405732582479f06e3a97f77c7657e#9d11fc5314e405732582479f06e3a97f77c7657e" }
+dependencies = [
+    { name = "joseph-api" },
+]
+
+[[package]]
+name = "joseph-trading-gw-bar"
+version = "0.1.3"
+source = { git = "https://github.com/hanzhichao2000/joseph-trading-gw.git?subdirectory=plugins%2Fbar&rev=9d11fc5314e405732582479f06e3a97f77c7657e#9d11fc5314e405732582479f06e3a97f77c7657e" }
+dependencies = [
+    { name = "joseph-api" },
+    { name = "joseph-trading-gw" },
+]
 
 [[package]]
 name = "jsonschema"
@@ -2696,6 +2774,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/ac/c3/e2a2b89f2d3e2179abd6d00ebd70bff6273f37fb3e0cc209f48b39d00cbf/requests-2.34.2.tar.gz", hash = "sha256:f288924cae4e29463698d6d60bc6a4da69c89185ad1e0bcc4104f584e960b9ed", size = 142856, upload-time = "2026-05-14T19:25:27.735Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl", hash = "sha256:2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0", size = 73075, upload-time = "2026-05-14T19:25:26.443Z" },
+]
+
+[[package]]
+name = "rfc8785"
+version = "0.1.4"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/ef/2f/fa1d2e740c490191b572d33dbca5daa180cb423c24396b856f5886371d8b/rfc8785-0.1.4.tar.gz", hash = "sha256:e545841329fe0eee4f6a3b44e7034343100c12b4ec566dc06ca9735681deb4da", size = 14321, upload-time = "2024-09-27T16:33:31.206Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4d/78/119878110660b2ad709888c8a1614fce7e2fab39080ab960656dc8605bf6/rfc8785-0.1.4-py3-none-any.whl", hash = "sha256:520d690b448ecf0703691c76e1a34a24ddcd4fc5bc41d589cb7c58ec651bcd48", size = 9240, upload-time = "2024-09-27T16:33:29.683Z" },
 ]
 
 [[package]]
