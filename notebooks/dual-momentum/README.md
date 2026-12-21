@@ -4,8 +4,11 @@ Start with [GEM](gem/README.md) or try the [China adaptation](china-etf/README.m
 GEM uses authorized live requests for historical US ETF data. China 01–05
 use historical exchange sessions and locally verified inputs.
 Open [China 05](china-etf/05_joseph_batch.ipynb) to inspect saved results.
-[GEM 05](gem/05_joseph_batch.ipynb) keeps results in memory. Review the
-market-specific setup before executing code.
+[GEM 05](gem/05_joseph_batch.ipynb) keeps results in memory; its markdown
+teaches the reading cues and [gem_check.py](gem_check.py) reconciles the
+independent 02 ledger with the Batch accounts. Review the market-specific
+setup and the [GEM data rights](gem/README.md#data-rights-and-what-may-be-shown)
+before executing code.
 
 ## Pilot teaching standard
 
@@ -124,9 +127,12 @@ Before starting Jupyter, complete the [GEM setup](gem/README.md) or the
 Open a strategy folder, select **reference** for 01 and 02 and **full** for 03.
 Select **batch** for 04 and 05. Restart Kernel and Run All separately in each notebook. Start kernels
 in the notebook's directory.
-Clear Tiingo outputs before saving. Publish only authorized summaries,
-annual returns, unit NAV and drawdown charts. Keep raw observations, individual
-fills and credentials outside Git. Record the Git commit and parameters for
+Clear Tiingo outputs before saving. For China, publish only authorized
+summaries, annual returns, unit NAV and drawdown charts. For GEM, nothing
+derived from Tiingo leaves a private session without the owner's explicit
+redistribution authorization and Tiingo attribution; see the
+[GEM data rights](gem/README.md#data-rights-and-what-may-be-shown). Keep raw
+observations, individual fills and credentials outside Git. Record the Git commit and parameters for
 each replay. Verify the landed Mini pin and its DAL dependency before a replay.
 
 ## How 05 assembles the account
@@ -148,6 +154,12 @@ Run the admission checks in the guided environment.
 ```sh
 JOSEPH_GUIDED_TESTS=1 PYTHONPATH=src python -m pytest -q tests/notebooks/test_dual_momentum_batch_admission.py
 ```
+
+GEM adds an in-memory reconciliation of the independent 02 ledger with the 05
+accounts, [gem_check.py](gem_check.py), covered offline by
+`tests/notebooks/test_gem_reconciliation.py`. Its live driver runs both
+lessons in one process of the 04–05 environment; see the
+[GEM reconciliation](gem/README.md#reconcile-02-with-05).
 
 ## Adapt the lesson
 
