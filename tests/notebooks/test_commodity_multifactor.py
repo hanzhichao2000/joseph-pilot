@@ -402,7 +402,42 @@ def test_hand_calculation_excludes_execution_day(monkeypatch):
     assert_frame_equal(values, reference.factors(frame))
 
 
+def test_native_windows_match_pandas_contracts(monkeypatch):
+    pytest.importorskip("joseph_dal.market_inputs")
+    monkeypatch.syspath_prepend(str(PATH.parent))
+    import checks
+    import joseph_dal.market_inputs as native
+    from commodity_sample import DECISION, PRODUCTS, bars
+
+    original = native.build_market_inputs
+    calls = []
+
+    def build(*args):
+        calls.append(True)
+        return original(*args)
+
+    monkeypatch.setattr(native, "build_market_inputs", build)
+    frame = bars()
+    evidence = checks.windows(checks.inputs(frame))
+    assert calls
+    history = frame[frame.day <= DECISION].sort_values(
+        ["day", "product", "open_interest", "symbol"], ascending=[True, True, False, True]
+    )
+    pairs = history.groupby(["day", "product"])
+    near, far = pairs.head(1), pairs.tail(1)
+    assert len(evidence) == len(PRODUCTS) == 12
+    for product in PRODUCTS:
+        window, leg = evidence[product + "%1"]
+        expected = near[near["product"] == product].sort_values("day")
+        other = far[(far["product"] == product) & (far.day == DECISION)].iloc[0]
+        assert window.physical_bar.symbol == expected.iloc[-1].symbol
+        assert [row[3] for row in window.window.values] == expected.close.tolist()
+        assert leg.symbol == other.symbol
+        assert leg.close == other.close
+
+
 def test_commodity_research_matches_hand_calculation(monkeypatch):
+    pytest.importorskip("joseph_dal.market_inputs")
     pytest.importorskip("joseph_alpha")
     from joseph_pilot.strategies.commodity_multifactor import research_selection
 

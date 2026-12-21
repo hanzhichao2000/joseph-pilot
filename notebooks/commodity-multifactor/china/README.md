@@ -26,7 +26,7 @@ the same 12 products and 254 sessions offline. [02](commodity_reference.py) uses
 without Joseph. [03 and 04](checks.py) verify the inputs and targets.
 05 publishes synthetic contract-day, contract-catalog, trading-calendar, execution-cost
 and contract-authority revisions and resolves the bindings in [batch.yaml](batch.yaml).
-The 05 batch run needs the single-route Mini and is verified in acceptance.
+Notebooks 01–04 are executed on native inputs; the 05 batch run is verified in acceptance.
 The pandas calculation only checks completed output.
 The reference expects the supplied single-account example unchanged.
 

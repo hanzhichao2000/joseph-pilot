@@ -10,9 +10,15 @@ from commodity_sample import CAPITAL, DECISION, EXECUTION, PRODUCTS
 
 
 def inputs(frame):
-    from joseph_pilot_commodity_demo import market_inputs
+    from joseph_dal.market_inputs import build_market_inputs
 
-    calendar, markets, mapping = market_inputs(frame)
+    calendar = sorted(frame.day.unique())
+    sessions = [day for day in calendar if day <= DECISION][-253:]
+    catalog = frame[["day", "symbol", "product", "listing_date", "maturity_date", "known_at"]]
+    catalog_by_day = {day: group.to_dict("records") for day, group in catalog.groupby("day")}
+    markets, mapping = build_market_inputs(
+        sessions, PRODUCTS, frame.to_dict("records"), catalog_by_day
+    )
     return {
         "calendar": calendar,
         "markets": markets,
