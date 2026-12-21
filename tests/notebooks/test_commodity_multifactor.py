@@ -518,31 +518,113 @@ def test_research_selection_with_no_market_history_excludes_all(monkeypatch):
     assert excluded == dict.fromkeys(weekly.PRODUCTS, "warmup")
 
 
-def test_research_host_requires_admission_and_does_not_infer_decision():
+def test_research_host_declares_native_demands_and_gates_midweek():
     from datetime import date, datetime
     from zoneinfo import ZoneInfo
 
-    pytest.importorskip("joseph_alpha.strategy")
     from joseph_pilot.strategies.commodity_multifactor import PRODUCTS
     from joseph_pilot.strategies.commodity_multifactor.host import CommodityResearch
 
     strategy = CommodityResearch(list(PRODUCTS))
-    strategy.plan([date(2022, 3, 4), date(2022, 3, 7)], [])
-    with pytest.raises(ValueError, match="admitted"):
-        strategy.demands(date(2022, 3, 4), date(2022, 3, 7))
-    strategy.bind_research_inputs(
-        coverage=frozenset(),
-        decoder=lambda row: row,
-        symbol_maps={"raw_to_canonical": {}, "canonical_to_raw": {}, "evidence": {}},
+    days = [date(2022, 3, 1), date(2022, 3, 2), date(2022, 3, 4), date(2022, 3, 7)]
+    strategy.plan(days, [])
+    demands = strategy.demands(days[0], days[-1])
+    assert {cell.capability_id for cell in demands} == {"contract-day", "contract-catalog"}
+    assert strategy.clock == "contract-day"
+    assert strategy.decision_timing == "next_close"
+    assert not hasattr(strategy, "bind_research_inputs")
+
+    class View:
+        verified_clock = "contract-day"
+
+    assert (
+        strategy.publish(
+            datetime(2022, 3, 1, 17, tzinfo=ZoneInfo("Asia/Shanghai")), View(), strategy_id="x"
+        )
+        is None
     )
 
-    class ClockView:
-        verified_clock = "research-decision-clock"
+
+def test_research_host_missing_constructor_explains_pin(monkeypatch):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from joseph_pilot.strategies.commodity_multifactor import PRODUCTS, host
+
+    monkeypatch.syspath_prepend(str(PATH.parent))
+    from commodity_sample import bars, catalog_rows
+
+    frame = bars()
+    days = sorted(frame.day.unique())
+    strategy = host.CommodityResearch(list(PRODUCTS))
+    strategy.plan(days[252:], days[:252])
+
+    class View:
+        verified_clock = "contract-day"
 
         def rows(self, capability):
-            return [{"day": "2022-03-04", "is_decision_day": None}]
+            return {
+                "contract-day": frame.to_dict("records"),
+                "contract-catalog": catalog_rows().to_dict("records"),
+            }[capability]
 
-    with pytest.raises(ValueError, match="unknown"):
+    def missing(name):
+        raise ModuleNotFoundError(name=name)
+
+    monkeypatch.setattr(host, "import_module", missing)
+    with pytest.raises(ValueError, match="build_market_inputs.*DAL pin"):
         strategy.publish(
-            datetime(2022, 3, 4, 18, tzinfo=ZoneInfo("Asia/Shanghai")), ClockView(), strategy_id="x"
+            datetime(2022, 3, 4, 17, tzinfo=ZoneInfo("Asia/Shanghai")), View(), strategy_id="x"
         )
+
+
+def test_research_host_native_snapshot_matches_reference(monkeypatch):
+    pytest.importorskip(
+        "joseph_dal.market_inputs",
+        reason="DAL pin predates market_inputs; runs in the DAL worktree venv until the pin moves",
+    )
+
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from joseph_alpha.components import EqualWeight
+
+    from joseph_pilot.strategies.commodity_multifactor import PRODUCTS
+    from joseph_pilot.strategies.commodity_multifactor.host import CommodityResearch
+
+    monkeypatch.syspath_prepend(str(PATH.parent))
+    import commodity_reference as reference
+    from commodity_sample import bars, catalog_rows
+
+    frame = bars()
+    days = sorted(frame.day.unique())
+    strategy = CommodityResearch(list(PRODUCTS))
+    strategy.plan(days[252:], days[:252])
+
+    class View:
+        verified_clock = "contract-day"
+
+        def rows(self, capability):
+            return {
+                "contract-day": frame.to_dict("records"),
+                "contract-catalog": catalog_rows().to_dict("records"),
+            }[capability]
+
+    now = datetime(2022, 3, 4, 17, tzinfo=ZoneInfo("Asia/Shanghai"))
+    view = View()
+    snapshot = strategy.publish(now, view, strategy_id="decision")
+    details = strategy.selection_evidence(now, view)
+    portfolio = EqualWeight(gross=1.0).compose(
+        {"decision": snapshot}, universe=sorted(details), as_of=now
+    )
+    actual = {
+        details[target.asset]["physical_symbol"]: target.weight for target in portfolio.targets
+    }
+    expected = reference.targets(reference.factors(frame))
+    expected = expected[expected.weight != 0]
+    assert actual == pytest.approx(expected.weight.to_dict(), abs=1e-12)
+    assert len(snapshot.intents) == 10
+    for intent in snapshot.intents:
+        symbol = details[intent.asset]["physical_symbol"]
+        assert intent.rank == list(expected.index).index(symbol) + 1
+        assert intent.strength == pytest.approx(expected.loc[symbol, "score"])

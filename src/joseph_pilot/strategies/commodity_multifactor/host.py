@@ -1,6 +1,7 @@
 """Registered commodity research snapshot strategy for a receipt-bound host."""
 
-from datetime import date, datetime, time
+from datetime import date, datetime
+from importlib import import_module
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -16,7 +17,7 @@ class CommodityResearch(WeightStrategy):  # type: ignore[misc]
     name = "commodity_research"
     products: tuple[str, ...] = ("placeholder",)
     timezone = "Asia/Shanghai"
-    clock = "research-decision-clock"
+    clock = "contract-day"
     decision_timing = "next_close"
     planning = "calendar"
     lookback_sessions = 252
@@ -36,27 +37,9 @@ class CommodityResearch(WeightStrategy):  # type: ignore[misc]
         self.products = tuple(products)
         self.primary_instrument = self.products[0] + "%1"
         self.additional_instruments = tuple(p + "%1" for p in self.products[1:])
-        self.coverage: frozenset[tuple[date, str]] | None = None
-        self.decode: Any = None
-        self.symbol_maps: Any = None
         self.far_rule = far_rule
         self._cached: tuple[datetime, int, Any, dict[str, Any]] | None = None
         self.exclusions: dict[str, str] = {}
-
-    def bind_research_inputs(self, *, coverage: Any, decoder: Any, symbol_maps: Any) -> None:
-        """Bind the already admitted provider inputs, never arbitrary YAML imports."""
-        scope = frozenset(coverage)
-        if not callable(decoder) or any(
-            type(d) is not date or p not in self.products for d, p in scope
-        ):
-            raise ValueError("invalid admitted research coverage or decoder")
-        if not all(
-            key in symbol_maps for key in ("raw_to_canonical", "canonical_to_raw", "evidence")
-        ):
-            raise ValueError("missing admitted symbol mapping")
-        self.coverage = scope
-        self.decode = decoder
-        self.symbol_maps = symbol_maps
 
     def plan(self, sessions: list[date], warmup_sessions: list[date]) -> None:
         super().plan(sessions, warmup_sessions)
@@ -67,63 +50,63 @@ class CommodityResearch(WeightStrategy):  # type: ignore[misc]
 
     def demands(self, start: date, end: date) -> set[CoverageCell]:
         days = set(self.calendar)
-        if self.coverage is None:
-            raise ValueError("research inputs have not been admitted")
         if not days:
             raise ValueError("plan requires an explicit session calendar")
         return {CoverageCell(self.clock, d, None) for d in days} | {
-            CoverageCell("research-futures-day", d, p) for d, p in self.coverage if d in days
+            CoverageCell(capability, d, product)
+            for capability in ("contract-day", "contract-catalog")
+            for d in days
+            for product in self.products
         }
 
     def decide(self, as_of: datetime, data: Any) -> Any:
         raise ValueError("commodity research uses standard snapshot publication")
 
     def publish(self, as_of: datetime, view: Any, *, strategy_id: str) -> Any:
-        if self.coverage is None or self.symbol_maps is None:
-            raise ValueError("research inputs have not been admitted")
         if view.verified_clock != self.clock or as_of.utcoffset() is None:
             raise ValueError("expected a verified offset-aware research clock")
         day = as_of.astimezone(ZoneInfo(self.timezone)).date()
-        if as_of.astimezone(ZoneInfo(self.timezone)).time() != time(18):
-            raise ValueError("research decision clock must be 18:00 Shanghai")
-        rows = [row for row in view.rows(self.clock) if row["day"] == day.isoformat()]
-        if len(rows) != 1 or rows[0]["is_decision_day"] is None:
-            raise ValueError("decision day is unknown")
-        if not rows[0]["is_decision_day"]:
-            self._cached = None
-            return None
-        next_day = date.fromisoformat(rows[0]["next_trading_day"])
         if day not in self.calendar or self.calendar.index(day) + 1 >= len(self.calendar):
             raise ValueError("next trading session is not verified")
-        if self.calendar[self.calendar.index(day) + 1] != next_day:
-            raise ValueError("research clock and trading calendar disagree")
-        if day.isocalendar()[:2] == next_day.isocalendar()[:2]:
-            raise ValueError("research clock does not mark a completed week")
-        markets: dict[str, dict[date, Any]] = {p: {} for p in self.products}
-        mappings: dict[date, Any] = {}
-        raw_rows: dict[tuple[date, str], Any] = {}
-        seen: set[tuple[date, str]] = set()
         end = self.calendar.index(day) + 1
-        window_days = set(self.calendar[max(0, end - 253) : end])
-        for row in view.rows("research-futures-day"):
-            row_day = date.fromisoformat(row["day"])
-            if row_day not in window_days:
-                continue
-            market, mapping = self.decode(row["market_day"])
-            if market.product not in markets or (market.day, market.product) not in self.coverage:
-                raise ValueError("undeclared research observation")
-            if market.day in markets[market.product]:
-                raise ValueError("duplicate research observation")
-            if market.day in mappings and mappings[market.day] != mapping:
-                raise ValueError("conflicting product mappings")
-            markets[market.product][market.day] = market
-            seen.add((market.day, market.product))
-            raw_rows[(market.day, market.product)] = row["market_day"]
-            mappings[market.day] = mapping
-        if not mappings or day not in mappings:
-            raise ValueError("required research data source is missing")
-        if seen != {(d, p) for d, p in self.coverage if d in window_days}:
-            raise ValueError("admitted research data is incomplete")
+        if day.isocalendar()[:2] == self.calendar[end].isocalendar()[:2]:
+            self._cached = None
+            return None
+        window_sessions = self.calendar[max(0, end - 253) : end]
+        window_days = set(window_sessions)
+
+        def row_day(row: Any) -> date:
+            value = row["day"]
+            return date.fromisoformat(value) if isinstance(value, str) else value
+
+        day_rows = [row for row in view.rows("contract-day") if row_day(row) in window_days]
+        tick_rows = [row for row in day_rows if row_day(row) == day]
+        if not tick_rows or any(
+            (
+                datetime.fromisoformat(row["known_at"])
+                if isinstance(row["known_at"], str)
+                else row["known_at"]
+            )
+            != as_of
+            for row in tick_rows
+        ):
+            raise ValueError("decision time must match the verified session clock")
+        catalog_rows: dict[date, list[Any]] = {d: [] for d in window_sessions}
+        for row in view.rows("contract-catalog"):
+            d = row_day(row)
+            if d in catalog_rows:
+                catalog_rows[d].append(row)
+        if any(not rows for rows in catalog_rows.values()):
+            raise ValueError("required catalog data source is missing")
+        try:
+            constructor = import_module("joseph_dal.market_inputs").build_market_inputs
+        except (ImportError, AttributeError) as exc:
+            raise ValueError(
+                "missing joseph_dal.market_inputs.build_market_inputs; the DAL pin must move"
+            ) from exc
+        markets, mappings = constructor(window_sessions, self.products, day_rows, catalog_rows)
+        if set(mappings) != window_days:
+            raise ValueError("required catalog mapping is incomplete")
         snapshot, evidence, self.exclusions = research_snapshot(
             calendar=self.calendar,
             as_of=as_of,
@@ -137,16 +120,13 @@ class CommodityResearch(WeightStrategy):  # type: ignore[misc]
         for selector, (window, _far) in evidence.items():
             decisions = window.window.decisions
             raw = window.physical_bar.symbol
-            canonical = self.symbol_maps["raw_to_canonical"].get(raw)
-            if not canonical or self.symbol_maps["canonical_to_raw"].get(canonical) != raw:
-                raise ValueError("missing authoritative physical symbol mapping")
             sources = {}
             for item in decisions:
-                source = raw_rows[(item.day, item.product)]
+                market = markets[item.product][item.day]
                 sources[item.day.isoformat()] = {
-                    "roster": source["roster_digest"],
-                    "mapping": source["mapping"]["source_digest"],
-                    "bars": {bar["symbol"]: bar["source_digest"] for bar in source["bars"]},
+                    "roster": market.roster_digest,
+                    "mapping": mappings[item.day].source_digest,
+                    "bars": {bar.symbol: bar.source_digest for bar in market.bars},
                 }
             details[selector] = {
                 "selector": selector,
@@ -155,10 +135,9 @@ class CommodityResearch(WeightStrategy):  # type: ignore[misc]
                 "rule": "ratio",
                 "open_interest_min_days": 15,
                 "sessions": [item.day.isoformat() for item in decisions],
-                "physical_symbol": canonical,
+                "physical_symbol": raw,
                 "raw_symbol": raw,
                 "available_after": window.available_after.isoformat(),
-                "listing_source_sha256": self.symbol_maps["evidence"][raw]["listing_source_sha256"],
                 "sources": sources,
             }
         self._cached = (as_of, id(getattr(view, "view", view)), snapshot, details)
