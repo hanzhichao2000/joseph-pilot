@@ -24,9 +24,10 @@ install of the wheel resolves main independently.
 With both environment variables below unset, [commodity_sample.py](commodity_sample.py) generates
 the same 12 products and 254 sessions offline. [02](commodity_reference.py) uses pandas
 without Joseph. [03 and 04](checks.py) verify the inputs and targets.
-05 publishes temporary synthetic revisions, resolves the relative bindings
-in [batch.yaml](batch.yaml) and executes the installed `joseph batch` command
-via Mini's notebook API. The pandas calculation only checks completed output.
+05 publishes synthetic contract-day, contract-catalog, trading-calendar, execution-cost
+and contract-authority revisions and resolves the bindings in [batch.yaml](batch.yaml).
+The 05 batch run needs the single-route Mini and is verified in acceptance.
+The pandas calculation only checks completed output.
 The reference expects the supplied single-account example unchanged.
 
 ## Run a local configuration

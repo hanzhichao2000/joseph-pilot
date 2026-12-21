@@ -1,6 +1,4 @@
 import importlib.util
-import os
-import sys
 from pathlib import Path
 
 import pandas as pd
@@ -307,6 +305,86 @@ def test_saved_commodity_sequence():
     assert len(images) == 1 and base64.b64decode(images[0]).startswith(b"\x89PNG\r\n\x1a\n")
 
 
+def test_sample_emits_native_contract_rows(monkeypatch):
+    monkeypatch.syspath_prepend(str(PATH.parent))
+    from commodity_sample import catalog_rows, contract_day_rows
+
+    frame = contract_day_rows()
+    catalog = catalog_rows()
+    assert len(frame) == len(catalog) == 254 * 12 * 2
+    assert {"listing_date", "maturity_date", "known_at", "source_digest"} <= set(frame)
+    assert set(catalog) == {"symbol", "product", "day", "listing_date", "maturity_date", "known_at"}
+    assert frame.iloc[0].symbol == "SHFE.rb2206"
+    assert frame.iloc[0].known_at.hour == 17
+    assert len(frame.iloc[0].source_digest) == 64
+
+
+def test_native_revisions_publish_physical_contract_cells(monkeypatch, tmp_path):
+    from datetime import UTC, date, datetime
+
+    from joseph_api import RevisionRecord
+    from joseph_dal.coverage import CoverageCell
+    from joseph_dal.verify import admit_revision
+
+    from joseph_pilot_commodity_demo import DAL_PROVIDERS, prepare
+
+    monkeypatch.syspath_prepend(str(PATH.parent))
+    from commodity_sample import bars
+
+    prepare(tmp_path, bars(), PATH.parent / "batch.yaml")
+    provider = DAL_PROVIDERS["synthetic_contract_day"]
+    root = tmp_path / "revisions" / "synthetic_contract_day"
+    record = RevisionRecord.model_validate_json((root / "receipt.json").read_text())
+    revision = admit_revision(root, (root / "receipt.json").read_text(), record)
+    cells = provider.coverage(revision).cells
+    assert any(cell.symbol == "SHFE.rb2206" for cell in cells)
+    assert all(cell.symbol[-4:] in {"2206", "2303"} for cell in cells)
+    assert provider.schema == "pilot-synthetic-contract-day-1"
+    day = date(2022, 3, 4)
+    cell = CoverageCell("contract-day", day, "SHFE.rb2206")
+    events = list(provider.iter_events_scoped(revision, "contract-day", cells={cell}))
+    assert len(events) == 1
+    actual_cell, timestamp, row = events[0]
+    assert actual_cell == cell and timestamp == datetime(2022, 3, 4, 9, tzinfo=UTC)
+    expected = bars().query("day == @day and symbol == 'SHFE.rb2206'").iloc[0]
+    assert row["close"] == expected.close and row["source_digest"] == expected.source_digest
+    assert {
+        "symbol",
+        "product",
+        "day",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume",
+        "open_interest",
+        "amount",
+        "settle",
+        "multiplier",
+        "listing_date",
+        "maturity_date",
+        "margin_rate",
+        "known_at",
+        "source_digest",
+    } <= row.keys()
+
+    catalog = DAL_PROVIDERS["synthetic_contract_catalog"]
+    root = tmp_path / "revisions" / "synthetic_contract_catalog"
+    receipt = (root / "receipt.json").read_text()
+    record = RevisionRecord.model_validate_json(receipt)
+    revision = admit_revision(root, receipt, record)
+    assert catalog.schema == "pilot-synthetic-contract-catalog-1"
+    cell = CoverageCell("contract-catalog", day, "SHFE.rb")
+    assert cell in catalog.coverage(revision).cells
+    events = list(catalog.iter_events_scoped(revision, "contract-catalog", cells={cell}))
+    assert {row["symbol"] for _, _, row in events} == {"SHFE.rb2206", "SHFE.rb2303"}
+    assert all(ts == datetime(2022, 3, 4, 9, tzinfo=UTC) for _, ts, _ in events)
+    assert all(
+        {"symbol", "product", "day", "listing_date", "maturity_date", "known_at"} <= row.keys()
+        for _, _, row in events
+    )
+
+
 def test_hand_calculation_excludes_execution_day(monkeypatch):
     monkeypatch.syspath_prepend(str(PATH.parent))
     import commodity_reference as reference
@@ -324,18 +402,13 @@ def test_hand_calculation_excludes_execution_day(monkeypatch):
     assert_frame_equal(values, reference.factors(frame))
 
 
-def test_commodity_batch_matches_hand_calculation(monkeypatch, tmp_path):
-    pytest.importorskip("joseph_mini")
+def test_commodity_research_matches_hand_calculation(monkeypatch):
     pytest.importorskip("joseph_alpha")
-    from joseph_mini import notebook as batch
-
     from joseph_pilot.strategies.commodity_multifactor import research_selection
-    from joseph_pilot_commodity_demo import prepare
 
     monkeypatch.syspath_prepend(str(PATH.parent))
     import checks
     from commodity_sample import bars
-    from display_case import read_account
 
     frame = bars()
     inputs = checks.inputs(frame)
@@ -343,13 +416,6 @@ def test_commodity_batch_matches_hand_calculation(monkeypatch, tmp_path):
     weights, evidence, excluded = research_selection(**inputs)
     assert not excluded
     checks.compare_weights(frame, evidence, weights)
-    monkeypatch.setenv("PATH", str(Path(sys.executable).parent), prepend=os.pathsep)
-    config = batch.load(prepare(tmp_path, frame, PATH.parent / "batch.yaml"))
-    tables = read_account(batch.run(config, progress=False), "XSHG")
-    assert len(checks.reconcile(frame, tables)) == 10
-    tables["fills"].loc[0, "fill_price"] += 1.0
-    with pytest.raises(AssertionError):
-        checks.reconcile(frame, tables)
 
 
 def test_basket_rejects_duplicate_contract():

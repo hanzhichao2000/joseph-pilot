@@ -41,14 +41,10 @@ trading_gateway:
     post_close_time: '15:00'
 dal:
   sources:
-    research-futures-day:
-    - synthetic_research_day
-    research-decision-clock:
-    - synthetic_research_clock
     contract-day:
     - synthetic_contract_day
-    futures_bars:
-    - synthetic_futures_bars
+    contract-catalog:
+    - synthetic_contract_catalog
     trading_calendar:
     - synthetic_calendar
     execution-costs:
@@ -56,14 +52,10 @@ dal:
     contract-authority:
     - synthetic_authority
   revisions:
-    research-futures-day:
-    - revisions/synthetic_research_day
-    research-decision-clock:
-    - revisions/synthetic_research_clock
     contract-day:
     - revisions/synthetic_contract_day
-    futures_bars:
-    - revisions/synthetic_futures_bars
+    contract-catalog:
+    - revisions/synthetic_contract_catalog
     trading_calendar:
     - revisions/synthetic_calendar
     execution-costs:
