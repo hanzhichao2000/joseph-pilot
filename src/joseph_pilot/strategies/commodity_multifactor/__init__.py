@@ -116,8 +116,9 @@ def research_snapshot(
     *,
     calendar: Any,
     as_of: datetime,
-    markets: Any,
-    contract_products: Any,
+    markets: Any = None,
+    contract_products: Any = None,
+    window_inputs: Any = None,
     products: Any,
     far_rule: str = "strict",
     strategy_id: str = "decision",
@@ -136,7 +137,8 @@ def research_snapshot(
         len(products) < 10
         or any(not isinstance(product, str) or not product.strip() for product in products)
         or len(set(products)) != len(products)
-        or set(markets) != set(products)
+        or (window_inputs is None and set(markets) != set(products))
+        or (window_inputs is not None and set(window_inputs["cutoffs"]) != set(products))
     ):
         raise ValueError("Supply distinct candidates and exactly matching market evidence.")
 
@@ -145,28 +147,52 @@ def research_snapshot(
     from joseph_alpha.signals import StrategySnapshot
 
     ranked: Any = import_module("joseph_dal.ranked_futures")
+    selector = (
+        import_module("joseph_dal.futures_universe").FuturesUniverseFilter()
+        if window_inputs is not None
+        else None
+    )
 
     columns: dict[str, dict[str, Any]] = {
         name: {} for name in ("long_mom", "short_mom", "carry", "skew")
     }
     evidence = {}
     excluded = {}
+    by_product: dict[str, list[Any]] = {}
+    if window_inputs is not None:
+        for row in window_inputs["contract_day_rows"]:
+            by_product.setdefault(row.get("product"), []).append(row)
     for product in sorted(products):
         key = product + "%1"
         for column in columns.values():
             column[key] = None
-        if not markets[product] or sessions[0] < min(markets[product]):
+        available_days = (
+            window_inputs["cutoffs"][product] if window_inputs is not None else markets[product]
+        )
+        if not available_days or sessions[0] < min(available_days):
             excluded[product] = "warmup"
             continue
         try:
-            result = ranked.point_in_time_window(
-                sessions,
-                markets[product],
-                rank=1,
-                rule="ratio",
-                contract_products=contract_products,
-                open_interest_min_days=15,
-            )
+            if window_inputs is None:
+                result = ranked.point_in_time_window(
+                    sessions,
+                    markets[product],
+                    rank=1,
+                    rule="ratio",
+                    contract_products=contract_products,
+                    open_interest_min_days=15,
+                )
+            else:
+                assert selector is not None
+                result = selector.ranked_window(
+                    sessions,
+                    key,
+                    contract_day_rows=by_product.get(product, []),
+                    contract_catalog_rows=window_inputs["contract_catalog_rows"],
+                    cutoffs=window_inputs["cutoffs"][product],
+                    rule="ratio",
+                    open_interest_min_days=15,
+                )
             near = result.window.decisions[-1]
             if near.product != product or result.available_after > as_of:
                 raise ValueError(f"Wrong product or unavailable window for {product}.")
@@ -198,7 +224,18 @@ def research_snapshot(
     if len(evidence) < 10:
         return StrategySnapshot(strategy_id, as_of, ()), evidence, excluded
     signal = MeanFactorRank(invert=["skew"]).generate(columns, as_of=as_of, source="score")
-    pool = sorted(evidence, key=lambda key: evidence[key][0].physical_bar.symbol)
+    # Reproduce the retained score tie order using the original contract identifiers.
+    raw_symbols = {
+        row["symbol"]: row["raw_symbol"]
+        for row in (window_inputs["contract_day_rows"] if window_inputs else ())
+        if str(row["day"]) == str(sessions[-1]) and row.get("raw_symbol")
+    }
+
+    def tie_symbol(key: str) -> str:
+        symbol = evidence[key][0].physical_bar.symbol
+        return str(raw_symbols.get(symbol, symbol))
+
+    pool = sorted(evidence, key=tie_symbol)
     snapshot = LongShort(min_valid=10, per_side=5).publish(
         signal,
         universe=pool,

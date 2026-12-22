@@ -19,7 +19,8 @@ dependencies = [
 [project.optional-dependencies]
 batch = [
     "joseph-alpha @ git+https://github.com/hanzhichao2000/joseph-alpha.git@926621605bda9580587f67b8836c59179bec35eb",
-    "joseph-mini @ git+https://github.com/hanzhichao2000/joseph-mini.git@983164c7d0a87736116a6aa2ac2e22a605322a09",
+    "joseph-dal-tiingo[memory] @ git+https://github.com/hanzhichao2000/joseph-dal.git@418482ab6f018f4653671798895c6f09deed1e05#subdirectory=providers/tiingo",
+    "joseph-mini @ git+https://github.com/hanzhichao2000/joseph-mini.git@c8756ffa9ce7febda00f1c8510c4fd6a6ecb4ad5",
     "exchange-calendars>=4.13.4",
     "matplotlib>=3.8",
     "ipykernel>=6",

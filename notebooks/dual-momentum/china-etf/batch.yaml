@@ -7,10 +7,10 @@ end: 2024-12-31
 plugins:
   - joseph_dal_cnequity
 dal:
-  corporate_actions: {source: daily_bars}
+  corporate_actions: {source: spot-bar}
   sources:
-    daily_bars: [cnequity_daily]
-    trading_calendar: [cnequity_calendar]
+    spot-bar: [cnequity_daily]
+    trading-calendar: [cnequity_calendar]
 
 universe:
   - {symbol: SSE.510050, name: ChinaAMC SSE 50 ETF, index: SSE 50}

@@ -6,19 +6,18 @@ end: 2024-12-31
 
 plugins: [joseph_dal_tiingo]
 dal:
-  memory:
-    providers:
-      exchange_calendars: {calendar: XNYS}
-      tiingo:
-        calendar: XNYS
-        mappings:
-          - {symbol: NYSE_ARCA.SPY, ticker: SPY, start: 2013-12-31, end: 2024-12-31}
-          - {symbol: NASDAQ.ACWX, ticker: ACWX, start: 2013-12-31, end: 2024-12-31}
-          - {symbol: NYSE_ARCA.AGG, ticker: AGG, start: 2013-12-31, end: 2024-12-31}
-          - {symbol: NYSE_ARCA.BIL, ticker: BIL, start: 2013-12-31, end: 2024-12-31}
+  providers:
+    exchange_calendars: {calendar: XNYS}
+    tiingo:
+      calendar: XNYS
+      mappings:
+        - {symbol: NYSE_ARCA.SPY, ticker: SPY, start: 2013-12-31, end: 2024-12-31}
+        - {symbol: NASDAQ.ACWX, ticker: ACWX, start: 2013-12-31, end: 2024-12-31}
+        - {symbol: NYSE_ARCA.AGG, ticker: AGG, start: 2013-12-31, end: 2024-12-31}
+        - {symbol: NYSE_ARCA.BIL, ticker: BIL, start: 2013-12-31, end: 2024-12-31}
   sources:
-    daily_bars: [tiingo]
-    trading_calendar: [exchange_calendars]
+    spot-bar: [tiingo]
+    trading-calendar: [exchange_calendars]
 
 # BIL supplies the hurdle. Each strategy excludes it from trading.
 universe:

@@ -42,14 +42,14 @@ def _digest(value):
 
 
 def market_inputs(frame):
-    """Build the exact MarketDay objects used by the published research events."""
+    """Build MarketDay objects for the local notebook checks."""
     rows = frame.to_dict("records")
     required = {
         "day",
         "product",
         "symbol",
-        "listed",
-        "expiry",
+        "listing_date",
+        "maturity_date",
         "open",
         "high",
         "low",
@@ -77,7 +77,9 @@ def market_inputs(frame):
         mappings[day] = mapping
         for product, group in groups.items():
             group = sorted(group, key=lambda r: r["symbol"])
-            roster = tuple(Contract(r["symbol"], r["listed"], r["expiry"]) for r in group)
+            roster = tuple(
+                Contract(r["symbol"], r["listing_date"], r["maturity_date"]) for r in group
+            )
             bars = tuple(
                 ContractBar(
                     r["symbol"],
@@ -110,37 +112,6 @@ def roster_to_rows(roster):
     return [asdict(c) for c in roster]
 
 
-def _market_dict(market, mapping):
-    return {**_native(asdict(market)), "mapping": _native(asdict(mapping))}
-
-
-def decode_market_day(row):
-    day = date.fromisoformat(row["day"])
-    roster = tuple(
-        Contract(c["symbol"], date.fromisoformat(c["listed"]), date.fromisoformat(c["expiry"]))
-        for c in row["roster"]
-    )
-    bars = []
-    for item in row["bars"]:
-        item = dict(item)
-        item["day"] = date.fromisoformat(item["day"])
-        item["known_at"] = datetime.fromisoformat(item["known_at"])
-        bars.append(ContractBar(**item))
-    market = MarketDay(
-        row["product"],
-        day,
-        datetime.fromisoformat(row["cutoff"]),
-        roster,
-        datetime.fromisoformat(row["roster_known_at"]),
-        row["roster_digest"],
-        tuple(bars),
-    )
-    m = row["mapping"]
-    return market, ContractMapping(
-        m["products"], datetime.fromisoformat(m["known_at"]), m["source_digest"]
-    )
-
-
 class _Provider:
     transports = ("file",)
     published_only = True
@@ -170,7 +141,7 @@ class _Provider:
         if len(cells) != len(index["cells"]):
             raise ValueError("duplicate cells")
         return Coverage(
-            cls.source, cls.schema, cells, True, complete=cls.capability == "trading_calendar"
+            cls.source, cls.schema, cells, True, complete=cls.capability == "trading-calendar"
         )
 
     @classmethod
@@ -185,23 +156,15 @@ class _Provider:
     def iter_events_scoped(cls, rev, capability, *, cells):
         if capability != cls.capability or not set(cells) <= cls.coverage(rev).cells:
             raise ValueError("invalid provider scope")
-        if cls.capability == "contract-authority":
+        if cls.capability == "future-contract-authority":
             return
         for day in sorted({c.day for c in cells}):
             for row in json.loads(rev.read_bytes(f"day/{day.isoformat()}.json")):
                 cell = CoverageCell(capability, day, row.get("subject"))
                 if cell not in cells:
                     continue
-                if cls.capability == "futures_bars":
-                    from joseph_api import Bar
-
-                    bar = Bar.model_validate({k: v for k, v in row.items() if k != "subject"})
-                    yield cell, bar.end.astimezone(UTC), bar
-                else:
-                    ts = datetime.fromisoformat(
-                        row["timestamp" if capability != "execution-costs" else "known_at"]
-                    )
-                    yield cell, ts.astimezone(UTC), row
+                ts = datetime.fromisoformat(row.get("known_at", row.get("timestamp")))
+                yield cell, ts.astimezone(UTC), row
 
 
 def _provider(name, capability, schema):
@@ -226,18 +189,15 @@ def _provider(name, capability, schema):
     )
 
 
-ResearchDay = _provider("synthetic_research_day", "research-futures-day", "research-futures-day-1")
-ResearchClock = _provider(
-    "synthetic_research_clock", "research-decision-clock", "research-decision-clock-1"
+ContractDay = _provider("synthetic_contract_day", "future-bar", "pilot-synthetic-contract-day-1")
+ContractCatalog = _provider(
+    "synthetic_contract_catalog", "future-contract-catalog", "pilot-synthetic-contract-catalog-1"
 )
-ContractDay = _provider("synthetic_contract_day", "contract-day", "synthetic-contract-day-1")
-FuturesBars = _provider("synthetic_futures_bars", "futures_bars", "synthetic-futures-bars-1")
-Calendar = _provider("synthetic_calendar", "trading_calendar", "synthetic-calendar-1")
+Calendar = _provider("synthetic_calendar", "trading-calendar", "synthetic-calendar-1")
 Costs = _provider("synthetic_costs", "execution-costs", "1")
-Authority = _provider("synthetic_authority", "contract-authority", "synthetic-authority-1")
+Authority = _provider("synthetic_authority", "future-contract-authority", "synthetic-authority-1")
 DAL_PROVIDERS = {
-    p.provider_id: p
-    for p in (ResearchDay, ResearchClock, ContractDay, FuturesBars, Calendar, Costs, Authority)
+    p.provider_id: p for p in (ContractDay, ContractCatalog, Calendar, Costs, Authority)
 }
 
 
@@ -319,7 +279,7 @@ def prepare(directory, frame, template):
     root.mkdir(parents=True, exist_ok=True)
     if (root / "revisions").exists() or (root / "batch.yaml").exists():
         raise ValueError("destination already contains published data")
-    days, markets, mappings = market_inputs(frame)
+    days, markets, _ = market_inputs(frame)
     if len(days) < 254:
         raise ValueError("need 252 warmup sessions, a decision, and an execution session")
     decision, end = days[-2:]
@@ -339,9 +299,16 @@ def prepare(directory, frame, template):
     symbols = {}
     for r in source_rows:
         entry = {
-            "expiry": r["expiry"].isoformat(),
+            "expiry": r["maturity_date"].isoformat(),
             "listing_source_sha256": _digest(
-                {"synthetic_listing": [r["symbol"], r["listed"], r["expiry"], r["multiplier"]]}
+                {
+                    "synthetic_listing": [
+                        r["symbol"],
+                        r["listing_date"],
+                        r["maturity_date"],
+                        r["multiplier"],
+                    ]
+                }
             ),
         }
         if r["symbol"] in symbols and symbols[r["symbol"]] != entry:
@@ -349,113 +316,32 @@ def prepare(directory, frame, template):
         symbols[r["symbol"]] = entry
     identity = {symbol: symbol for symbol in sorted(symbols)}
     symbol_maps = {"raw_to_canonical": identity, "canonical_to_raw": identity, "evidence": symbols}
-    research, clock, contracts, bars, costs = {}, {}, {}, {}, {}
+    contracts, catalog, costs = {}, {}, {}
     all_costs = []
     for day in days:
-        i = sessions.index(day)
-        previous = sessions[i - 1]
-        known = _clock(day, 17).isoformat()
+        previous = sessions[sessions.index(day) - 1]
         lagged = _clock(previous, 17).isoformat()
-        successor = sessions[i + 1]
-        decision_time = _clock(day, 18).isoformat()
-        clock[day] = [
-            {
-                "day": day.isoformat(),
-                "subject": None,
-                "timestamp": decision_time,
-                "known_at": decision_time,
-                "next_trading_day": successor.isoformat(),
-                "is_decision_day": day.isocalendar()[:2] != successor.isocalendar()[:2],
-            }
-        ]
-        research[day], contracts[day], bars[day], costs[day] = [], [], [], []
+        contracts[day], catalog[day], costs[day] = [], [], []
         for product in products:
             if day not in markets[product]:
                 raise ValueError("missing product day")
-            market = markets[product][day]
-            research[day].append(
-                {
-                    "day": day.isoformat(),
-                    "subject": product,
-                    "timestamp": known,
-                    "known_at": known,
-                    "market_day": _market_dict(market, mappings[day]),
-                }
-            )
-            for bar in market.bars:
+            for bar in markets[product][day].bars:
                 r = keyed[day, bar.symbol]
-                values = {
-                    k: float(r[k])
-                    for k in (
-                        "open",
-                        "high",
-                        "low",
-                        "close",
-                        "volume",
-                        "open_interest",
-                        "settle",
-                        "multiplier",
-                        "margin_rate",
-                    )
-                }
-                values.update(
-                    listing_date=r["listed"].isoformat(), maturity_date=r["expiry"].isoformat()
-                )
-                prior = keyed.get((previous, bar.symbol))
-                values["margin_rate"] = float(prior["margin_rate"]) if prior is not None else None
-                availability = {
-                    k: (
-                        None
-                        if v is None
-                        else lagged
-                        if k in ("listing_date", "maturity_date", "multiplier", "margin_rate")
-                        else known
-                    )
-                    for k, v in values.items()
-                }
-                provenance = {
-                    k: {
-                        "source_field": k,
-                        "source_sha256": _digest(prior if k == "margin_rate" else r),
-                        "endpoint": "synthetic",
-                    }
-                    for k, v in values.items()
-                    if v is not None
-                }
-                missing = {k: "missing prior session" for k, v in values.items() if v is None}
-                contracts[day].append(
+                contracts[day].append({**r, "subject": bar.symbol})
+                catalog[day].append(
                     {
-                        "day": day.isoformat(),
-                        "subject": product,
-                        "product": product,
-                        "symbol": bar.symbol,
-                        "raw_symbol": bar.symbol,
-                        "timestamp": known,
-                        "known_at": known,
-                        "availability": availability,
-                        "provenance": provenance,
-                        "missing": missing,
-                        **values,
-                    }
-                )
-                bars[day].append(
-                    {
-                        "subject": bar.symbol,
-                        "symbol": bar.symbol,
-                        "exchange": bar.symbol.split(".")[0],
-                        "start": _clock(day, 9).astimezone(UTC).isoformat(),
-                        "end": _clock(day, 15).astimezone(UTC).isoformat(),
-                        "open": bar.open,
-                        "high": bar.high,
-                        "low": bar.low,
-                        "close": bar.close,
-                        "volume": bar.volume,
-                        "freq": "1d",
-                        "open_interest": bar.open_interest,
-                        "extra": {
-                            "source_sha256": bar.source_digest,
-                            "visibility_assumption": known,
+                        **{
+                            k: r[k]
+                            for k in (
+                                "symbol",
+                                "product",
+                                "listing_date",
+                                "maturity_date",
+                                "day",
+                                "known_at",
+                            )
                         },
+                        "subject": product,
                     }
                 )
                 cost = {
@@ -468,7 +354,7 @@ def prepare(directory, frame, template):
                     "close_today_rate": 0.0,
                     "close_fixed_per_lot": 0.0,
                     "close_today_fixed_per_lot": 0.0,
-                    "multiplier": values["multiplier"],
+                    "multiplier": r["multiplier"],
                 }
                 costs[day].append({"subject": None, **cost})
                 all_costs.append(cost)
@@ -486,12 +372,10 @@ def prepare(directory, frame, template):
                 "known_at": known,
             }
         ]
-    _publish(ResearchDay, root, research, days[0], end)
-    _publish(ResearchClock, root, clock, days[0], end)
     contract_record = _publish(
         ContractDay, root, contracts, days[0], end, {"symbols.json": _encode(symbol_maps)}
     )
-    _publish(FuturesBars, root, bars, days[0], end)
+    _publish(ContractCatalog, root, catalog, days[0], end)
     _publish(Calendar, root, cal, first_calendar, next_day)
     _publish(Costs, root, costs, days[0], end, {"execution-costs.json": _encode(all_costs)})
     _publish(

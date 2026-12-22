@@ -11,7 +11,7 @@ def test_gem_05_uses_registered_month_end_components_and_read_only_hurdle():
     assert config["decision_path"] == "composed" and config["mode"] == "event"
     assert config["timezone"] == "America/New_York"
     assert config["trading_gateway"]["klass"] == "joseph_trading_gw_bar.BarGateway"
-    assert config["dal"]["sources"]["daily_bars"] == ["tiingo"]
+    assert config["dal"]["sources"]["spot-bar"] == ["tiingo"]
     assert not (
         {"cache_dir", "revisions", "expected_records", "replay_manifests"} & config["dal"].keys()
     )
@@ -25,10 +25,12 @@ def test_gem_05_uses_registered_month_end_components_and_read_only_hurdle():
     tradeable = {"NYSE_ARCA.SPY", "NASDAQ.ACWX", "NYSE_ARCA.AGG"}
     hurdle = "NYSE_ARCA.BIL"
     assert {item["symbol"] for item in config["universe"]} == tradeable | {hurdle}
-    memory = config["dal"]["memory"]["providers"]
-    assert memory["tiingo"]["calendar"] == memory["exchange_calendars"]["calendar"] == "XNYS"
-    assert {item["symbol"] for item in memory["tiingo"]["mappings"]} == tradeable | {hurdle}
-    assert all(str(item["start"]) == "2013-12-31" for item in memory["tiingo"]["mappings"])
+    assert "memory" not in config["dal"]
+    providers = config["dal"]["providers"]
+    assert all("cache" not in settings for settings in providers.values())
+    assert providers["tiingo"]["calendar"] == providers["exchange_calendars"]["calendar"] == "XNYS"
+    assert {item["symbol"] for item in providers["tiingo"]["mappings"]} == tradeable | {hurdle}
+    assert all(str(item["start"]) == "2013-12-31" for item in providers["tiingo"]["mappings"])
     rotation, *benchmarks = config["strategies"]
     assert rotation["klass"] == "joseph_alpha.gem.GEM"
     assert rotation["params"]["gate"] == "us_gate"

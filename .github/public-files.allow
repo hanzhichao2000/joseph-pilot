@@ -144,4 +144,5 @@ notebooks/commodity-multifactor/china/checks.py
 notebooks/commodity-multifactor/china/display_case.py
 notebooks/commodity-multifactor/china/commodity_reference.py
 notebooks/commodity-multifactor/china/commodity_sample.py
+notebooks/commodity-multifactor/china/constructor_check.py
 src/joseph_pilot_commodity_demo/__init__.py
