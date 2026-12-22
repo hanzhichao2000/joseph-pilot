@@ -66,6 +66,8 @@ notebooks/dual-momentum/gem/05_joseph_batch.ipynb
 notebooks/dual-momentum/gem/README.md
 notebooks/dual-momentum/gem/SOURCE.md
 notebooks/dual-momentum/gem/batch.yaml
+notebooks/dual-momentum/gem_check.py
+notebooks/dual-momentum/gem_reconcile.py
 notebooks/dual-momentum/gem_history.py
 notebooks/dual-momentum/metrics.py
 notebooks/dual-momentum/reference.py
@@ -109,6 +111,7 @@ tests/notebooks/test_dual_momentum.py
 tests/notebooks/test_dual_momentum_batch_admission.py
 tests/notebooks/test_dual_momentum_china.py
 tests/notebooks/test_dual_momentum_outputs.py
+tests/notebooks/test_gem_reconciliation.py
 tests/notebooks/test_symbol_identity.py
 tests/test_china_select_all.py
 tests/test_futures_stat_arb.py
