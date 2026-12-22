@@ -72,7 +72,7 @@ def test_config_inherits_complete_scope_and_rejects_explicit_empty_scope():
     data = yaml.safe_load(CONFIG.read_text())
     # The notebook binds these paths before validation. This test never opens the files.
     dal = data["dal"]
-    with pytest.raises(ValueError, match="pinned daily_bars"):
+    with pytest.raises(ValueError, match="pinned spot-bar"):
         module.validate_batch_config(data)
     dal["revisions"] = {name: [name] for name in dal["sources"]}
     dal["expected_records"] = {name: f"expected/{name}.json" for name in dal["sources"]}

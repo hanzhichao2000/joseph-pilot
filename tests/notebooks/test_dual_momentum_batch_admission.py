@@ -11,7 +11,7 @@ def test_gem_05_uses_registered_month_end_components_and_read_only_hurdle():
     assert config["decision_path"] == "composed" and config["mode"] == "event"
     assert config["timezone"] == "America/New_York"
     assert config["trading_gateway"]["klass"] == "joseph_trading_gw_bar.BarGateway"
-    assert config["dal"]["sources"]["daily_bars"] == ["tiingo"]
+    assert config["dal"]["sources"]["spot-bar"] == ["tiingo"]
     assert not (
         {"cache_dir", "revisions", "expected_records", "replay_manifests"} & config["dal"].keys()
     )

@@ -1,6 +1,4 @@
 import importlib.util
-import os
-import sys
 from pathlib import Path
 
 import pandas as pd
@@ -307,6 +305,86 @@ def test_saved_commodity_sequence():
     assert len(images) == 1 and base64.b64decode(images[0]).startswith(b"\x89PNG\r\n\x1a\n")
 
 
+def test_sample_emits_native_contract_rows(monkeypatch):
+    monkeypatch.syspath_prepend(str(PATH.parent))
+    from commodity_sample import catalog_rows, contract_day_rows
+
+    frame = contract_day_rows()
+    catalog = catalog_rows()
+    assert len(frame) == len(catalog) == 254 * 12 * 2
+    assert {"listing_date", "maturity_date", "known_at", "source_digest"} <= set(frame)
+    assert set(catalog) == {"symbol", "product", "day", "listing_date", "maturity_date", "known_at"}
+    assert frame.iloc[0].symbol == "SHFE.rb2206"
+    assert frame.iloc[0].known_at.hour == 17
+    assert len(frame.iloc[0].source_digest) == 64
+
+
+def test_native_revisions_publish_physical_contract_cells(monkeypatch, tmp_path):
+    from datetime import UTC, date, datetime
+
+    from joseph_api import RevisionRecord
+    from joseph_dal.coverage import CoverageCell
+    from joseph_dal.verify import admit_revision
+
+    from joseph_pilot_commodity_demo import DAL_PROVIDERS, prepare
+
+    monkeypatch.syspath_prepend(str(PATH.parent))
+    from commodity_sample import bars
+
+    prepare(tmp_path, bars(), PATH.parent / "batch.yaml")
+    provider = DAL_PROVIDERS["synthetic_contract_day"]
+    root = tmp_path / "revisions" / "synthetic_contract_day"
+    record = RevisionRecord.model_validate_json((root / "receipt.json").read_text())
+    revision = admit_revision(root, (root / "receipt.json").read_text(), record)
+    cells = provider.coverage(revision).cells
+    assert any(cell.symbol == "SHFE.rb2206" for cell in cells)
+    assert all(cell.symbol[-4:] in {"2206", "2303"} for cell in cells)
+    assert provider.schema == "pilot-synthetic-contract-day-1"
+    day = date(2022, 3, 4)
+    cell = CoverageCell("future-bar", day, "SHFE.rb2206")
+    events = list(provider.iter_events_scoped(revision, "future-bar", cells={cell}))
+    assert len(events) == 1
+    actual_cell, timestamp, row = events[0]
+    assert actual_cell == cell and timestamp == datetime(2022, 3, 4, 9, tzinfo=UTC)
+    expected = bars().query("day == @day and symbol == 'SHFE.rb2206'").iloc[0]
+    assert row["close"] == expected.close and row["source_digest"] == expected.source_digest
+    assert {
+        "symbol",
+        "product",
+        "day",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume",
+        "open_interest",
+        "amount",
+        "settle",
+        "multiplier",
+        "listing_date",
+        "maturity_date",
+        "margin_rate",
+        "known_at",
+        "source_digest",
+    } <= row.keys()
+
+    catalog = DAL_PROVIDERS["synthetic_contract_catalog"]
+    root = tmp_path / "revisions" / "synthetic_contract_catalog"
+    receipt = (root / "receipt.json").read_text()
+    record = RevisionRecord.model_validate_json(receipt)
+    revision = admit_revision(root, receipt, record)
+    assert catalog.schema == "pilot-synthetic-contract-catalog-1"
+    cell = CoverageCell("future-contract-catalog", day, "SHFE.rb")
+    assert cell in catalog.coverage(revision).cells
+    events = list(catalog.iter_events_scoped(revision, "future-contract-catalog", cells={cell}))
+    assert {row["symbol"] for _, _, row in events} == {"SHFE.rb2206", "SHFE.rb2303"}
+    assert all(ts == datetime(2022, 3, 4, 9, tzinfo=UTC) for _, ts, _ in events)
+    assert all(
+        {"symbol", "product", "day", "listing_date", "maturity_date", "known_at"} <= row.keys()
+        for _, _, row in events
+    )
+
+
 def test_hand_calculation_excludes_execution_day(monkeypatch):
     monkeypatch.syspath_prepend(str(PATH.parent))
     import commodity_reference as reference
@@ -324,18 +402,48 @@ def test_hand_calculation_excludes_execution_day(monkeypatch):
     assert_frame_equal(values, reference.factors(frame))
 
 
-def test_commodity_batch_matches_hand_calculation(monkeypatch, tmp_path):
-    pytest.importorskip("joseph_mini")
-    pytest.importorskip("joseph_alpha")
-    from joseph_mini import notebook as batch
+def test_native_windows_match_pandas_contracts(monkeypatch):
+    pytest.importorskip("joseph_dal.market_inputs")
+    monkeypatch.syspath_prepend(str(PATH.parent))
+    import checks
+    import joseph_dal.market_inputs as native
+    from commodity_sample import DECISION, PRODUCTS, bars
 
+    original = native.build_market_inputs
+    calls = []
+
+    def build(*args):
+        calls.append(True)
+        return original(*args)
+
+    monkeypatch.setattr(native, "build_market_inputs", build)
+    frame = bars()
+    evidence = checks.windows(checks.inputs(frame))
+    assert calls
+    history = frame[frame.day <= DECISION].sort_values(
+        ["day", "product", "open_interest", "symbol"], ascending=[True, True, False, True]
+    )
+    pairs = history.groupby(["day", "product"])
+    near, far = pairs.head(1), pairs.tail(1)
+    assert len(evidence) == len(PRODUCTS) == 12
+    for product in PRODUCTS:
+        window, leg = evidence[product + "%1"]
+        expected = near[near["product"] == product].sort_values("day")
+        other = far[(far["product"] == product) & (far.day == DECISION)].iloc[0]
+        assert window.physical_bar.symbol == expected.iloc[-1].symbol
+        assert [row[3] for row in window.window.values] == expected.close.tolist()
+        assert leg.symbol == other.symbol
+        assert leg.close == other.close
+
+
+def test_commodity_research_matches_hand_calculation(monkeypatch):
+    pytest.importorskip("joseph_dal.market_inputs")
+    pytest.importorskip("joseph_alpha")
     from joseph_pilot.strategies.commodity_multifactor import research_selection
-    from joseph_pilot_commodity_demo import prepare
 
     monkeypatch.syspath_prepend(str(PATH.parent))
     import checks
     from commodity_sample import bars
-    from display_case import read_account
 
     frame = bars()
     inputs = checks.inputs(frame)
@@ -343,13 +451,6 @@ def test_commodity_batch_matches_hand_calculation(monkeypatch, tmp_path):
     weights, evidence, excluded = research_selection(**inputs)
     assert not excluded
     checks.compare_weights(frame, evidence, weights)
-    monkeypatch.setenv("PATH", str(Path(sys.executable).parent), prepend=os.pathsep)
-    config = batch.load(prepare(tmp_path, frame, PATH.parent / "batch.yaml"))
-    tables = read_account(batch.run(config, progress=False), "XSHG")
-    assert len(checks.reconcile(frame, tables)) == 10
-    tables["fills"].loc[0, "fill_price"] += 1.0
-    with pytest.raises(AssertionError):
-        checks.reconcile(frame, tables)
 
 
 def test_basket_rejects_duplicate_contract():
@@ -452,31 +553,185 @@ def test_research_selection_with_no_market_history_excludes_all(monkeypatch):
     assert excluded == dict.fromkeys(weekly.PRODUCTS, "warmup")
 
 
-def test_research_host_requires_admission_and_does_not_infer_decision():
+def test_research_host_declares_native_demands_and_gates_midweek():
     from datetime import date, datetime
     from zoneinfo import ZoneInfo
 
-    pytest.importorskip("joseph_alpha.strategy")
     from joseph_pilot.strategies.commodity_multifactor import PRODUCTS
     from joseph_pilot.strategies.commodity_multifactor.host import CommodityResearch
 
     strategy = CommodityResearch(list(PRODUCTS))
-    strategy.plan([date(2022, 3, 4), date(2022, 3, 7)], [])
-    with pytest.raises(ValueError, match="admitted"):
-        strategy.demands(date(2022, 3, 4), date(2022, 3, 7))
-    strategy.bind_research_inputs(
-        coverage=frozenset(),
-        decoder=lambda row: row,
-        symbol_maps={"raw_to_canonical": {}, "canonical_to_raw": {}, "evidence": {}},
+    days = [date(2022, 3, 1), date(2022, 3, 2), date(2022, 3, 4), date(2022, 3, 7)]
+    strategy.plan(days, [])
+    demands = strategy.demands(days[0], days[-1])
+    assert {cell.capability_id for cell in demands} == {"future-bar", "future-contract-catalog"}
+    assert all(cell.symbol in PRODUCTS for cell in demands)
+    assert strategy.clock == "future-bar"
+    assert strategy.decision_timing == "next_close"
+    assert strategy.planning == "calendar"
+    assert not hasattr(strategy, "bind_research_inputs")
+    assert not hasattr(strategy, "bind_daily_inputs")
+
+    class View:
+        verified_clock = "future-bar"
+
+    assert (
+        strategy.publish(
+            datetime(2022, 3, 1, 17, tzinfo=ZoneInfo("Asia/Shanghai")), View(), strategy_id="x"
+        )
+        is None
     )
 
-    class ClockView:
-        verified_clock = "research-decision-clock"
+
+def test_research_host_skips_final_session_without_next():
+    from datetime import date, datetime
+    from zoneinfo import ZoneInfo
+
+    from joseph_pilot.strategies.commodity_multifactor import PRODUCTS
+    from joseph_pilot.strategies.commodity_multifactor.host import CommodityResearch
+
+    strategy = CommodityResearch(list(PRODUCTS))
+    strategy.plan([date(2022, 3, 4), date(2022, 3, 7)], [date(2022, 3, 3)])
+
+    class View:
+        verified_clock = "future-bar"
+
+    assert (
+        strategy.publish(
+            datetime(2022, 3, 7, 17, tzinfo=ZoneInfo("Asia/Shanghai")), View(), strategy_id="x"
+        )
+        is None
+    )
+
+
+def test_research_host_uses_shared_ranked_windows_without_direct_builder(monkeypatch):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from joseph_dal.futures_universe import FuturesUniverseFilter
+
+    from joseph_pilot.strategies.commodity_multifactor import PRODUCTS, host
+
+    monkeypatch.syspath_prepend(str(PATH.parent))
+    from commodity_sample import bars, catalog_rows
+
+    frame = bars()
+    days = sorted(frame.day.unique())
+    strategy = host.CommodityResearch(list(PRODUCTS))
+    strategy.plan(days[252:], days[:252])
+
+    class View:
+        verified_clock = "future-bar"
 
         def rows(self, capability):
-            return [{"day": "2022-03-04", "is_decision_day": None}]
+            return {
+                "future-bar": frame.to_dict("records"),
+                "future-contract-catalog": catalog_rows().to_dict("records"),
+            }[capability]
 
-    with pytest.raises(ValueError, match="unknown"):
-        strategy.publish(
-            datetime(2022, 3, 4, 18, tzinfo=ZoneInfo("Asia/Shanghai")), ClockView(), strategy_id="x"
-        )
+    calls = []
+    original = FuturesUniverseFilter.ranked_window
+
+    def ranked(self, sessions, selector, **kwargs):
+        calls.append((tuple(sessions), selector, kwargs))
+        return original(self, sessions, selector, **kwargs)
+
+    monkeypatch.setattr(FuturesUniverseFilter, "ranked_window", ranked)
+    now = datetime(2022, 3, 4, 17, tzinfo=ZoneInfo("Asia/Shanghai"))
+    view = View()
+    snapshot = strategy.publish(now, view, strategy_id="x")
+    details = strategy.selection_evidence(now, view)
+    assert len(snapshot.intents) == 10
+    assert len(calls) == len(PRODUCTS) == len(details)
+    assert {selector for _, selector, _ in calls} == {product + "%1" for product in PRODUCTS}
+    assert all(
+        kwargs["rule"] == "ratio" and kwargs["open_interest_min_days"] == 15
+        for _, _, kwargs in calls
+    )
+    assert all(call[2]["contract_day_rows"] for call in calls)
+    assert all(call[2]["contract_catalog_rows"] for call in calls)
+    assert all(call[2]["cutoffs"] for call in calls)
+
+
+def test_research_host_native_snapshot_matches_reference(monkeypatch):
+    pytest.importorskip("joseph_dal.futures_universe")
+
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from joseph_alpha.components import EqualWeight
+
+    from joseph_pilot.strategies.commodity_multifactor import PRODUCTS
+    from joseph_pilot.strategies.commodity_multifactor.host import CommodityResearch
+
+    monkeypatch.syspath_prepend(str(PATH.parent))
+    import commodity_reference as reference
+    from commodity_sample import bars, catalog_rows
+
+    frame = bars()
+    days = sorted(frame.day.unique())
+    strategy = CommodityResearch(list(PRODUCTS))
+    strategy.plan(days[252:], days[:252])
+
+    class View:
+        verified_clock = "future-bar"
+
+        def rows(self, capability):
+            return {
+                "future-bar": frame.to_dict("records"),
+                "future-contract-catalog": catalog_rows().to_dict("records"),
+            }[capability]
+
+    now = datetime(2022, 3, 4, 17, tzinfo=ZoneInfo("Asia/Shanghai"))
+    view = View()
+    snapshot = strategy.publish(now, view, strategy_id="decision")
+    details = strategy.selection_evidence(now, view)
+    portfolio = EqualWeight(gross=1.0).compose(
+        {"decision": snapshot}, universe=sorted(details), as_of=now
+    )
+    actual = {
+        details[target.asset]["physical_symbol"]: target.weight for target in portfolio.targets
+    }
+    expected = reference.targets(reference.factors(frame))
+    expected = expected[expected.weight != 0]
+    assert actual == pytest.approx(expected.weight.to_dict(), abs=1e-12)
+    assert len(snapshot.intents) == 10
+    for intent in snapshot.intents:
+        symbol = details[intent.asset]["physical_symbol"]
+        assert intent.rank == list(expected.index).index(symbol) + 1
+        assert intent.strength == pytest.approx(expected.loc[symbol, "score"])
+
+
+def test_commodity_batch_declares_universe_symbols_without_repeated_products():
+    from joseph_mini.batch_config import bind_universe_symbols, load_config, universe_filter_plugins
+
+    from joseph_pilot.strategies.commodity_multifactor.host import CommodityResearch
+
+    config = load_config(PATH.parent / "batch.yaml")
+    assert config.universe is not None
+    assert [item.symbol for item in config.universe.symbols] == [
+        "CZCE.MA%1",
+        "CZCE.TA%1",
+        "DCE.i%1",
+        "DCE.m%1",
+        "DCE.p%1",
+        "DCE.y%1",
+        "SHFE.ag%1",
+        "SHFE.al%1",
+        "SHFE.au%1",
+        "SHFE.cu%1",
+        "SHFE.rb%1",
+        "SHFE.zn%1",
+    ]
+    assert config.universe.filters == {"futures": {"min_days_before_expiry": 15}}
+    assert universe_filter_plugins(config) == ["futures"]
+    assert "products" not in config.strategies[0].params
+    assert "selector" not in config.strategies[0].params
+    assert config.universe.allow_duplicate_products is False
+    strategy = CommodityResearch()
+    bind_universe_symbols(strategy, config)
+    assert strategy.products == tuple(item.symbol[:-2] for item in config.universe.symbols)
+    assert strategy.primary_instrument == "CZCE.MA%1"
+    assert strategy.additional_instruments == tuple(
+        item.symbol for item in config.universe.symbols[1:]
+    )

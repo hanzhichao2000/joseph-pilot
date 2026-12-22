@@ -1,7 +1,10 @@
 """Deterministic teaching data. Contract labels illustrate syntax only."""
 
-from datetime import date
+import hashlib
+import json
+from datetime import date, datetime, time
 from math import cos, sin
+from zoneinfo import ZoneInfo
 
 import exchange_calendars as xcals
 import pandas as pd
@@ -25,7 +28,7 @@ EXECUTION = date(2022, 3, 7)
 CAPITAL = 1_000_000
 
 
-def bars():
+def contract_day_rows():
     """253 observations through Friday, then one execution session."""
     days = xcals.get_calendar("XSHG").sessions_in_range("2021-02-19", EXECUTION).date
     assert len(days) == 254 and days[-2] == DECISION
@@ -39,9 +42,9 @@ def bars():
                     {
                         "day": day,
                         "product": product,
-                        "listed": date(2021, 1, 4),
+                        "listing_date": date(2021, 1, 4),
                         "symbol": product + ("2303" if far else "2206"),
-                        "expiry": date(2023, 3, 15) if far else date(2022, 6, 15),
+                        "maturity_date": date(2023, 3, 15) if far else date(2022, 6, 15),
                         "open": price - 1,
                         "high": price + 4,
                         "low": price - 4,
@@ -52,6 +55,19 @@ def bars():
                         "open_interest": 5000 if far else 20000,
                         "multiplier": 10,
                         "margin_rate": 0.10,
+                        "known_at": datetime.combine(day, time(17), ZoneInfo("Asia/Shanghai")),
                     }
                 )
+    for row in rows:
+        canonical = json.dumps(row, sort_keys=True, default=str)
+        row["source_digest"] = hashlib.sha256(canonical.encode()).hexdigest()
     return pd.DataFrame(rows)
+
+
+def catalog_rows():
+    columns = ["symbol", "product", "listing_date", "maturity_date", "day", "known_at"]
+    return contract_day_rows()[columns].copy()
+
+
+def bars():
+    return contract_day_rows()
