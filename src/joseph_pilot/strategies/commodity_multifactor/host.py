@@ -1,7 +1,6 @@
 """Registered commodity research snapshot strategy for a receipt-bound host."""
 
 from datetime import date, datetime
-from importlib import import_module
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -17,7 +16,7 @@ class CommodityResearch(WeightStrategy):  # type: ignore[misc]
     name = "commodity_research"
     products: tuple[str, ...] = ("placeholder",)
     timezone = "Asia/Shanghai"
-    clock = "contract-day"
+    clock = "future-bar"
     decision_timing = "next_close"
     planning = "calendar"
     lookback_sessions = 252
@@ -26,23 +25,26 @@ class CommodityResearch(WeightStrategy):  # type: ignore[misc]
 
     def __init__(
         self,
-        products: list[str],
+        products: list[str] | None = None,
         far_rule: str = "strict",
     ) -> None:
         super().__init__()
-        if len(products) < 10 or len(set(products)) != len(products):
+        if products is not None and (len(products) < 10 or len(set(products)) != len(products)):
             raise ValueError("expected at least ten unique products")
         if far_rule not in ("strict", "liquid"):
             raise ValueError("expected a research far rule")
-        self.products = tuple(products)
-        self.primary_instrument = self.products[0] + "%1"
+        self.products = tuple(products or ())
+        self.primary_instrument = self.products[0] + "%1" if self.products else ""
         self.additional_instruments = tuple(p + "%1" for p in self.products[1:])
         self.far_rule = far_rule
         self._cached: tuple[datetime, int, Any, dict[str, Any]] | None = None
         self.exclusions: dict[str, str] = {}
 
     def plan(self, sessions: list[date], warmup_sessions: list[date]) -> None:
+        if len(self.products) < 10 or len(set(self.products)) != len(self.products):
+            raise ValueError("expected at least ten unique products")
         super().plan(sessions, warmup_sessions)
+        self._active: tuple[str, ...] = ()
         self.calendar = tuple(warmup_sessions) + tuple(sessions)
         if any(a >= b for a, b in zip(self.calendar, self.calendar[1:])):
             raise ValueError("calendar must be strictly increasing")
@@ -52,9 +54,9 @@ class CommodityResearch(WeightStrategy):  # type: ignore[misc]
         days = set(self.calendar)
         if not days:
             raise ValueError("plan requires an explicit session calendar")
-        return {CoverageCell(self.clock, d, None) for d in days} | {
+        return {
             CoverageCell(capability, d, product)
-            for capability in ("contract-day", "contract-catalog")
+            for capability in ("future-bar", "future-contract-catalog")
             for d in days
             for product in self.products
         }
@@ -66,20 +68,24 @@ class CommodityResearch(WeightStrategy):  # type: ignore[misc]
         if view.verified_clock != self.clock or as_of.utcoffset() is None:
             raise ValueError("expected a verified offset-aware research clock")
         day = as_of.astimezone(ZoneInfo(self.timezone)).date()
-        if day not in self.calendar or self.calendar.index(day) + 1 >= len(self.calendar):
+        if day not in self.calendar:
             raise ValueError("next trading session is not verified")
         end = self.calendar.index(day) + 1
-        if day.isocalendar()[:2] == self.calendar[end].isocalendar()[:2]:
+        weekly = (
+            end < len(self.calendar)
+            and day.isocalendar()[:2] != self.calendar[end].isocalendar()[:2]
+        )
+        if not weekly and not self._active:
             self._cached = None
             return None
-        window_sessions = self.calendar[max(0, end - 253) : end]
+        window_sessions = self.calendar[max(0, end - 253) : end] if weekly else (day,)
         window_days = set(window_sessions)
 
         def row_day(row: Any) -> date:
             value = row["day"]
             return date.fromisoformat(value) if isinstance(value, str) else value
 
-        day_rows = [row for row in view.rows("contract-day") if row_day(row) in window_days]
+        day_rows = [row for row in view.rows("future-bar") if row_day(row) in window_days]
         tick_rows = [row for row in day_rows if row_day(row) == day]
         if not tick_rows or any(
             (
@@ -92,41 +98,72 @@ class CommodityResearch(WeightStrategy):  # type: ignore[misc]
         ):
             raise ValueError("decision time must match the verified session clock")
         catalog_rows: dict[date, list[Any]] = {d: [] for d in window_sessions}
-        for row in view.rows("contract-catalog"):
+        for row in view.rows("future-contract-catalog"):
             d = row_day(row)
             if d in catalog_rows:
                 catalog_rows[d].append(row)
         if any(not rows for rows in catalog_rows.values()):
             raise ValueError("required catalog data source is missing")
-        try:
-            constructor = import_module("joseph_dal.market_inputs").build_market_inputs
-        except (ImportError, AttributeError) as exc:
-            raise ValueError(
-                "missing joseph_dal.market_inputs.build_market_inputs; the DAL pin must move"
-            ) from exc
-        markets, mappings = constructor(window_sessions, self.products, day_rows, catalog_rows)
-        if set(mappings) != window_days:
-            raise ValueError("required catalog mapping is incomplete")
-        snapshot, evidence, self.exclusions = research_snapshot(
-            calendar=self.calendar,
-            as_of=as_of,
-            markets=markets,
-            contract_products=mappings,
-            products=self.products,
-            far_rule=self.far_rule,
-            strategy_id=strategy_id,
-        )
+
+        def row_clock(row: Any) -> datetime:
+            value = row["known_at"]
+            return datetime.fromisoformat(value) if isinstance(value, str) else value
+
+        by_session: dict[tuple[str, date], list[Any]] = {}
+        for row in day_rows:
+            if row.get("amount") is not None and row.get("known_at") is not None:
+                by_session.setdefault((row["product"], row_day(row)), []).append(row)
+        cutoffs = {}
+        for product in self.products:
+            product_cutoffs = {}
+            for session in window_sessions:
+                bars = by_session.get((product, session), [])
+                roster = [row for row in catalog_rows[session] if row.get("product") == product]
+                source = bars or roster
+                if source:
+                    product_cutoffs[session] = max(row_clock(row) for row in source)
+            cutoffs[product] = product_cutoffs
+        window_inputs = {
+            "contract_day_rows": day_rows,
+            "contract_catalog_rows": catalog_rows,
+            "cutoffs": cutoffs,
+        }
+        if weekly:
+            snapshot, evidence, self.exclusions = research_snapshot(
+                calendar=self.calendar,
+                as_of=as_of,
+                window_inputs=window_inputs,
+                products=self.products,
+                far_rule=self.far_rule,
+                strategy_id=strategy_id,
+            )
+            self._active = tuple(item.asset for item in snapshot.intents)
+        else:
+            from joseph_dal.futures_universe import FuturesUniverseFilter
+
+            snapshot = None
+            evidence = {}
+            for key in self._active:
+                current = FuturesUniverseFilter().ranked_window(
+                    (day,),
+                    key,
+                    contract_day_rows=day_rows,
+                    contract_catalog_rows=catalog_rows,
+                    cutoffs=cutoffs[key.removesuffix("%1")],
+                    rule="ratio",
+                    open_interest_min_days=15,
+                )
+                evidence[key] = (current, None)
         details = {}
         for selector, (window, _far) in evidence.items():
             decisions = window.window.decisions
             raw = window.physical_bar.symbol
             sources = {}
             for item in decisions:
-                market = markets[item.product][item.day]
                 sources[item.day.isoformat()] = {
-                    "roster": market.roster_digest,
-                    "mapping": mappings[item.day].source_digest,
-                    "bars": {bar.symbol: bar.source_digest for bar in market.bars},
+                    "roster": item.roster_digest,
+                    "mapping": window.contract_mappings[item.day].source_digest,
+                    "bars": {bar.symbol: bar.source_digest for bar in item.evidence},
                 }
             details[selector] = {
                 "selector": selector,

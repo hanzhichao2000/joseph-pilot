@@ -274,10 +274,10 @@ def test_china_batch_notebook_reads_unified_results():
     assert settings["plugins"] == PLUGINS
     assert all(item["inputs"] == ["adj_close"] for item in settings["factors"])
     assert settings["dal"] == {
-        "corporate_actions": {"source": "daily_bars"},
+        "corporate_actions": {"source": "spot-bar"},
         "sources": {
-            "daily_bars": ["cnequity_daily"],
-            "trading_calendar": ["cnequity_calendar"],
+            "spot-bar": ["cnequity_daily"],
+            "trading-calendar": ["cnequity_calendar"],
         },
     }
     assert [item["symbol"] for item in settings["universe"]] == POOL

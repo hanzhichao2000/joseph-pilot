@@ -341,8 +341,8 @@ def test_native_revisions_publish_physical_contract_cells(monkeypatch, tmp_path)
     assert all(cell.symbol[-4:] in {"2206", "2303"} for cell in cells)
     assert provider.schema == "pilot-synthetic-contract-day-1"
     day = date(2022, 3, 4)
-    cell = CoverageCell("contract-day", day, "SHFE.rb2206")
-    events = list(provider.iter_events_scoped(revision, "contract-day", cells={cell}))
+    cell = CoverageCell("future-bar", day, "SHFE.rb2206")
+    events = list(provider.iter_events_scoped(revision, "future-bar", cells={cell}))
     assert len(events) == 1
     actual_cell, timestamp, row = events[0]
     assert actual_cell == cell and timestamp == datetime(2022, 3, 4, 9, tzinfo=UTC)
@@ -374,9 +374,9 @@ def test_native_revisions_publish_physical_contract_cells(monkeypatch, tmp_path)
     record = RevisionRecord.model_validate_json(receipt)
     revision = admit_revision(root, receipt, record)
     assert catalog.schema == "pilot-synthetic-contract-catalog-1"
-    cell = CoverageCell("contract-catalog", day, "SHFE.rb")
+    cell = CoverageCell("future-contract-catalog", day, "SHFE.rb")
     assert cell in catalog.coverage(revision).cells
-    events = list(catalog.iter_events_scoped(revision, "contract-catalog", cells={cell}))
+    events = list(catalog.iter_events_scoped(revision, "future-contract-catalog", cells={cell}))
     assert {row["symbol"] for _, _, row in events} == {"SHFE.rb2206", "SHFE.rb2303"}
     assert all(ts == datetime(2022, 3, 4, 9, tzinfo=UTC) for _, ts, _ in events)
     assert all(
@@ -564,13 +564,16 @@ def test_research_host_declares_native_demands_and_gates_midweek():
     days = [date(2022, 3, 1), date(2022, 3, 2), date(2022, 3, 4), date(2022, 3, 7)]
     strategy.plan(days, [])
     demands = strategy.demands(days[0], days[-1])
-    assert {cell.capability_id for cell in demands} == {"contract-day", "contract-catalog"}
-    assert strategy.clock == "contract-day"
+    assert {cell.capability_id for cell in demands} == {"future-bar", "future-contract-catalog"}
+    assert all(cell.symbol in PRODUCTS for cell in demands)
+    assert strategy.clock == "future-bar"
     assert strategy.decision_timing == "next_close"
+    assert strategy.planning == "calendar"
     assert not hasattr(strategy, "bind_research_inputs")
+    assert not hasattr(strategy, "bind_daily_inputs")
 
     class View:
-        verified_clock = "contract-day"
+        verified_clock = "future-bar"
 
     assert (
         strategy.publish(
@@ -580,9 +583,32 @@ def test_research_host_declares_native_demands_and_gates_midweek():
     )
 
 
-def test_research_host_missing_constructor_explains_pin(monkeypatch):
+def test_research_host_skips_final_session_without_next():
+    from datetime import date, datetime
+    from zoneinfo import ZoneInfo
+
+    from joseph_pilot.strategies.commodity_multifactor import PRODUCTS
+    from joseph_pilot.strategies.commodity_multifactor.host import CommodityResearch
+
+    strategy = CommodityResearch(list(PRODUCTS))
+    strategy.plan([date(2022, 3, 4), date(2022, 3, 7)], [date(2022, 3, 3)])
+
+    class View:
+        verified_clock = "future-bar"
+
+    assert (
+        strategy.publish(
+            datetime(2022, 3, 7, 17, tzinfo=ZoneInfo("Asia/Shanghai")), View(), strategy_id="x"
+        )
+        is None
+    )
+
+
+def test_research_host_uses_shared_ranked_windows_without_direct_builder(monkeypatch):
     from datetime import datetime
     from zoneinfo import ZoneInfo
+
+    from joseph_dal.futures_universe import FuturesUniverseFilter
 
     from joseph_pilot.strategies.commodity_multifactor import PRODUCTS, host
 
@@ -595,29 +621,40 @@ def test_research_host_missing_constructor_explains_pin(monkeypatch):
     strategy.plan(days[252:], days[:252])
 
     class View:
-        verified_clock = "contract-day"
+        verified_clock = "future-bar"
 
         def rows(self, capability):
             return {
-                "contract-day": frame.to_dict("records"),
-                "contract-catalog": catalog_rows().to_dict("records"),
+                "future-bar": frame.to_dict("records"),
+                "future-contract-catalog": catalog_rows().to_dict("records"),
             }[capability]
 
-    def missing(name):
-        raise ModuleNotFoundError(name=name)
+    calls = []
+    original = FuturesUniverseFilter.ranked_window
 
-    monkeypatch.setattr(host, "import_module", missing)
-    with pytest.raises(ValueError, match="build_market_inputs.*DAL pin"):
-        strategy.publish(
-            datetime(2022, 3, 4, 17, tzinfo=ZoneInfo("Asia/Shanghai")), View(), strategy_id="x"
-        )
+    def ranked(self, sessions, selector, **kwargs):
+        calls.append((tuple(sessions), selector, kwargs))
+        return original(self, sessions, selector, **kwargs)
+
+    monkeypatch.setattr(FuturesUniverseFilter, "ranked_window", ranked)
+    now = datetime(2022, 3, 4, 17, tzinfo=ZoneInfo("Asia/Shanghai"))
+    view = View()
+    snapshot = strategy.publish(now, view, strategy_id="x")
+    details = strategy.selection_evidence(now, view)
+    assert len(snapshot.intents) == 10
+    assert len(calls) == len(PRODUCTS) == len(details)
+    assert {selector for _, selector, _ in calls} == {product + "%1" for product in PRODUCTS}
+    assert all(
+        kwargs["rule"] == "ratio" and kwargs["open_interest_min_days"] == 15
+        for _, _, kwargs in calls
+    )
+    assert all(call[2]["contract_day_rows"] for call in calls)
+    assert all(call[2]["contract_catalog_rows"] for call in calls)
+    assert all(call[2]["cutoffs"] for call in calls)
 
 
 def test_research_host_native_snapshot_matches_reference(monkeypatch):
-    pytest.importorskip(
-        "joseph_dal.market_inputs",
-        reason="DAL pin predates market_inputs; runs in the DAL worktree venv until the pin moves",
-    )
+    pytest.importorskip("joseph_dal.futures_universe")
 
     from datetime import datetime
     from zoneinfo import ZoneInfo
@@ -637,12 +674,12 @@ def test_research_host_native_snapshot_matches_reference(monkeypatch):
     strategy.plan(days[252:], days[:252])
 
     class View:
-        verified_clock = "contract-day"
+        verified_clock = "future-bar"
 
         def rows(self, capability):
             return {
-                "contract-day": frame.to_dict("records"),
-                "contract-catalog": catalog_rows().to_dict("records"),
+                "future-bar": frame.to_dict("records"),
+                "future-contract-catalog": catalog_rows().to_dict("records"),
             }[capability]
 
     now = datetime(2022, 3, 4, 17, tzinfo=ZoneInfo("Asia/Shanghai"))
@@ -663,3 +700,38 @@ def test_research_host_native_snapshot_matches_reference(monkeypatch):
         symbol = details[intent.asset]["physical_symbol"]
         assert intent.rank == list(expected.index).index(symbol) + 1
         assert intent.strength == pytest.approx(expected.loc[symbol, "score"])
+
+
+def test_commodity_batch_declares_universe_symbols_without_repeated_products():
+    from joseph_mini.batch_config import bind_universe_symbols, load_config, universe_filter_plugins
+
+    from joseph_pilot.strategies.commodity_multifactor.host import CommodityResearch
+
+    config = load_config(PATH.parent / "batch.yaml")
+    assert config.universe is not None
+    assert [item.symbol for item in config.universe.symbols] == [
+        "CZCE.MA%1",
+        "CZCE.TA%1",
+        "DCE.i%1",
+        "DCE.m%1",
+        "DCE.p%1",
+        "DCE.y%1",
+        "SHFE.ag%1",
+        "SHFE.al%1",
+        "SHFE.au%1",
+        "SHFE.cu%1",
+        "SHFE.rb%1",
+        "SHFE.zn%1",
+    ]
+    assert config.universe.filters == {"futures": {"min_days_before_expiry": 15}}
+    assert universe_filter_plugins(config) == ["futures"]
+    assert "products" not in config.strategies[0].params
+    assert "selector" not in config.strategies[0].params
+    assert config.universe.allow_duplicate_products is False
+    strategy = CommodityResearch()
+    bind_universe_symbols(strategy, config)
+    assert strategy.products == tuple(item.symbol[:-2] for item in config.universe.symbols)
+    assert strategy.primary_instrument == "CZCE.MA%1"
+    assert strategy.additional_instruments == tuple(
+        item.symbol for item in config.universe.symbols[1:]
+    )

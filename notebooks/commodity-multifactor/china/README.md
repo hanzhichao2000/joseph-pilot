@@ -24,9 +24,18 @@ install of the wheel resolves main independently.
 With both environment variables below unset, [commodity_sample.py](commodity_sample.py) generates
 the same 12 products and 254 sessions offline. [02](commodity_reference.py) uses pandas
 without Joseph. [03 and 04](checks.py) verify the inputs and targets.
-05 publishes synthetic contract-day, contract-catalog, trading-calendar, execution-cost
-and contract-authority revisions and resolves the bindings in [batch.yaml](batch.yaml).
-Notebooks 01–04 are executed on native inputs; the 05 batch run is verified in acceptance.
+The futures strategy reads each product once through `future-bar` and
+`future-contract-catalog`. The `%1` selectors in `universe.symbols` use open
+interest and a minimum of 15 calendar days before expiry. The strategy
+refreshes active mappings between weekly decisions without issuing new targets.
+Equal scores use the original contract code when supplied. Providers with
+field-level publication times must include the time for turnover (`amount`)
+and any original code used for ranking.
+
+The synthetic example also publishes `trading-calendar`, `execution-costs`
+and `future-contract-authority`. Saved notebook results describe the earlier
+example run. The current synthetic Batch workflow still needs end-to-end
+verification.
 The pandas calculation only checks completed output.
 The reference expects the supplied single-account example unchanged.
 

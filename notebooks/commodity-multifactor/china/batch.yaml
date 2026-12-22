@@ -3,6 +3,22 @@ plugins:
 - joseph_pilot_commodity_demo
 start: '2022-03-04'
 end: '2022-03-07'
+universe:
+  symbols:
+  - {symbol: CZCE.MA%1}
+  - {symbol: CZCE.TA%1}
+  - {symbol: DCE.i%1}
+  - {symbol: DCE.m%1}
+  - {symbol: DCE.p%1}
+  - {symbol: DCE.y%1}
+  - {symbol: SHFE.ag%1}
+  - {symbol: SHFE.al%1}
+  - {symbol: SHFE.au%1}
+  - {symbol: SHFE.cu%1}
+  - {symbol: SHFE.rb%1}
+  - {symbol: SHFE.zn%1}
+  filters:
+    futures: {min_days_before_expiry: 15}
 portfolios:
 - id: combined
   klass: joseph_alpha.components.EqualWeight
@@ -18,19 +34,6 @@ strategies:
   accounts:
   - main
   params:
-    products:
-    - CZCE.MA
-    - CZCE.TA
-    - DCE.i
-    - DCE.m
-    - DCE.p
-    - DCE.y
-    - SHFE.ag
-    - SHFE.al
-    - SHFE.au
-    - SHFE.cu
-    - SHFE.rb
-    - SHFE.zn
     far_rule: strict
 trading_gateway:
   klass: NaiveBarGateway
@@ -41,24 +44,24 @@ trading_gateway:
     post_close_time: '15:00'
 dal:
   sources:
-    contract-day:
+    future-bar:
     - synthetic_contract_day
-    contract-catalog:
+    future-contract-catalog:
     - synthetic_contract_catalog
-    trading_calendar:
+    trading-calendar:
     - synthetic_calendar
     execution-costs:
     - synthetic_costs
-    contract-authority:
+    future-contract-authority:
     - synthetic_authority
   revisions:
-    contract-day:
+    future-bar:
     - revisions/synthetic_contract_day
-    contract-catalog:
+    future-contract-catalog:
     - revisions/synthetic_contract_catalog
-    trading_calendar:
+    trading-calendar:
     - revisions/synthetic_calendar
     execution-costs:
     - revisions/synthetic_costs
-    contract-authority:
+    future-contract-authority:
     - revisions/synthetic_authority

@@ -141,7 +141,7 @@ class _Provider:
         if len(cells) != len(index["cells"]):
             raise ValueError("duplicate cells")
         return Coverage(
-            cls.source, cls.schema, cells, True, complete=cls.capability == "trading_calendar"
+            cls.source, cls.schema, cells, True, complete=cls.capability == "trading-calendar"
         )
 
     @classmethod
@@ -156,7 +156,7 @@ class _Provider:
     def iter_events_scoped(cls, rev, capability, *, cells):
         if capability != cls.capability or not set(cells) <= cls.coverage(rev).cells:
             raise ValueError("invalid provider scope")
-        if cls.capability == "contract-authority":
+        if cls.capability == "future-contract-authority":
             return
         for day in sorted({c.day for c in cells}):
             for row in json.loads(rev.read_bytes(f"day/{day.isoformat()}.json")):
@@ -189,13 +189,13 @@ def _provider(name, capability, schema):
     )
 
 
-ContractDay = _provider("synthetic_contract_day", "contract-day", "pilot-synthetic-contract-day-1")
+ContractDay = _provider("synthetic_contract_day", "future-bar", "pilot-synthetic-contract-day-1")
 ContractCatalog = _provider(
-    "synthetic_contract_catalog", "contract-catalog", "pilot-synthetic-contract-catalog-1"
+    "synthetic_contract_catalog", "future-contract-catalog", "pilot-synthetic-contract-catalog-1"
 )
-Calendar = _provider("synthetic_calendar", "trading_calendar", "synthetic-calendar-1")
+Calendar = _provider("synthetic_calendar", "trading-calendar", "synthetic-calendar-1")
 Costs = _provider("synthetic_costs", "execution-costs", "1")
-Authority = _provider("synthetic_authority", "contract-authority", "synthetic-authority-1")
+Authority = _provider("synthetic_authority", "future-contract-authority", "synthetic-authority-1")
 DAL_PROVIDERS = {
     p.provider_id: p for p in (ContractDay, ContractCatalog, Calendar, Costs, Authority)
 }
