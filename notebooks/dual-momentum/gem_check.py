@@ -101,13 +101,23 @@ def audit(results, hurdle=HURDLE):
         days = [_iso(d) for d in tables["daily"].column("trading_date").to_pylist()]
         decisions = tables["decisions"].to_pylist()
         signals = sorted({_iso(row["trading_date"]) for row in decisions})
-        grid = sorted(set(days) | set(signals))
+        grid = sorted(set(days) | {day for day in signals if day < days[0]})
         following = dict(itertools.pairwise(grid))
         fills = tables["fills"].to_pylist()
         orders = tables["orders"].to_pylist()
         fill_days = sorted({_iso(row["trading_date"]) for row in fills})
         signal_of = {row["decision_id"]: _iso(row["trading_date"]) for row in decisions}
         order_signal = {row["order_id"]: signal_of.get(row["decision_id"]) for row in orders}
+        if len(order_signal) != len(orders):
+            raise ValueError(f"{name}: duplicate order ID")
+        off_session = []
+        for fill in fills:
+            order_id = fill["order_id"]
+            if order_id not in order_signal:
+                raise ValueError(f"{name}: fill references unknown order {order_id}")
+            expected = following.get(order_signal[order_id])
+            if expected is None or _iso(fill["trading_date"]) != expected:
+                off_session.append(order_id)
         first_signal = signals[0] if signals else None
         last_signal = signals[-1] if signals else None
         touched = [
@@ -131,6 +141,7 @@ def audit(results, hurdle=HURDLE):
             "first_fill_date": fill_days[0] if fill_days else None,
             "last_fill_date": fill_days[-1] if fill_days else None,
             "first_fill_is_next_session": following.get(first_signal) == (fill_days or [None])[0],
+            "fills_off_next_session": sorted(off_session),
             "orders_off_next_session": sorted(
                 row["order_id"]
                 for row in orders
@@ -389,6 +400,10 @@ def reconcile(paths, results, sessions=SESSIONS, capital=CAPITAL):
         if facts["orders_off_next_session"]:
             raise ValueError(
                 f"{name}: orders filled off the next session {facts['orders_off_next_session'][:3]}"
+            )
+        if facts["fills_off_next_session"]:
+            raise ValueError(
+                f"{name}: fills off the next session {facts['fills_off_next_session'][:3]}"
             )
         if facts["unfilled_orders"]:
             raise ValueError(f"{name}: unfilled orders {facts['unfilled_orders'][:3]}")

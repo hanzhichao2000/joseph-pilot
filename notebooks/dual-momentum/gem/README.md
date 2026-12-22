@@ -96,11 +96,11 @@ two apart when you audit the tables.
 
 [gem_check.py](../gem_check.py) compares the independent 02 ledger with the 05
 accounts in memory and audits the Batch tables alone. Run it from the Pilot root
-in the 04–05 environment after loading the token as described above. It makes
+after activating the 04–05 environment from the shared setup. It makes
 eight Tiingo requests and writes nothing unless you pass `--output`:
 
 ```sh
-.venv-batch/bin/python tests/notebooks/test_gem_reconciliation.py \
+python notebooks/dual-momentum/gem_reconcile.py \
   --env-file /path/to/private.env --output /path/to/private/reconciliation.json
 ```
 
@@ -109,7 +109,7 @@ namespaces of one interpreter, then compares daily equity per account:
 Rotation, Equal_weight, SPY, ACWX and AGG over 2,516 XNYS sessions within an
 absolute tolerance of 1e-7 USD, reporting the first differing date. The audit
 lists, per account, the first and last signal dates (month-end closes) and fill
-dates (next sessions), every order that filled off the next session, unfilled
+dates (next sessions), every order and fill outside the next session, unfilled
 orders, whether BIL was ever traded, dividend accruals, fees, and whether the
 last signal still has a forward session. Equality of daily equity does not
 establish per-decision equality, and later vendor revisions can change results.
