@@ -92,7 +92,6 @@ uv pip install --python .venv-guided/bin/python "git+https://github.com/hanzhich
 uv pip check --python .venv-guided/bin/python
 .venv-reference/bin/python -m ipykernel install --prefix="$PWD/.venv-guided" --name reference
 .venv-guided/bin/python -m ipykernel install --prefix="$PWD/.venv-guided" --name full
-.venv-guided/bin/jupyter lab notebooks/dual-momentum
 ```
 
 For both markets, run lessons 04 and 05 in the same locked Batch environment.
@@ -100,13 +99,20 @@ The Batch extra includes Mini, Alpha, the CNE and Tiingo providers and the bar
 gateway. China reads verified local inputs. GEM reads Tiingo in memory.
 
 ```sh
-UV_PROJECT_ENVIRONMENT=.venv-batch uv sync --locked --extra ux --extra batch
+UV_PROJECT_ENVIRONMENT=.venv-batch uv sync --locked --no-editable --extra ux --extra batch
 uv pip check --python .venv-batch/bin/python
-.venv-batch/bin/python -m ipykernel install --prefix="$PWD/.venv-guided" --name batch
+.venv-batch/bin/python -m ipykernel install --prefix="$PWD/.venv-guided" --name batch \
+  --env PATH "$PWD/.venv-batch/bin:\${PATH}"
 ```
 
 Before starting Jupyter, complete the [GEM setup](gem/README.md) or the
-[China setup](china-etf/README.md).
+[China setup](china-etf/README.md). The Batch kernel puts its own scripts
+first on PATH so the installed Joseph command and the Python runtime agree.
+Launch the server from the repository root after registering the kernels.
+
+```sh
+.venv-guided/bin/jupyter lab notebooks/dual-momentum
+```
 
 Open a strategy folder, select **reference** for 01 and 02 and **full** for 03.
 For 04 and 05, select **batch**. Restart Kernel and Run All separately in each notebook. Start kernels
