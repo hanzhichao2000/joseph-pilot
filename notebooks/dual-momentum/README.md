@@ -95,36 +95,12 @@ uv pip check --python .venv-guided/bin/python
 .venv-guided/bin/jupyter lab notebooks/dual-momentum
 ```
 
-For GEM 04 and 05, install the Batch extra in a separate environment.
-The lock selects Mini, Alpha, DAL and the Tiingo plugin. The calendar and
-symbol mappings live under `dal.providers` in [batch.yaml](gem/batch.yaml).
-Both sources default to in-memory admission. Keep the Tiingo token outside
-the file.
+For both markets, run lessons 04 and 05 in the same locked Batch environment.
+The Batch extra includes Mini, Alpha, the CNE and Tiingo providers and the bar
+gateway. China reads verified local inputs. GEM reads Tiingo in memory.
 
 ```sh
-UV_PROJECT_ENVIRONMENT=.venv-gem-batch uv sync --locked --extra ux --extra batch
-uv pip check --python .venv-gem-batch/bin/python
-.venv-gem-batch/bin/python -m ipykernel install --prefix="$PWD/.venv-guided" --name gem-batch
-```
-
-For China 04 and 05, create a separate environment from the Pilot lock and install
-these matching component revisions. The Pilot package is optional for these
-lessons; the components do not import it.
-The first sync is controlled by Pilot’s `uv.lock`. The subsequent install can
-change that resolved graph: its direct Git revisions are pinned, but its
-transitive dependencies (including the calendar lower bound) are not locked by
-Pilot. Record the final resolved package versions for a replay; this procedure
-alone does not reproduce an identical complete environment.
-
-```sh
-UV_PROJECT_ENVIRONMENT=.venv-batch uv sync --locked --extra ux
-uv pip install --python .venv-batch/bin/python \
-  'joseph-mini[ux] @ git+https://github.com/hanzhichao2000/joseph-mini.git@4400e69e26b260131a6fcc46a78d991e35f6a9e2' \
-  'joseph-alpha @ git+https://github.com/hanzhichao2000/joseph-alpha.git@926621605bda9580587f67b8836c59179bec35eb' \
-  'joseph-dal-cnequity @ git+https://github.com/hanzhichao2000/joseph-dal.git@473bd0baae4fbc16f3270a8d93bede1c8a54eddb#subdirectory=providers/cnequity' \
-  'joseph-trading-gw @ git+https://github.com/hanzhichao2000/joseph-trading-gw.git@4e40fd3f9a0c07a9f083536402fc09d89a906391' \
-  'joseph-trading-gw-bar @ git+https://github.com/hanzhichao2000/joseph-trading-gw.git@4e40fd3f9a0c07a9f083536402fc09d89a906391#subdirectory=plugins/bar' \
-  'exchange-calendars>=4.13.4'
+UV_PROJECT_ENVIRONMENT=.venv-batch uv sync --locked --extra ux --extra batch
 uv pip check --python .venv-batch/bin/python
 .venv-batch/bin/python -m ipykernel install --prefix="$PWD/.venv-guided" --name batch
 ```
@@ -133,7 +109,7 @@ Before starting Jupyter, complete the [GEM setup](gem/README.md) or the
 [China setup](china-etf/README.md).
 
 Open a strategy folder, select **reference** for 01 and 02 and **full** for 03.
-For 04 and 05, select **gem-batch** for GEM or **batch** for China. Restart Kernel and Run All separately in each notebook. Start kernels
+For 04 and 05, select **batch**. Restart Kernel and Run All separately in each notebook. Start kernels
 in the notebook's directory.
 Clear Tiingo outputs before saving. Publish only authorized summaries,
 annual returns, unit NAV and drawdown charts. Keep raw observations, individual

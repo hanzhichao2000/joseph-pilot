@@ -938,6 +938,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "joseph-dal-cnequity"
+version = "0.1.4"
+source = { git = "https://github.com/hanzhichao2000/joseph-dal.git?subdirectory=providers%2Fcnequity&rev=418482ab6f018f4653671798895c6f09deed1e05#418482ab6f018f4653671798895c6f09deed1e05" }
+dependencies = [
+    { name = "joseph-api" },
+    { name = "joseph-dal" },
+    { name = "pyarrow" },
+]
+
+[[package]]
 name = "joseph-dal-tiingo"
 version = "0.1.0"
 source = { git = "https://github.com/hanzhichao2000/joseph-dal.git?subdirectory=providers%2Ftiingo&rev=418482ab6f018f4653671798895c6f09deed1e05#418482ab6f018f4653671798895c6f09deed1e05" }
@@ -1003,6 +1013,7 @@ batch = [
     { name = "exchange-calendars" },
     { name = "ipykernel" },
     { name = "joseph-alpha" },
+    { name = "joseph-dal-cnequity" },
     { name = "joseph-dal-tiingo", extra = ["memory"] },
     { name = "joseph-mini" },
     { name = "matplotlib" },
@@ -1035,6 +1046,7 @@ requires-dist = [
     { name = "joseph-alpha", marker = "extra == 'batch'", git = "https://github.com/hanzhichao2000/joseph-alpha.git?rev=926621605bda9580587f67b8836c59179bec35eb" },
     { name = "joseph-api", git = "https://github.com/hanzhichao2000/joseph-api.git?rev=10596353c07b4ec1813d3d3f4fb40db817553645" },
     { name = "joseph-dal", git = "https://github.com/hanzhichao2000/joseph-dal.git?rev=main" },
+    { name = "joseph-dal-cnequity", marker = "extra == 'batch'", git = "https://github.com/hanzhichao2000/joseph-dal.git?subdirectory=providers%2Fcnequity&rev=418482ab6f018f4653671798895c6f09deed1e05" },
     { name = "joseph-dal-tiingo", extras = ["memory"], marker = "extra == 'batch'", git = "https://github.com/hanzhichao2000/joseph-dal.git?subdirectory=providers%2Ftiingo&rev=418482ab6f018f4653671798895c6f09deed1e05" },
     { name = "joseph-mini", marker = "extra == 'batch'", git = "https://github.com/hanzhichao2000/joseph-mini.git?rev=c8756ffa9ce7febda00f1c8510c4fd6a6ecb4ad5" },
     { name = "matplotlib", marker = "extra == 'batch'", specifier = ">=3.8" },

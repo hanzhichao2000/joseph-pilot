@@ -37,6 +37,10 @@ def test_dual_momentum_notebooks_save_executed_examples(market, monkeypatch):
         cells = json.loads(path.read_text())["cells"]
         code = [cell for cell in cells if cell["cell_type"] == "code"]
         outputs = [out for cell in code for out in cell["outputs"]]
+        if market == "china" and path.name.startswith(("04", "05")):
+            display = json.dumps(outputs)
+            assert "spot-bar: cnequity_daily" in display
+            assert "trading-calendar: cnequity_calendar" in display
         if path.name.startswith("05"):
             assert len(code) == 5
             assert code[0]["execution_count"] == 1 and code[0]["outputs"]
@@ -110,6 +114,8 @@ def test_dual_momentum_notebooks_save_executed_examples(market, monkeypatch):
                 assert "TopK(" in source and "InverseVolatility(" in source
                 assert "rule.select(" in source and "portfolio.allocate(" in source
                 assert "revisions_root=frozen" in source
+                assert 'dal["revisions"]["spot-bar"]' in source
+                assert 'dal["expected_records"]["spot-bar"]' in source
                 assert "redirect_stdout(StringIO())" in source
                 visible = json.dumps(outputs)
                 assert "Configuration" in visible and "session coverage checked" in visible
