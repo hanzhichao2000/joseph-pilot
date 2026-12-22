@@ -154,18 +154,22 @@ attributing a difference to the reader. A new download may change past data.
 
 ## Batch replay
 
-Run 04 and 05 beside [batch.yaml](batch.yaml) in a clean kernel. Use compatible
-installed builds of `joseph-mini[ux]` with `joseph_mini.notebook`, Alpha with
-`SelectAll`, DAL and its `joseph-dal-cnequity` provider with `cnequity_daily`,
-the execution plugin and the bar gateway with configurable fee rounding.
-Install pandas, Matplotlib and exchange-calendars for reporting and the XSHG
-session check. The Pilot package is unnecessary.
+Run 04 and 05 beside [batch.yaml](batch.yaml) in the [locked Batch kernel](../README.md).
+Set `CHINA_ETF_FROZEN_ROOT` before starting Jupyter. Mini looks up each
+revision and its independent expected record by the capability in the YAML.
+For an existing verified CNE bundle, add these relative links once inside a
+private **copy** of the bundle. Keep the original receipts and contents intact.
 
-Set `CHINA_ETF_FROZEN_ROOT` to a protected directory with the verified
-`daily_bars/` and `trading_calendar/` revisions and their independently trusted
-records in `expected/daily_bars.json` and `expected/trading_calendar.json`.
-Use the CNE provider’s `publish_daily_revision` and `publish_calendar_revision`
-with the original raw data, listings, halts and archived distribution notices.
+```sh
+cd "${CHINA_ETF_FROZEN_ROOT:?set the private bundle directory first}" || exit 1
+ln -s daily_bars spot-bar
+ln -s trading_calendar trading-calendar
+ln -s daily_bars.json expected/spot-bar.json
+ln -s trading_calendar.json expected/trading-calendar.json
+```
+
+Skip this step if the four capability paths already exist. The CNE adapter
+reads the original `daily_bars.revision.json` under `spot-bar/`.
 Check distributions, conversions and rounding against independent inventories
 for every symbol, including explicit coverage for symbols with no events.
 Keep each trusted expected record separate from its revision and receipt. The assumed

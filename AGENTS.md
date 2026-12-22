@@ -4,6 +4,23 @@ Use public packages and data for examples and published-strategy replications. I
 `SOURCE.md` with the publication, edition, chapter, and published parameters for each example
 notebook or strategy module.
 
+## Strategy lessons
+
+- For five-part series, use 01 for the idea and timing, 02 for the independent
+  reference, 03 for the DAL substitution and comparison, 04 for the Joseph
+  components, and 05 for the actual Batch configuration, run and account results.
+- Separate signal quality, frictionless target weights and funded performance.
+  Explain the benchmarks, execution assumptions and reasons for any weak evidence.
+- Use the installed components and one locked Batch environment. Follow the
+  documented kernel setup from a clean shell. Keep strategy parameters in YAML.
+  Do not inject source paths, precompute decisions or reconstruct missing results.
+- Execute changed lessons from fresh kernels. Save only outputs cleared for
+  redistribution. For memory-only inputs, keep the configuration display current
+  and explain what readers will see when they run the notebook.
+- Check the independent reference separately from the tutorial. Verify each
+  fill against its order, decision and session calendar, including later fills.
+  Test incorrect timing and missing data. Keep inputs and run records outside Git.
+
 ## Local checks
 
 Use Python 3.11 or newer. From the repository root, install the locked development environment
