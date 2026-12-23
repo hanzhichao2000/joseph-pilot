@@ -31,8 +31,10 @@ class CommodityResearch(WeightStrategy):  # type: ignore[misc]
         super().__init__()
         if products is not None and (len(products) < 10 or len(set(products)) != len(products)):
             raise ValueError("expected at least ten unique products")
-        if far_rule not in ("strict", "liquid"):
-            raise ValueError("expected a research far rule")
+        if far_rule == "liquid":
+            raise ValueError("far_rule liquid is retired; use strict.")
+        if far_rule != "strict":
+            raise ValueError("expected far_rule strict")
         self.products = tuple(products or ())
         self.primary_instrument = self.products[0] + "%1" if self.products else ""
         self.additional_instruments = tuple(p + "%1" for p in self.products[1:])
