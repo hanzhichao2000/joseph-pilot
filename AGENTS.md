@@ -62,8 +62,21 @@ python3 -m venv "$wheel_dir/venv"
 
 Joseph dependencies are pinned to a full commit SHA, never to a version range: of a released
 upstream tag, or, until the owner confirms the formal review (the dev phase), of a commit on the
-upstream's `main` whose `main` CI is green. During the dev phase, the DAL declaration is an
-exception: follow upstream `@main`, as Mini does, and record its exact resolved commit in `uv.lock`.
+upstream's `main` whose `main` CI is green. This repository is a strategy workspace, not a
+package for others to install, so it states its own dependency facts:
+
+- Install with `uv sync --locked`, adding the extras a lesson needs. `uv.lock` fixes the resolved
+  commits; a dependency upgrade refreshes the lock explicitly and verifies the CI of the selected
+  upstream `main` commit.
+- The direct Joseph dependencies, as declared in `pyproject.toml` (the source of truth; no SHA is
+  repeated here): `joseph-dal` and its same-repository `cnequity` and `tiingo` providers follow
+  upstream `@main`; `joseph-api`, `joseph-mini` (batch extra) and `joseph-alpha` (batch extra) are
+  pinned to a full commit SHA, and the `joseph-api` SHA is the one declared by the selected DAL
+  revision.
+- Installing the wheel with pip and extras is not a supported path: pip does not use `uv.lock` and
+  requires identical direct-reference strings for a package across the tree. The wheel smoke test
+  under Local checks installs the core wheel only; that stays unchanged.
+
 Keep this repository's `joseph-api` pin identical to the one declared by the selected DAL revision,
 and move the pins in a release pull
 request after the upstream tags exist or, in the dev phase, in an ordinary pull request that
