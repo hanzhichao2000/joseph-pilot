@@ -403,7 +403,13 @@ def test_hand_calculation_excludes_execution_day(monkeypatch):
 
 
 def test_native_windows_match_pandas_contracts(monkeypatch):
-    pytest.importorskip("joseph_dal.market_inputs")
+    # Unverified DAL integration: joseph_dal.market_inputs never landed in DAL main
+    # (DAL main ships daily.py and daily_inputs.py instead). Kept skipped until the
+    # follow-up migration to daily_inputs; do not count this skip as passing coverage.
+    pytest.importorskip(
+        "joseph_dal.market_inputs",
+        reason="joseph_dal.market_inputs absent from DAL main; DAL integration unverified",
+    )
     monkeypatch.syspath_prepend(str(PATH.parent))
     import checks
     import joseph_dal.market_inputs as native
@@ -437,7 +443,13 @@ def test_native_windows_match_pandas_contracts(monkeypatch):
 
 
 def test_commodity_research_matches_hand_calculation(monkeypatch):
-    pytest.importorskip("joseph_dal.market_inputs")
+    # Unverified DAL integration: joseph_dal.market_inputs never landed in DAL main
+    # (DAL main ships daily.py and daily_inputs.py instead). Kept skipped until the
+    # follow-up migration to daily_inputs; do not count this skip as passing coverage.
+    pytest.importorskip(
+        "joseph_dal.market_inputs",
+        reason="joseph_dal.market_inputs absent from DAL main; DAL integration unverified",
+    )
     pytest.importorskip("joseph_alpha")
     from joseph_pilot.strategies.commodity_multifactor import research_selection
 
@@ -791,6 +803,7 @@ def test_commodity_batch_declares_universe_symbols_without_repeated_products():
     from joseph_pilot.strategies.commodity_multifactor.host import CommodityResearch
 
     config = load_config(PATH.parent / "batch.yaml")
+    assert config.trading_gateway.params["fill_timing"] == "next_close"
     assert config.universe is not None
     assert [item.symbol for item in config.universe.symbols] == [
         "CZCE.MA%1",
