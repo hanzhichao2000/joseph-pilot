@@ -10,8 +10,8 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "pydantic-settings>=2.13.1",
-    "joseph-api @ git+https://github.com/hanzhichao2000/joseph-api.git@10596353c07b4ec1813d3d3f4fb40db817553645",
-    "joseph-dal @ git+https://github.com/hanzhichao2000/joseph-dal.git@main",
+    "joseph-api @ git+https://github.com/hanzhichao2000/joseph-api.git@a7bee999b73ca7a9e90afe76a0495d884b377020",
+    "joseph-dal @ git+https://github.com/hanzhichao2000/joseph-dal.git@42c4880880d63409b4cffa6dd0ac509b07eb3d18",
     "pandas>=2.2",
     "pyarrow>=26.0.1",
 ]
@@ -19,9 +19,9 @@ dependencies = [
 [project.optional-dependencies]
 batch = [
     "joseph-alpha @ git+https://github.com/hanzhichao2000/joseph-alpha.git@926621605bda9580587f67b8836c59179bec35eb",
-    "joseph-dal-cnequity @ git+https://github.com/hanzhichao2000/joseph-dal.git@418482ab6f018f4653671798895c6f09deed1e05#subdirectory=providers/cnequity",
-    "joseph-dal-tiingo[memory] @ git+https://github.com/hanzhichao2000/joseph-dal.git@418482ab6f018f4653671798895c6f09deed1e05#subdirectory=providers/tiingo",
-    "joseph-mini @ git+https://github.com/hanzhichao2000/joseph-mini.git@c8756ffa9ce7febda00f1c8510c4fd6a6ecb4ad5",
+    "joseph-dal-cnequity @ git+https://github.com/hanzhichao2000/joseph-dal.git@42c4880880d63409b4cffa6dd0ac509b07eb3d18#subdirectory=providers/cnequity",
+    "joseph-dal-tiingo[memory] @ git+https://github.com/hanzhichao2000/joseph-dal.git@42c4880880d63409b4cffa6dd0ac509b07eb3d18#subdirectory=providers/tiingo",
+    "joseph-mini @ git+https://github.com/hanzhichao2000/joseph-mini.git@main",
     "exchange-calendars>=4.13.4",
     "matplotlib>=3.8",
     "ipykernel>=6",

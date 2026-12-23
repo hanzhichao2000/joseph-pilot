@@ -38,6 +38,7 @@ strategies:
 trading_gateway:
   klass: NaiveBarGateway
   params:
+    fill_timing: next_close
     participation: 1.0
     commission_bp: 0
     slippage_bp: 0
