@@ -16,6 +16,9 @@ resolution-markers = [
     "python_full_version < '3.12' and sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 
+[manifest]
+overrides = [{ name = "joseph-dal", git = "https://github.com/hanzhichao2000/joseph-dal.git?rev=main" }]
+
 [[package]]
 name = "annotated-types"
 version = "0.8.0"
@@ -932,7 +935,7 @@ dependencies = [
 [[package]]
 name = "joseph-dal"
 version = "0.4.2"
-source = { git = "https://github.com/hanzhichao2000/joseph-dal.git?rev=42c4880880d63409b4cffa6dd0ac509b07eb3d18#42c4880880d63409b4cffa6dd0ac509b07eb3d18" }
+source = { git = "https://github.com/hanzhichao2000/joseph-dal.git?rev=main#e6a7c87968e4b9dbbe1a33833a36e198b8e2ff36" }
 dependencies = [
     { name = "joseph-api" },
 ]
@@ -940,7 +943,7 @@ dependencies = [
 [[package]]
 name = "joseph-dal-cnequity"
 version = "0.1.4"
-source = { git = "https://github.com/hanzhichao2000/joseph-dal.git?subdirectory=providers%2Fcnequity&rev=42c4880880d63409b4cffa6dd0ac509b07eb3d18#42c4880880d63409b4cffa6dd0ac509b07eb3d18" }
+source = { git = "https://github.com/hanzhichao2000/joseph-dal.git?subdirectory=providers%2Fcnequity&rev=main#e6a7c87968e4b9dbbe1a33833a36e198b8e2ff36" }
 dependencies = [
     { name = "joseph-api" },
     { name = "joseph-dal" },
@@ -950,7 +953,7 @@ dependencies = [
 [[package]]
 name = "joseph-dal-tiingo"
 version = "0.1.0"
-source = { git = "https://github.com/hanzhichao2000/joseph-dal.git?subdirectory=providers%2Ftiingo&rev=42c4880880d63409b4cffa6dd0ac509b07eb3d18#42c4880880d63409b4cffa6dd0ac509b07eb3d18" }
+source = { git = "https://github.com/hanzhichao2000/joseph-dal.git?subdirectory=providers%2Ftiingo&rev=main#e6a7c87968e4b9dbbe1a33833a36e198b8e2ff36" }
 dependencies = [
     { name = "joseph-dal" },
 ]
@@ -980,7 +983,7 @@ dependencies = [
 [[package]]
 name = "joseph-mini"
 version = "0.6.1"
-source = { git = "https://github.com/hanzhichao2000/joseph-mini.git?rev=main#03655600b4e9dc883dcf8498bd714a1d3dbf1c2a" }
+source = { git = "https://github.com/hanzhichao2000/joseph-mini.git?rev=2a3df97116c414a61f06dc859c14f24d877255f0#2a3df97116c414a61f06dc859c14f24d877255f0" }
 dependencies = [
     { name = "joseph-api" },
     { name = "joseph-dal" },
@@ -1045,10 +1048,10 @@ requires-dist = [
     { name = "ipykernel", marker = "extra == 'ux'", specifier = ">=6" },
     { name = "joseph-alpha", marker = "extra == 'batch'", git = "https://github.com/hanzhichao2000/joseph-alpha.git?rev=926621605bda9580587f67b8836c59179bec35eb" },
     { name = "joseph-api", git = "https://github.com/hanzhichao2000/joseph-api.git?rev=a7bee999b73ca7a9e90afe76a0495d884b377020" },
-    { name = "joseph-dal", git = "https://github.com/hanzhichao2000/joseph-dal.git?rev=42c4880880d63409b4cffa6dd0ac509b07eb3d18" },
-    { name = "joseph-dal-cnequity", marker = "extra == 'batch'", git = "https://github.com/hanzhichao2000/joseph-dal.git?subdirectory=providers%2Fcnequity&rev=42c4880880d63409b4cffa6dd0ac509b07eb3d18" },
-    { name = "joseph-dal-tiingo", extras = ["memory"], marker = "extra == 'batch'", git = "https://github.com/hanzhichao2000/joseph-dal.git?subdirectory=providers%2Ftiingo&rev=42c4880880d63409b4cffa6dd0ac509b07eb3d18" },
-    { name = "joseph-mini", marker = "extra == 'batch'", git = "https://github.com/hanzhichao2000/joseph-mini.git?rev=main" },
+    { name = "joseph-dal", git = "https://github.com/hanzhichao2000/joseph-dal.git?rev=main" },
+    { name = "joseph-dal-cnequity", marker = "extra == 'batch'", git = "https://github.com/hanzhichao2000/joseph-dal.git?subdirectory=providers%2Fcnequity&rev=main" },
+    { name = "joseph-dal-tiingo", extras = ["memory"], marker = "extra == 'batch'", git = "https://github.com/hanzhichao2000/joseph-dal.git?subdirectory=providers%2Ftiingo&rev=main" },
+    { name = "joseph-mini", marker = "extra == 'batch'", git = "https://github.com/hanzhichao2000/joseph-mini.git?rev=2a3df97116c414a61f06dc859c14f24d877255f0" },
     { name = "matplotlib", marker = "extra == 'batch'", specifier = ">=3.8" },
     { name = "matplotlib", marker = "extra == 'ux'", specifier = ">=3.8" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=2.4.1" },
