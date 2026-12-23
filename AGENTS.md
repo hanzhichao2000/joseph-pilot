@@ -63,7 +63,9 @@ python3 -m venv "$wheel_dir/venv"
 Joseph dependencies are pinned to a full commit SHA, never to a version range: of a released
 upstream tag, or, until the owner confirms the formal review (the dev phase), of a commit on the
 upstream's `main` whose `main` CI is green. During the dev phase, the DAL declaration is an
-exception: follow upstream `@main`, as Mini does, and record its exact resolved commit in `uv.lock`.
+exception: follow upstream `@main`, as Mini does for `joseph-dal`, and record its exact resolved
+commit in `uv.lock`; `joseph-api` stays at the identical full SHA that DAL, exec and trading-gw
+declare, since pip needs identical direct-reference strings.
 Keep this repository's `joseph-api` pin identical to the one declared by the selected DAL revision,
 and move the pins in a release pull
 request after the upstream tags exist or, in the dev phase, in an ordinary pull request that
