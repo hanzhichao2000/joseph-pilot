@@ -197,8 +197,10 @@ def research_snapshot(
             if near.product != product or result.available_after > as_of:
                 raise ValueError(f"Wrong product or unavailable window for {product}.")
             if far_rule == "strict":
+                # Strict selection delegates to DAL without a tradability filter.
                 far = ranked.far_leg(near, target_days=365, tolerance_days=90, min_gap_days=60)
             else:
+                # This declared strategy-level liquidity rule filters before choosing the target.
                 bars = {bar.symbol: bar for bar in near.evidence}
                 eligible = [
                     (abs((contract.expiry - near.day).days - 365), contract.symbol)

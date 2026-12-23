@@ -665,6 +665,93 @@ def test_research_host_uses_shared_ranked_windows_without_direct_builder(monkeyp
     assert all(call[2]["cutoffs"] for call in calls)
 
 
+def test_research_host_excludes_untraded_far_leg(monkeypatch):
+    import hashlib
+    import json
+    from datetime import date, datetime
+    from zoneinfo import ZoneInfo
+
+    import joseph_dal.ranked_futures as ranked
+
+    from joseph_pilot.strategies.commodity_multifactor import PRODUCTS
+    from joseph_pilot.strategies.commodity_multifactor.host import CommodityResearch
+
+    monkeypatch.syspath_prepend(str(PATH.parent))
+    from commodity_sample import DECISION, bars, catalog_rows
+
+    frame = bars()
+    catalog = catalog_rows()
+    runner = frame[frame.symbol == "SHFE.rb2303"].copy()
+    runner["symbol"] = "SHFE.rb2304"
+    runner["maturity_date"] = date(2023, 4, 15)
+    runner["source_digest"] = runner.drop(columns="source_digest").apply(
+        lambda row: hashlib.sha256(
+            json.dumps(row.to_dict(), sort_keys=True, default=str).encode()
+        ).hexdigest(),
+        axis=1,
+    )
+    frame = pd.concat([frame, runner], ignore_index=True)
+    catalog = pd.concat([catalog, runner[catalog.columns]], ignore_index=True)
+    frame.loc[(frame.day == DECISION) & (frame.symbol == "SHFE.rb2303"), "volume"] = 0
+    assert (
+        frame.loc[(frame.day == DECISION) & (frame.symbol == "SHFE.rb2304"), "volume"].iloc[0] > 0
+    )
+    days = sorted(frame.day.unique())
+    strategy = CommodityResearch(list(PRODUCTS), far_rule="strict")
+    strategy.plan(days[252:], days[:252])
+    selected = {}
+    original_far_leg = ranked.far_leg
+
+    def record_far_leg(near, **kwargs):
+        far = original_far_leg(near, **kwargs)
+        selected[near.product] = far.symbol if far else None
+        return far
+
+    monkeypatch.setattr(ranked, "far_leg", record_far_leg)
+
+    class View:
+        verified_clock = "future-bar"
+
+        def rows(self, capability):
+            return {
+                "future-bar": frame.to_dict("records"),
+                "future-contract-catalog": catalog.to_dict("records"),
+            }[capability]
+
+    now = datetime(2022, 3, 4, 17, tzinfo=ZoneInfo("Asia/Shanghai"))
+    view = View()
+    strategy.publish(now, view, strategy_id="decision")
+    assert strategy.exclusions["SHFE.rb"] == "untraded_overlap"
+    assert "SHFE.rb%1" not in strategy.selection_evidence(now, view)
+
+    from joseph_pilot.strategies.commodity_multifactor import host
+
+    actual_snapshot = host.research_snapshot
+    liquid_evidence = {}
+
+    def record_snapshot(**kwargs):
+        result = actual_snapshot(**kwargs)
+        liquid_evidence.update(result[1])
+        return result
+
+    monkeypatch.setattr(host, "research_snapshot", record_snapshot)
+    liquid = CommodityResearch(list(PRODUCTS), far_rule="liquid")
+    liquid.plan(days[252:], days[:252])
+    liquid.publish(now, view, strategy_id="liquid-decision")
+    assert "SHFE.rb" not in liquid.exclusions
+    assert liquid_evidence["SHFE.rb%1"][1].symbol == "SHFE.rb2304"
+
+    frame = frame[frame.symbol != "SHFE.rb2303"]
+    catalog = catalog[catalog.symbol != "SHFE.rb2303"]
+    strategy = CommodityResearch(list(PRODUCTS), far_rule="strict")
+    strategy.plan(days[252:], days[:252])
+    view = View()
+    strategy.publish(now, view, strategy_id="decision")
+    assert "SHFE.rb" not in strategy.exclusions
+    assert "SHFE.rb%1" in strategy.selection_evidence(now, view)
+    assert selected["SHFE.rb"] == "SHFE.rb2304"
+
+
 def test_research_host_native_snapshot_matches_reference(monkeypatch):
     pytest.importorskip("joseph_dal.futures_universe")
 
