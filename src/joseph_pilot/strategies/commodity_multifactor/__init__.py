@@ -130,10 +130,8 @@ def research_snapshot(
     not a fill or a backtest.
     """
     sessions = decision_window(calendar, as_of)
-    if far_rule == "liquid":
-        raise ValueError("far_rule liquid is retired; use strict.")
-    if far_rule != "strict":
-        raise ValueError("far_rule must be strict.")
+    if far_rule not in ("strict", "liquid"):
+        raise ValueError("far_rule must be strict or liquid.")
     products = tuple(products)
     if (
         len(products) < 10
@@ -198,7 +196,21 @@ def research_snapshot(
             near = result.window.decisions[-1]
             if near.product != product or result.available_after > as_of:
                 raise ValueError(f"Wrong product or unavailable window for {product}.")
-            far = ranked.far_leg(near, target_days=365, tolerance_days=90, min_gap_days=60)
+            if far_rule == "strict":
+                # Strict selection delegates to DAL without a tradability filter.
+                far = ranked.far_leg(near, target_days=365, tolerance_days=90, min_gap_days=60)
+            else:
+                # This declared strategy-level liquidity rule filters before choosing the target.
+                bars = {bar.symbol: bar for bar in near.evidence}
+                eligible = [
+                    (abs((contract.expiry - near.day).days - 365), contract.symbol)
+                    for contract in near.roster
+                    if 275 <= (contract.expiry - near.day).days <= 455
+                    and (contract.expiry - near.expiry).days >= 60
+                    and bars[contract.symbol].volume > 0
+                    and bars[contract.symbol].close > 0
+                ]
+                far = bars[min(eligible)[1]] if eligible else None
             if far is None:
                 excluded[product] = "no_far"
                 continue

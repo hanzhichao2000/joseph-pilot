@@ -565,19 +565,6 @@ def test_research_selection_with_no_market_history_excludes_all(monkeypatch):
     assert excluded == dict.fromkeys(weekly.PRODUCTS, "warmup")
 
 
-def test_retired_liquid_far_rule_is_rejected(monkeypatch):
-    from joseph_pilot.strategies.commodity_multifactor import research_snapshot
-    from joseph_pilot.strategies.commodity_multifactor.host import CommodityResearch
-
-    monkeypatch.setattr(
-        "joseph_pilot.strategies.commodity_multifactor.decision_window", lambda *_: ()
-    )
-    with pytest.raises(ValueError, match="liquid.*retired"):
-        research_snapshot(calendar=(), as_of=None, products=(), far_rule="liquid")
-    with pytest.raises(ValueError, match="liquid.*retired"):
-        CommodityResearch(far_rule="liquid")
-
-
 def test_research_host_declares_native_demands_and_gates_midweek():
     from datetime import date, datetime
     from zoneinfo import ZoneInfo
@@ -736,6 +723,23 @@ def test_research_host_excludes_untraded_far_leg(monkeypatch):
     strategy.publish(now, view, strategy_id="decision")
     assert strategy.exclusions["SHFE.rb"] == "untraded_overlap"
     assert "SHFE.rb%1" not in strategy.selection_evidence(now, view)
+
+    from joseph_pilot.strategies.commodity_multifactor import host
+
+    actual_snapshot = host.research_snapshot
+    liquid_evidence = {}
+
+    def record_snapshot(**kwargs):
+        result = actual_snapshot(**kwargs)
+        liquid_evidence.update(result[1])
+        return result
+
+    monkeypatch.setattr(host, "research_snapshot", record_snapshot)
+    liquid = CommodityResearch(list(PRODUCTS), far_rule="liquid")
+    liquid.plan(days[252:], days[:252])
+    liquid.publish(now, view, strategy_id="liquid-decision")
+    assert "SHFE.rb" not in liquid.exclusions
+    assert liquid_evidence["SHFE.rb%1"][1].symbol == "SHFE.rb2304"
 
     frame = frame[frame.symbol != "SHFE.rb2303"]
     catalog = catalog[catalog.symbol != "SHFE.rb2303"]
