@@ -352,7 +352,12 @@ def test_china_batch_notebook_reads_unified_results():
     assert settings["signal_generators"][0]["factors"] == ["trend"]
     assert settings["trading_gateway"] == {
         "klass": "joseph_trading_gw_bar.BarGateway",
-        "params": {"participation": 1.0, "commission_bp": 5, "round_fees": False},
+        "params": {
+            "fill_timing": "next_close",
+            "participation": 1.0,
+            "commission_bp": 5,
+            "round_fees": False,
+        },
     }
     assert (
         not ({"plugins", "cash_plugin", "sizers", "executions", "risk_managers"} - {"plugins"})
