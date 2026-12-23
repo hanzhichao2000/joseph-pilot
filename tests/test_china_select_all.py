@@ -67,23 +67,8 @@ def test_rejects_invalid_score_and_published_scope():
         strategy.publish(score({}), universe=POOL, strategy_id="x", granularity="contract")
 
 
-def test_config_inherits_complete_scope_and_rejects_explicit_empty_scope(monkeypatch):
+def test_config_inherits_complete_scope_and_rejects_explicit_empty_scope():
     module = pytest.importorskip("joseph_mini.batch_config")
-    import joseph_dal_cnequity
-
-    # Upstream cnequity still lists unbound cnequity_futures in DAL_PROVIDERS with the
-    # retired futures_bars capability (no canonical replacement in DAL), which Mini's
-    # plugin_declarations rejects even though this config uses only spot-bar and
-    # trading-calendar. Filter it here until the joseph-dal declaration fix lands.
-    monkeypatch.setattr(
-        joseph_dal_cnequity,
-        "DAL_PROVIDERS",
-        {
-            name: provider
-            for name, provider in joseph_dal_cnequity.DAL_PROVIDERS.items()
-            if name != "cnequity_futures"
-        },
-    )
     data = yaml.safe_load(CONFIG.read_text())
     # The notebook binds these paths before validation. This test never opens the files.
     dal = data["dal"]
