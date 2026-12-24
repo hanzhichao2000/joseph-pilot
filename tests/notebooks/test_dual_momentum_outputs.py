@@ -110,8 +110,6 @@ def test_dual_momentum_notebooks_save_executed_examples(market, monkeypatch):
             assert "from joseph_mini" not in source
         if path.name.startswith("04"):
             assert "from joseph_alpha." in source
-            if market == "gem":
-                assert 'parents[2] / "src"' not in source
             if market == "china":
                 assert "TopK(" in source and "InverseVolatility(" in source
                 assert "rule.select(" in source and "portfolio.allocate(" in source

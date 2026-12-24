@@ -42,7 +42,7 @@ copy and keep the same 2015–2024 evaluation dates.
 
 Use a separate kernel for 04 and 05. They need Mini with in-memory Batch and the UX
 extra, Alpha with `joseph_alpha.gem.GEM`, DAL with its Tiingo memory extra,
-and the bar gateway with explicit daily bars, next-close fills and unrounded fees. The older provider pin above is
+and the bar gateway with unrounded fees. The older provider pin above is
 for 03. Lesson 04 calls the Alpha components explicitly and then runs the
 same in-memory Batch entry as 05. Batch calculates its own decisions from the
 configured rules, independently of the teaching targets. The two Tiingo reads
@@ -107,16 +107,11 @@ python notebooks/dual-momentum/gem_reconcile.py \
 The driver executes 02 cells 1, 3, 5, 7, 9 and 05 cells 2, 4, 6 in separate
 namespaces of one interpreter, then compares daily equity per account:
 Rotation, Equal_weight, SPY, ACWX and AGG over 2,516 XNYS sessions within an
-absolute tolerance of 1e-7 USD, reporting the first differing date. On a comparison
-failure, the private JSON also records the expected/actual equity difference and
-first order status/reason for each differing account. The audit
+absolute tolerance of 1e-7 USD, reporting the first differing date. The audit
 lists, per account, the first and last signal dates (month-end closes) and fill
 dates (next sessions), every order and fill outside the next session, unfilled
 orders, whether BIL was ever traded, dividend accruals, fees, and whether the
-last signal still has a forward session. An order's `trading_date` is its
-terminal execution session, while `submitted_at` is the decision close; the
-next-session check intentionally compares the former to the fill session.
-Equality of daily equity does not
+last signal still has a forward session. Equality of daily equity does not
 establish per-decision equality, and later vendor revisions can change results.
 
 The checks run offline on synthetic vectors in CI
