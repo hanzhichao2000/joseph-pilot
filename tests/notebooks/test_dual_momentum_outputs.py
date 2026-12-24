@@ -110,12 +110,16 @@ def test_dual_momentum_notebooks_save_executed_examples(market, monkeypatch):
             assert "from joseph_mini" not in source
         if path.name.startswith("04"):
             assert "from joseph_alpha." in source
+            if market == "gem":
+                assert 'parents[2] / "src"' not in source
             if market == "china":
                 assert "TopK(" in source and "InverseVolatility(" in source
                 assert "rule.select(" in source and "portfolio.allocate(" in source
                 assert "revisions_root=frozen" in source
                 assert 'dal["revisions"]["spot-bar"]' in source
                 assert 'dal["expected_records"]["spot-bar"]' in source
+                assert "CnequityDailyBatchProvider" not in source
+                assert "daily_adapter(" in source and "open_stream(" in source
                 assert "redirect_stdout(StringIO())" in source
                 visible = json.dumps(outputs)
                 assert "Configuration" in visible and "session coverage checked" in visible
@@ -354,6 +358,7 @@ def test_china_batch_notebook_reads_unified_results():
         "klass": "joseph_trading_gw_bar.BarGateway",
         "params": {
             "fill_timing": "next_close",
+            "bar_class": "daily",
             "participation": 1.0,
             "commission_bp": 5,
             "round_fees": False,

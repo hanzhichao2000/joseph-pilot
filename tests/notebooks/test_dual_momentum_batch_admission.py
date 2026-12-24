@@ -10,7 +10,16 @@ def test_gem_05_uses_registered_month_end_components_and_read_only_hurdle():
     config = yaml.safe_load(path.read_text())
     assert config["decision_path"] == "composed" and config["mode"] == "event"
     assert config["timezone"] == "America/New_York"
-    assert config["trading_gateway"]["klass"] == "joseph_trading_gw_bar.BarGateway"
+    assert config["trading_gateway"] == {
+        "klass": "joseph_trading_gw_bar.BarGateway",
+        "params": {
+            "fill_timing": "next_close",
+            "bar_class": "daily",
+            "participation": 1.0,
+            "commission_bp": 5,
+            "round_fees": False,
+        },
+    }
     assert config["dal"]["sources"]["spot-bar"] == ["tiingo"]
     assert not (
         {"cache_dir", "revisions", "expected_records", "replay_manifests"} & config["dal"].keys()

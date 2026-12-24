@@ -42,7 +42,7 @@ copy and keep the same 2015–2024 evaluation dates.
 
 Use a separate kernel for 04 and 05. They need Mini with in-memory Batch and the UX
 extra, Alpha with `joseph_alpha.gem.GEM`, DAL with its Tiingo memory extra,
-and the bar gateway with unrounded fees. The older provider pin above is
+and the bar gateway with explicit daily bars, next-close fills and unrounded fees. The older provider pin above is
 for 03. Lesson 04 calls the Alpha components explicitly and then runs the
 same in-memory Batch entry as 05. Batch calculates its own decisions from the
 configured rules, independently of the teaching targets. The two Tiingo reads

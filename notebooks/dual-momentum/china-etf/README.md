@@ -65,7 +65,7 @@ same way on the same signal: `Equal_weight` takes every fund with a score at eac
 review, and each fund is held alone by a `SelectAll` strategy that
 publishes once at its first eligible review (`once_when_ready`) and never again.
 Both kinds leave the weights to EqualWeight. The accounts size whole shares
-(`lot_size: 1`), trade at the next close and pay 5 basis points per side.
+(`lot_size: 1`), use explicit daily bars, trade at the next close and pay 5 basis points per side.
 
 To try Top3, append `- {id: Top3_equal, initial_capital: 100000, lot_size: 1}`
 under `accounts`, `- {id: top3_equal, klass: joseph_alpha.components.EqualWeight, params: {gross: 1.0}}`
@@ -168,8 +168,9 @@ ln -s daily_bars.json expected/spot-bar.json
 ln -s trading_calendar.json expected/trading-calendar.json
 ```
 
-Skip this step if the four capability paths already exist. The CNE adapter
-reads the original `daily_bars.revision.json` under `spot-bar/`.
+Skip this step if the four capability paths already exist. DAL's read-only
+legacy adapter reads the original `daily_bars.revision.json` under `spot-bar/`;
+04 consumes its canonical `spot-bar` stream without calling the legacy provider.
 Check distributions, conversions and rounding against independent inventories
 for every symbol, including explicit coverage for symbols with no events.
 Keep each trusted expected record separate from its revision and receipt. The assumed
