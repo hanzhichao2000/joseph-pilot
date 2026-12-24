@@ -27,6 +27,11 @@ components where the contracts match.
   required provider and access, capability, symbols, date range including warm-up, output
   directory, and how to pass the resulting revision to the notebook. If the source is
   permissioned, explain how an authorized reader obtains access and how to supply it securely.
+- For a Joseph Batch configuration, prepare stored inputs with the same configuration:
+  `joseph batch --path-config <config> --prepare-only` prints one JSON report and exits non-zero
+  when a stage failed or is unresolved (see the joseph-mini README). Then run the normal batch in
+  a new process against the same cache; completed stages make no source calls. Name futures
+  products with exchange-qualified identities such as `CFFEX.IF`.
 - For stored sources, verify the revision ID and file digests through DAL before use. Show actual coverage and
   explain the calendar, raw and adjusted prices, corporate actions and any missing
   observations. Keep credentials, restricted source data and restricted outputs out of Git.
