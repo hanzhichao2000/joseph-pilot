@@ -113,7 +113,10 @@ first order status/reason for each differing account. The audit
 lists, per account, the first and last signal dates (month-end closes) and fill
 dates (next sessions), every order and fill outside the next session, unfilled
 orders, whether BIL was ever traded, dividend accruals, fees, and whether the
-last signal still has a forward session. Equality of daily equity does not
+last signal still has a forward session. An order's `trading_date` is its
+terminal execution session, while `submitted_at` is the decision close; the
+next-session check intentionally compares the former to the fill session.
+Equality of daily equity does not
 establish per-decision equality, and later vendor revisions can change results.
 
 The checks run offline on synthetic vectors in CI

@@ -47,10 +47,12 @@ experimental analytics for factor, portfolio and NAV evaluation. Batch independe
 at each decision and actual closing execution remain unverified.
 
 Lesson 05 replays the same rules through the installed Batch in Event mode
-and reads only its published results. The review close fixes the selection
-and the weights. The next session close turns them into whole shares from one
-common budget per account, after confirmed sales, at the unadjusted closing
-price with 5 basis points per side and no slippage. Ranking uses the
+and reads only its published results. The review close fixes the selection,
+weights and whole-share quantities from the visible prices and one common budget
+per account, then immediately submits the order intent. The next session close
+fills the order at the unadjusted closing price with 5 basis points per side and
+no slippage. If that execution price and fees make a whole buy unaffordable, the
+order is cancelled rather than resized. Ranking uses the
 180-session total-return window ending at the review close; the risk window
 is the prior 60 daily total returns. 2014 is warm-up, 2014-12-31 is the first
 review and accounts are valued from the first 2015 session to 2024-12-31.
