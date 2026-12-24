@@ -149,16 +149,24 @@ def reconcile_live(folder, env_file=None, requests=None):
             lesson05 = _execute(
                 folder / "05_joseph_batch.ipynb", LESSON_05_CELLS, {"display": lambda *a, **k: None}
             )
-            status.update(gem_check.reconcile(lesson02["paths"], lesson05["results"]))
-            status["status"] = "reconciled"
         except Exception as exc:  # noqa: BLE001
             status["status"] = "blocked"
             status["error"] = type(exc).__name__
-            if isinstance(exc, AssertionError) and exc.args and isinstance(exc.args[0], dict):
-                status["comparison"] = exc.args[0]
-                status["failure_details"] = _comparison_failure(
-                    lesson02["paths"], lesson05["results"], exc.args[0]
-                )
+        else:
+            try:
+                status.update(gem_check.reconcile(lesson02["paths"], lesson05["results"]))
+                status["status"] = "reconciled"
+            except Exception as exc:  # noqa: BLE001
+                status["status"] = "blocked"
+                status["error"] = type(exc).__name__
+                if isinstance(exc, AssertionError) and exc.args and isinstance(exc.args[0], dict):
+                    status["comparison"] = exc.args[0]
+                    try:
+                        status["failure_details"] = _comparison_failure(
+                            lesson02["paths"], lesson05["results"], exc.args[0]
+                        )
+                    except Exception as diagnostic:  # noqa: BLE001
+                        status["diagnostic_error"] = type(diagnostic).__name__
         status["requests"] = log.log
         status["retry_after"] = log.retry_after
     status["request_count"] = len(status["requests"])

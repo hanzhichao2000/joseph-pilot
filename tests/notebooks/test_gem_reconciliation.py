@@ -183,3 +183,19 @@ def test_compare_failure_captures_private_equity_and_order_diagnostics(gem_check
     assert row["first_order_status"] == "REJECTED"
     assert row["first_order_reason"] == "unsupported bar class"
     assert json.dumps(details)
+
+
+def test_lesson_assertion_preserves_generic_blocked_report(gem_check, monkeypatch):
+    monkeypatch.syspath_prepend(str(SHARED))
+    import gem_reconcile
+
+    def fail(*args, **kwargs):
+        raise AssertionError({"unexpected": "lesson failure"})
+
+    monkeypatch.setattr(gem_reconcile, "_execute", fail)
+    monkeypatch.chdir(ROOT)
+    status = gem_reconcile.reconcile_live(GEM, requests=gem_reconcile._Requests(interval=0))
+    assert status["status"] == "blocked"
+    assert status["error"] == "AssertionError"
+    assert status["request_count"] == 0
+    assert "comparison" not in status and "failure_details" not in status
