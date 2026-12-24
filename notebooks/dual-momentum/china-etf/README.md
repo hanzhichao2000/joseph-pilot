@@ -66,9 +66,11 @@ same way on the same signal: `Equal_weight` takes every fund with a score at eac
 review, and each fund is held alone by a `SelectAll` strategy that
 publishes once at its first eligible review (`once_when_ready`) and never again.
 Both kinds leave the weights to EqualWeight. The accounts size whole shares
-(`lot_size: 1`), use explicit daily bars, trade at the next session close and pay 5 basis points per side.
-The scheduler materializes that execution-day target; the gateway uses `same_close`
-on the execution day so it does not defer the order for another session.
+(`lot_size: 1`), use explicit daily bars, trade at the next close and pay 5 basis points per side.
+Review targets are sized and submitted at that same close; `next_close` fills on the following
+session. If that close makes a whole order unaffordable, the order is cancelled and the notebooks
+show its decision, submission time, quantity and reason while the account stays in cash. These
+execution-clock results do not match older outputs that used execution-day sizing.
 
 To try Top3, append `- {id: Top3_equal, initial_capital: 100000, lot_size: 1}`
 under `accounts`, `- {id: top3_equal, klass: joseph_alpha.components.EqualWeight, params: {gross: 1.0}}`

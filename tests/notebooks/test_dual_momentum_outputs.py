@@ -357,7 +357,7 @@ def test_china_batch_notebook_reads_unified_results():
     assert settings["trading_gateway"] == {
         "klass": "joseph_trading_gw_bar.BarGateway",
         "params": {
-            "fill_timing": "same_close",
+            "fill_timing": "next_close",
             "bar_class": "daily",
             "participation": 1.0,
             "commission_bp": 5,

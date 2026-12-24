@@ -95,4 +95,4 @@ accounts:
   - {id: AGG, initial_capital: 100000, lot_size: 1}
 trading_gateway:
   klass: joseph_trading_gw_bar.BarGateway
-  params: {fill_timing: same_close, bar_class: daily, participation: 1.0, commission_bp: 5, round_fees: false}
+  params: {fill_timing: next_close, bar_class: daily, participation: 1.0, commission_bp: 5, round_fees: false}
