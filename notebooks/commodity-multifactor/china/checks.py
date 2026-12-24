@@ -10,37 +10,44 @@ from commodity_sample import CAPITAL, DECISION, EXECUTION, PRODUCTS
 
 
 def inputs(frame):
-    from joseph_dal.market_inputs import build_market_inputs
-
     calendar = sorted(frame.day.unique())
-    sessions = [day for day in calendar if day <= DECISION][-253:]
-    catalog = frame[["day", "symbol", "product", "listing_date", "maturity_date", "known_at"]]
-    catalog_by_day = {day: group.to_dict("records") for day, group in catalog.groupby("day")}
-    markets, mapping = build_market_inputs(
-        sessions, PRODUCTS, frame.to_dict("records"), catalog_by_day
-    )
+    history = frame[frame.day <= DECISION]
+    catalog = history[["day", "symbol", "product", "listing_date", "maturity_date", "known_at"]]
     return {
         "calendar": calendar,
-        "markets": markets,
-        "contract_products": mapping,
+        "window_inputs": {
+            "contract_day_rows": history.to_dict("records"),
+            "contract_catalog_rows": {
+                day: group.to_dict("records") for day, group in catalog.groupby("day")
+            },
+            "cutoffs": {
+                product: group.groupby("day").known_at.max().to_dict()
+                for product, group in history.groupby("product")
+            },
+        },
         "products": PRODUCTS,
         "as_of": datetime(2022, 3, 4, 18, tzinfo=ZoneInfo("Asia/Shanghai")),
     }
 
 
 def windows(data):
-    from joseph_dal.ranked_futures import far_leg, point_in_time_window
+    from joseph_dal.futures_universe import FuturesUniverseFilter
+    from joseph_dal.ranked_futures import far_leg
+
+    from joseph_pilot.strategies.commodity_multifactor import EXPIRY_CUTOFF_DAYS
 
     days = [day for day in data["calendar"] if day <= DECISION][-253:]
+    source = data["window_inputs"]
     result = {}
     for product in PRODUCTS:
-        window = point_in_time_window(
+        window = FuturesUniverseFilter().ranked_window(
             days,
-            data["markets"][product],
-            rank=1,
+            product + "%1",
+            contract_day_rows=[r for r in source["contract_day_rows"] if r["product"] == product],
+            contract_catalog_rows=source["contract_catalog_rows"],
+            cutoffs=source["cutoffs"][product],
             rule="ratio",
-            contract_products=data["contract_products"],
-            open_interest_min_days=15,
+            open_interest_min_days=EXPIRY_CUTOFF_DAYS,
         )
         far = far_leg(
             window.window.decisions[-1], target_days=365, tolerance_days=90, min_gap_days=60

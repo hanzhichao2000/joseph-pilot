@@ -26,9 +26,12 @@ the same 12 products and 254 sessions offline. [02](commodity_reference.py) uses
 without Joseph. [03 and 04](checks.py) verify the inputs and targets.
 The futures strategy reads each product once through `future-bar` and
 `future-contract-catalog`. The `%1` selectors in `universe.symbols` use open
-interest and a minimum of 15 calendar days before expiry. The strategy
+interest and include contracts with exactly 15 calendar days left. DAL uses a
+strict cutoff, so the configuration and selection evidence use 14. The earlier
+cutoff of 15 excluded day 15. Recompute comparisons across this boundary.
+Equal open interest favors the earlier maturity, then the contract code. The strategy
 refreshes active mappings between weekly decisions without issuing new targets.
-Equal scores use the original contract code when supplied. Providers with
+Providers with
 field-level publication times must include the time for turnover (`amount`)
 and any original code used for ranking.
 
@@ -49,5 +52,5 @@ of switching to the demo. Inspect non-filled orders and use `tables` for
 details. Keep local results private and never commit them to the example.
 
 The original [factor helpers](factors.py) and [weekly selection](weekly_selection.py)
-remain available. See [source and assumptions](SOURCE.md) before using any
+are independent reference tools only. Batch uses DAL for contract selection. See [source and assumptions](SOURCE.md) before using any
 historical data.

@@ -18,7 +18,8 @@ universe:
   - {symbol: SHFE.rb%1}
   - {symbol: SHFE.zn%1}
   filters:
-    futures: {min_days_before_expiry: 15}
+    # Strict cutoff, so 15 calendar days remaining is eligible.
+    futures: {min_days_before_expiry: 14}
 portfolios:
 - id: combined
   klass: joseph_alpha.components.EqualWeight

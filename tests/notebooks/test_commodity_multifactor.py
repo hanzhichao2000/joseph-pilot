@@ -34,6 +34,54 @@ def test_pair_contracts_filters_and_chooses_nearest():
     assert pd.isna(result.loc["b", "far"])
 
 
+@pytest.mark.parametrize(
+    ("days_a", "days_b", "oi_a", "expected"),
+    [(14, 15, 200, "2303"), (45, 35, 100, "2303"), (35, 35, 100, "2206")],
+)
+def test_near_contract_matches_dal(monkeypatch, days_a, days_b, oi_a, expected):
+    from datetime import timedelta
+
+    from joseph_dal.futures_universe import FuturesUniverseFilter
+    from joseph_dal.ranked_futures import far_leg
+
+    from joseph_pilot.strategies.commodity_multifactor import EXPIRY_CUTOFF_DAYS
+
+    monkeypatch.syspath_prepend(str(PATH.parent))
+    from checks import inputs
+    from commodity_sample import DECISION, contract_day_rows
+
+    frame = contract_day_rows()
+    pair = frame[(frame.day == DECISION) & (frame["product"] == "SHFE.rb")].copy()
+    pair["maturity_date"] = [DECISION + timedelta(days=d) for d in (days_a, days_b)]
+    pair["open_interest"] = [oi_a, 100]
+    data = inputs(pair)
+    source = data["window_inputs"]
+    window = FuturesUniverseFilter().ranked_window(
+        [DECISION],
+        "SHFE.rb%1",
+        rule="ratio",
+        contract_day_rows=source["contract_day_rows"],
+        contract_catalog_rows=source["contract_catalog_rows"],
+        cutoffs=source["cutoffs"]["SHFE.rb"],
+        open_interest_min_days=EXPIRY_CUTOFF_DAYS,
+    )
+    listed = pair.rename(
+        columns={
+            "day": "date",
+            "product": "variety",
+            "symbol": "contract",
+            "maturity_date": "expiry",
+        }
+    )
+    reference = module.pair_contracts(listed).iloc[0]
+    assert reference.main == window.physical_bar.symbol == "SHFE.rb" + expected
+    assert pd.isna(reference.far) and reference.reason == "far month missing"
+    assert (
+        far_leg(window.window.decisions[-1], target_days=365, tolerance_days=90, min_gap_days=60)
+        is None
+    )
+
+
 def test_compute_factors_warmup_and_signs():
     dates = pd.date_range("2024-01-01", periods=5)
     pairs = pd.DataFrame(
@@ -403,34 +451,15 @@ def test_hand_calculation_excludes_execution_day(monkeypatch):
 
 
 def test_native_windows_match_pandas_contracts(monkeypatch):
-    # Unverified DAL integration: joseph_dal.market_inputs never landed in DAL main
-    # (DAL main ships daily.py and daily_inputs.py instead). Kept skipped until the
-    # follow-up migration to daily_inputs; do not count this skip as passing coverage.
-    pytest.importorskip(
-        "joseph_dal.market_inputs",
-        reason="joseph_dal.market_inputs absent from DAL main; DAL integration unverified",
-    )
     monkeypatch.syspath_prepend(str(PATH.parent))
     import checks
-    import joseph_dal.market_inputs as native
     from commodity_sample import DECISION, PRODUCTS, bars
 
-    original = native.build_market_inputs
-    calls = []
-
-    def build(*args):
-        calls.append(True)
-        return original(*args)
-
-    monkeypatch.setattr(native, "build_market_inputs", build)
     frame = bars()
     evidence = checks.windows(checks.inputs(frame))
-    assert calls
-    history = frame[frame.day <= DECISION].sort_values(
-        ["day", "product", "open_interest", "symbol"], ascending=[True, True, False, True]
-    )
-    pairs = history.groupby(["day", "product"])
-    near, far = pairs.head(1), pairs.tail(1)
+    import commodity_reference as reference
+
+    near, far = reference.fixture_pairs(frame)
     assert len(evidence) == len(PRODUCTS) == 12
     for product in PRODUCTS:
         window, leg = evidence[product + "%1"]
@@ -443,13 +472,6 @@ def test_native_windows_match_pandas_contracts(monkeypatch):
 
 
 def test_commodity_research_matches_hand_calculation(monkeypatch):
-    # Unverified DAL integration: joseph_dal.market_inputs never landed in DAL main
-    # (DAL main ships daily.py and daily_inputs.py instead). Kept skipped until the
-    # follow-up migration to daily_inputs; do not count this skip as passing coverage.
-    pytest.importorskip(
-        "joseph_dal.market_inputs",
-        reason="joseph_dal.market_inputs absent from DAL main; DAL integration unverified",
-    )
     pytest.importorskip("joseph_alpha")
     from joseph_pilot.strategies.commodity_multifactor import research_selection
 
@@ -654,10 +676,11 @@ def test_research_host_uses_shared_ranked_windows_without_direct_builder(monkeyp
     snapshot = strategy.publish(now, view, strategy_id="x")
     details = strategy.selection_evidence(now, view)
     assert len(snapshot.intents) == 10
+    assert all(item["open_interest_min_days"] == 14 for item in details.values())
     assert len(calls) == len(PRODUCTS) == len(details)
     assert {selector for _, selector, _ in calls} == {product + "%1" for product in PRODUCTS}
     assert all(
-        kwargs["rule"] == "ratio" and kwargs["open_interest_min_days"] == 15
+        kwargs["rule"] == "ratio" and kwargs["open_interest_min_days"] == 14
         for _, _, kwargs in calls
     )
     assert all(call[2]["contract_day_rows"] for call in calls)
@@ -823,7 +846,7 @@ def test_commodity_batch_declares_universe_symbols_without_repeated_products():
         "SHFE.rb%1",
         "SHFE.zn%1",
     ]
-    assert config.universe.filters == {"futures": {"min_days_before_expiry": 15}}
+    assert config.universe.filters == {"futures": {"min_days_before_expiry": 14}}
     assert universe_filter_plugins(config) == ["futures"]
     assert "products" not in config.strategies[0].params
     assert "selector" not in config.strategies[0].params
