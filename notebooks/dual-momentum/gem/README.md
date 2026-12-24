@@ -107,7 +107,9 @@ python notebooks/dual-momentum/gem_reconcile.py \
 The driver executes 02 cells 1, 3, 5, 7, 9 and 05 cells 2, 4, 6 in separate
 namespaces of one interpreter, then compares daily equity per account:
 Rotation, Equal_weight, SPY, ACWX and AGG over 2,516 XNYS sessions within an
-absolute tolerance of 1e-7 USD, reporting the first differing date. The audit
+absolute tolerance of 1e-7 USD, reporting the first differing date. On a comparison
+failure, the private JSON also records the expected/actual equity difference and
+first order status/reason for each differing account. The audit
 lists, per account, the first and last signal dates (month-end closes) and fill
 dates (next sessions), every order and fill outside the next session, unfilled
 orders, whether BIL was ever traded, dividend accruals, fees, and whether the
