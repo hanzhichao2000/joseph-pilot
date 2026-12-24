@@ -115,4 +115,4 @@ accounts:
 
 trading_gateway:
   klass: joseph_trading_gw_bar.BarGateway
-  params: {fill_timing: next_close, participation: 1.0, commission_bp: 5, round_fees: false}
+  params: {fill_timing: next_close, bar_class: daily, participation: 1.0, commission_bp: 5, round_fees: false}

@@ -92,6 +92,37 @@ def _execute(notebook, indices, namespace):
     return namespace
 
 
+def _comparison_failure(paths, results, comparison):
+    import gem_check
+
+    details = {}
+    for name, facts in comparison.items():
+        day = facts["first_difference"]
+        if day is None:
+            continue
+        reference = next(key for key, value in gem_check.NAMES.items() if value == name)
+        expected = next(
+            value for stamp, value in paths[reference].items() if gem_check._iso(stamp) == day
+        )
+        actual = next(
+            value
+            for stamp, value in gem_check.daily_equity(results.instances[name])
+            if gem_check._iso(stamp) == day
+        )
+        orders = results.instances[name].tables["orders"].to_pylist()
+        first = orders[0] if orders else {}
+        details[name] = {
+            "date": day,
+            "expected_equity": expected,
+            "actual_equity": actual,
+            "equity_difference": actual - expected,
+            "max_abs_usd": facts["max_abs_usd"],
+            "first_order_status": first.get("status"),
+            "first_order_reason": first.get("reason"),
+        }
+    return details
+
+
 def reconcile_live(folder, env_file=None, requests=None):
     """Run 02 and 05 in one process, then compare five accounts. Memory only; no retries."""
     started = time.monotonic()
@@ -118,11 +149,24 @@ def reconcile_live(folder, env_file=None, requests=None):
             lesson05 = _execute(
                 folder / "05_joseph_batch.ipynb", LESSON_05_CELLS, {"display": lambda *a, **k: None}
             )
-            status.update(gem_check.reconcile(lesson02["paths"], lesson05["results"]))
-            status["status"] = "reconciled"
         except Exception as exc:  # noqa: BLE001
             status["status"] = "blocked"
             status["error"] = type(exc).__name__
+        else:
+            try:
+                status.update(gem_check.reconcile(lesson02["paths"], lesson05["results"]))
+                status["status"] = "reconciled"
+            except Exception as exc:  # noqa: BLE001
+                status["status"] = "blocked"
+                status["error"] = type(exc).__name__
+                if isinstance(exc, AssertionError) and exc.args and isinstance(exc.args[0], dict):
+                    status["comparison"] = exc.args[0]
+                    try:
+                        status["failure_details"] = _comparison_failure(
+                            lesson02["paths"], lesson05["results"], exc.args[0]
+                        )
+                    except Exception as diagnostic:  # noqa: BLE001
+                        status["diagnostic_error"] = type(diagnostic).__name__
         status["requests"] = log.log
         status["retry_after"] = log.retry_after
     status["request_count"] = len(status["requests"])

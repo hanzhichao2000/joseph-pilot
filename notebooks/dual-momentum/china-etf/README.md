@@ -35,9 +35,10 @@ the five benchmarks through the installed Batch from the same
 `joseph_mini.notebook`. Both the ideal portfolio and the funded account use `evaluate_nav`.
 
 Open 02–05 for saved summaries, annual returns, unit NAV and drawdowns.
-Lessons 04–05 also retain a safe configuration and completion summary. The
-saved results reproduce the existing public example; check data rights before
-sharing results from a different input revision.
+Lessons 04–05 also retain a safe configuration and completion summary. Their
+saved outputs are historical from Pilot `5c6bd5d`; later edits require a fresh
+run and are not represented in those tables. Check data rights before sharing
+results from a different input revision.
 Lessons 04 and 05 read the same frozen historical inputs through the
 installed Batch. Read the [sources and assumptions](SOURCE.md) first.
 
@@ -65,7 +66,11 @@ same way on the same signal: `Equal_weight` takes every fund with a score at eac
 review, and each fund is held alone by a `SelectAll` strategy that
 publishes once at its first eligible review (`once_when_ready`) and never again.
 Both kinds leave the weights to EqualWeight. The accounts size whole shares
-(`lot_size: 1`), trade at the next close and pay 5 basis points per side.
+(`lot_size: 1`), use explicit daily bars, trade at the next close and pay 5 basis points per side.
+Review targets are sized and submitted at that same close; `next_close` fills on the following
+session. If that close makes a whole order unaffordable, the order is cancelled and the notebooks
+show its decision, submission time, quantity and reason while the account stays in cash. These
+execution-clock results do not match older outputs that used execution-day sizing.
 
 To try Top3, append `- {id: Top3_equal, initial_capital: 100000, lot_size: 1}`
 under `accounts`, `- {id: top3_equal, klass: joseph_alpha.components.EqualWeight, params: {gross: 1.0}}`
@@ -168,8 +173,9 @@ ln -s daily_bars.json expected/spot-bar.json
 ln -s trading_calendar.json expected/trading-calendar.json
 ```
 
-Skip this step if the four capability paths already exist. The CNE adapter
-reads the original `daily_bars.revision.json` under `spot-bar/`.
+Skip this step if the four capability paths already exist. DAL's read-only
+legacy adapter reads the original `daily_bars.revision.json` under `spot-bar/`;
+04 consumes its canonical `spot-bar` stream without calling the legacy provider.
 Check distributions, conversions and rounding against independent inventories
 for every symbol, including explicit coverage for symbols with no events.
 Keep each trusted expected record separate from its revision and receipt. The assumed

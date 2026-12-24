@@ -1,7 +1,11 @@
 """Offline checks of the installed Batch configuration."""
 
+import json
 from pathlib import Path
+from types import SimpleNamespace
 
+import pandas as pd
+import pytest
 import yaml
 
 
@@ -10,7 +14,16 @@ def test_gem_05_uses_registered_month_end_components_and_read_only_hurdle():
     config = yaml.safe_load(path.read_text())
     assert config["decision_path"] == "composed" and config["mode"] == "event"
     assert config["timezone"] == "America/New_York"
-    assert config["trading_gateway"]["klass"] == "joseph_trading_gw_bar.BarGateway"
+    assert config["trading_gateway"] == {
+        "klass": "joseph_trading_gw_bar.BarGateway",
+        "params": {
+            "fill_timing": "next_close",
+            "bar_class": "daily",
+            "participation": 1.0,
+            "commission_bp": 5,
+            "round_fees": False,
+        },
+    }
     assert config["dal"]["sources"]["spot-bar"] == ["tiingo"]
     assert not (
         {"cache_dir", "revisions", "expected_records", "replay_manifests"} & config["dal"].keys()
@@ -104,3 +117,87 @@ def test_china_teaching_selection_matches_independent_reference():
     wrong[scores.index[1]] = {"A": 0.5, "D": 0.5}
     with pytest.raises(AssertionError):
         check_targets(wrong)
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_china_reader_consumes_and_closes_canonical_stream(monkeypatch, tmp_path, fail):
+    root = Path(__file__).resolve().parents[2]
+    monkeypatch.syspath_prepend(str(root / "notebooks/dual-momentum"))
+    import china_history
+    from joseph_api import RevisionRecord
+    from joseph_dal import streaming, verify
+    from joseph_dal_cnequity import legacy_adapter
+    from joseph_mini import notebook as batch
+
+    path = root / "notebooks/dual-momentum/china-etf/04_joseph_full.ipynb"
+    cells = json.loads(path.read_text())["cells"]
+    source = next(
+        "".join(cell["source"])
+        for cell in cells
+        if "stream = open_stream(" in "".join(cell["source"])
+    )
+    expected = tmp_path / "expected.json"
+    expected.write_text("{}")
+    revision = SimpleNamespace()
+    record = SimpleNamespace()
+    config = SimpleNamespace(
+        data={
+            "dal": {
+                "revisions": {"spot-bar": [str(tmp_path / "revision")]},
+                "expected_records": {"spot-bar": str(expected)},
+            }
+        }
+    )
+    monkeypatch.setattr(batch, "load", lambda *args, **kwargs: config)
+    monkeypatch.setattr(RevisionRecord, "model_validate_json", lambda text: record)
+    monkeypatch.setattr(verify, "admit_receipt_file", lambda *args: revision)
+    monkeypatch.setattr(china_history, "history", lambda raw, notices: raw)
+
+    scope = frozenset({"canonical-cell"})
+    provider = SimpleNamespace(coverage=lambda admitted: SimpleNamespace(cells=scope))
+    monkeypatch.setattr(legacy_adapter, "daily_adapter", lambda: SimpleNamespace(provider=provider))
+    event = {"day": "2020-01-02", "symbol": "SSE.510050", "close": 1.0, "volume": 2.0}
+
+    class Stream:
+        def __init__(self):
+            self.pending = True
+            self.closed = False
+
+        def peek(self):
+            if fail:
+                raise RuntimeError("stream failed")
+            return object() if self.pending else None
+
+        def next(self):
+            self.pending = False
+            return event
+
+        def close(self):
+            self.closed = True
+
+    stream = Stream()
+
+    def open_stream(revisions, capability, *, single_revision):
+        scoped = revisions[0]
+        assert scoped.revision is revision
+        assert scoped.scope == scope and scoped.provider is provider
+        assert capability == "spot-bar" and single_revision is True
+        return stream
+
+    monkeypatch.setattr(streaming, "open_stream", open_stream)
+    namespace = {"Path": Path, "pd": pd, "frozen": tmp_path}
+    if fail:
+        with pytest.raises(RuntimeError, match="stream failed"):
+            exec(source, namespace)  # noqa: S102
+    else:
+        exec(source, namespace)  # noqa: S102
+        assert namespace["events"] == [event]
+        assert namespace["bars"].to_dict("records") == [
+            {
+                "trade_date": pd.Timestamp("2020-01-02"),
+                "symbol": "SSE.510050",
+                "close": 1.0,
+                "volume": 2.0,
+            }
+        ]
+    assert stream.closed

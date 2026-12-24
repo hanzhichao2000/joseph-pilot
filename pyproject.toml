@@ -21,7 +21,7 @@ batch = [
     "joseph-alpha @ git+https://github.com/hanzhichao2000/joseph-alpha.git@926621605bda9580587f67b8836c59179bec35eb",
     "joseph-dal-cnequity @ git+https://github.com/hanzhichao2000/joseph-dal.git@main#subdirectory=providers/cnequity",
     "joseph-dal-tiingo[memory] @ git+https://github.com/hanzhichao2000/joseph-dal.git@main#subdirectory=providers/tiingo",
-    "joseph-mini @ git+https://github.com/hanzhichao2000/joseph-mini.git@42b4ae070700201da5f9bf97dfc3ed083b62b9d2",
+    "joseph-mini @ git+https://github.com/hanzhichao2000/joseph-mini.git@28c601da5f66326be23cdd1072e687571f96636a",
     "exchange-calendars>=4.13.4",
     "matplotlib>=3.8",
     "ipykernel>=6",
