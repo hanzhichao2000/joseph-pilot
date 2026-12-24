@@ -4,19 +4,26 @@ import pandas as pd
 from commodity_sample import CAPITAL, DECISION, EXECUTION
 
 
-def factors(frame):
+def fixture_pairs(frame):
     history = frame.loc[frame.day <= DECISION].sort_values(
-        ["day", "product", "open_interest", "symbol"], ascending=[True, True, False, True]
+        ["day", "product", "open_interest", "maturity_date", "symbol"],
+        ascending=[True, True, False, True, True],
     )
     pairs = history.groupby(["day", "product"])
     if not pairs.size().eq(2).all():
         raise ValueError("Expected one near and one far contract per product and day")
-    near = pairs.head(1)
+    near, far = pairs.head(1), pairs.tail(1)
+    if any((row.maturity_date - row.day).days < 15 for row in near.itertuples()):
+        raise ValueError("Expected an eligible near contract throughout the no-roll fixture")
+    return near, far
+
+
+def factors(frame):
+    near, far = fixture_pairs(frame)
     prices = near.pivot(index="day", columns="symbol", values="close")
     if len(prices) != 253 or prices.isna().any().any():
         raise ValueError("This reference needs 253 sessions without a roll")
     products = near[near.day == DECISION].set_index("symbol")["product"]
-    far = pairs.tail(1)
     far_close = products.map(far[far.day == DECISION].set_index("product").close)
     return pd.DataFrame(
         {

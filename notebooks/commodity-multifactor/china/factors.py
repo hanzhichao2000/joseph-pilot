@@ -20,7 +20,7 @@ def pair_contracts(
     """Pair highest-OI eligible main with the far expiry nearest the target.
 
     The far target is measured from the observation date, a working assumption.
-    Equal candidates are resolved by contract symbol. An absent far remains missing.
+    This independent check breaks main ties by expiry, then symbol. An absent far remains missing.
     """
     data = listed.copy()
     data["date"] = pd.to_datetime(data["date"])
@@ -32,7 +32,9 @@ def pair_contracts(
         if eligible.empty:
             rows.append((date, variety, None, None, "no eligible main"))
             continue
-        main = eligible.sort_values(["open_interest", "contract"], ascending=[False, True]).iloc[0]
+        main = eligible.sort_values(
+            ["open_interest", "expiry", "contract"], ascending=[False, True, True]
+        ).iloc[0]
         candidates = group.loc[
             ((group.expiry - main.expiry).dt.days >= min_gap_days)
             & ((days - far_target_days).abs() <= far_tolerance_days)

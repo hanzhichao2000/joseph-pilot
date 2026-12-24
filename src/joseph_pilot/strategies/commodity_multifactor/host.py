@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 from joseph_alpha.strategy import WeightStrategy
 from joseph_dal.coverage import CoverageCell
 
-from . import research_snapshot
+from . import EXPIRY_CUTOFF_DAYS, research_snapshot
 
 
 class CommodityResearch(WeightStrategy):  # type: ignore[misc]
@@ -151,7 +151,7 @@ class CommodityResearch(WeightStrategy):  # type: ignore[misc]
                     contract_catalog_rows=catalog_rows,
                     cutoffs=cutoffs[key.removesuffix("%1")],
                     rule="ratio",
-                    open_interest_min_days=15,
+                    open_interest_min_days=EXPIRY_CUTOFF_DAYS,
                 )
                 evidence[key] = (current, None)
         details = {}
@@ -170,7 +170,7 @@ class CommodityResearch(WeightStrategy):  # type: ignore[misc]
                 "product": decisions[-1].product,
                 "rank": 1,
                 "rule": "ratio",
-                "open_interest_min_days": 15,
+                "open_interest_min_days": EXPIRY_CUTOFF_DAYS,
                 "sessions": [item.day.isoformat() for item in decisions],
                 "physical_symbol": raw,
                 "raw_symbol": raw,

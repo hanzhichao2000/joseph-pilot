@@ -6,6 +6,9 @@ from itertools import pairwise
 from typing import Any
 from zoneinfo import ZoneInfo
 
+# DAL excludes contracts with this many days or fewer. Keep day 15.
+EXPIRY_CUTOFF_DAYS = 15 - 1
+
 PRODUCTS = (
     "SHFE.rb",
     "SHFE.cu",
@@ -81,7 +84,7 @@ def weekly_selection(
             rank=1,
             rule="ratio",
             contract_products=contract_products,
-            open_interest_min_days=15,
+            open_interest_min_days=EXPIRY_CUTOFF_DAYS,
         )
         near = result.window.decisions[-1]
         if near.product != product or result.available_after > as_of:
@@ -180,7 +183,7 @@ def research_snapshot(
                     rank=1,
                     rule="ratio",
                     contract_products=contract_products,
-                    open_interest_min_days=15,
+                    open_interest_min_days=EXPIRY_CUTOFF_DAYS,
                 )
             else:
                 assert selector is not None
@@ -191,7 +194,7 @@ def research_snapshot(
                     contract_catalog_rows=window_inputs["contract_catalog_rows"],
                     cutoffs=window_inputs["cutoffs"][product],
                     rule="ratio",
-                    open_interest_min_days=15,
+                    open_interest_min_days=EXPIRY_CUTOFF_DAYS,
                 )
             near = result.window.decisions[-1]
             if near.product != product or result.available_after > as_of:
@@ -251,8 +254,9 @@ def research_selection(
     *,
     calendar: Any,
     as_of: datetime,
-    markets: Any,
-    contract_products: Any,
+    markets: Any = None,
+    contract_products: Any = None,
+    window_inputs: Any = None,
     products: Any,
     far_rule: str = "strict",
 ) -> tuple[dict[str, float], dict[str, Any], dict[str, str]]:
@@ -261,6 +265,7 @@ def research_selection(
         calendar=calendar,
         as_of=as_of,
         markets=markets,
+        window_inputs=window_inputs,
         contract_products=contract_products,
         products=products,
         far_rule=far_rule,
