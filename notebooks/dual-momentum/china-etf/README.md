@@ -35,9 +35,10 @@ the five benchmarks through the installed Batch from the same
 `joseph_mini.notebook`. Both the ideal portfolio and the funded account use `evaluate_nav`.
 
 Open 02–05 for saved summaries, annual returns, unit NAV and drawdowns.
-Lessons 04–05 also retain a safe configuration and completion summary. The
-saved results reproduce the existing public example; check data rights before
-sharing results from a different input revision.
+Lessons 04–05 also retain a safe configuration and completion summary. Their
+saved outputs are historical from Pilot `5c6bd5d`; later edits require a fresh
+run and are not represented in those tables. Check data rights before sharing
+results from a different input revision.
 Lessons 04 and 05 read the same frozen historical inputs through the
 installed Batch. Read the [sources and assumptions](SOURCE.md) first.
 
