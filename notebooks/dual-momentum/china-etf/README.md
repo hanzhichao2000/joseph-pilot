@@ -66,7 +66,9 @@ same way on the same signal: `Equal_weight` takes every fund with a score at eac
 review, and each fund is held alone by a `SelectAll` strategy that
 publishes once at its first eligible review (`once_when_ready`) and never again.
 Both kinds leave the weights to EqualWeight. The accounts size whole shares
-(`lot_size: 1`), use explicit daily bars, trade at the next close and pay 5 basis points per side.
+(`lot_size: 1`), use explicit daily bars, trade at the next session close and pay 5 basis points per side.
+The scheduler materializes that execution-day target; the gateway uses `same_close`
+on the execution day so it does not defer the order for another session.
 
 To try Top3, append `- {id: Top3_equal, initial_capital: 100000, lot_size: 1}`
 under `accounts`, `- {id: top3_equal, klass: joseph_alpha.components.EqualWeight, params: {gross: 1.0}}`
