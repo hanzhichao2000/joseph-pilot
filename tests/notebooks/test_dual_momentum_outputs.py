@@ -1,8 +1,11 @@
 """Readers should see a complete example without starting a kernel."""
 
+import hashlib
 import json
 import re
+from bisect import bisect_left
 from datetime import date
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -678,12 +681,21 @@ def verify(
             f"{name}: daily account covers {days[0]} to {days[-1]}, not the exchange "
             f"sessions {expected[0]} to {expected[-1]}",
         )
-        for table in ("fills", "positions", "ledger"):
+        for table in ("fills", "positions"):
             outside = set(tables[table].column("trading_date").to_pylist()) - set(days)
             require(
                 not outside,
                 f"{name}: {table} fall outside the daily account on {min(outside, default=None)}",
             )
+        ledger_rows = tables["ledger"].to_pylist()
+        require(
+            all(
+                r["trading_date"] in days
+                or (r["trading_date"] == history[-1] and r["entry_type"] == "INIT")
+                for r in ledger_rows
+            ),
+            f"{name}: ledger outside daily account beyond final warm-up INIT",
+        )
         summary = instance.summary
         require(
             summary["fill_count"] == tables["fills"].num_rows,
@@ -806,10 +818,10 @@ def verify(
                     and len(set(skipped)) == len(skipped),
                     f"{name}: invalid suspended-basket evidence",
                 )
-                next_session = next((day for day in sessions if day > row["trading_date"]), None)
                 require(
-                    row.get("execution_date") == next_session and next_session is not None,
-                    f"{name}: suspended-basket execution date is not the next session",
+                    row.get("execution_date") is not None
+                    and row.get("execution_date") == row["trading_date"],
+                    f"{name}: suspended-basket execution date is not the review close",
                 )
                 linked_orders = [
                     order
@@ -854,6 +866,12 @@ def test_china_batch_verification_stops_on_unpublished_results():
         sessions,
     )
     verify(_unified(settings, installed), *args)
+
+    warm_init = _unified(settings, installed)
+    warm_init.instances["Top1"].tables["ledger"] = pa.table(
+        {"trading_date": [HISTORY[-1]], "entry_type": ["INIT"], "amount": [100000.0]}
+    )
+    verify(warm_init, *args)
 
     def table(name, key, columns):
         return lambda batch: batch.instances[name].tables.__setitem__(key, pa.table(columns))
@@ -917,11 +935,11 @@ def test_china_batch_verification_stops_on_unpublished_results():
             {"account": "SSE.512100", "trading_date": last.isoformat()}
         ]
 
-    def ledger(kind, amount):
+    def ledger(kind, amount, days=None):
         return table(
             "Top1",
             "ledger",
-            {"trading_date": sessions[:2], "entry_type": kind, "amount": amount},
+            {"trading_date": days or sessions[:2], "entry_type": kind, "amount": amount},
         )
 
     def account_rows(exclude):
@@ -1050,6 +1068,22 @@ def test_china_batch_verification_stops_on_unpublished_results():
             "differs from the account capital",
         ),
         (
+            ledger(["INIT", "INIT"], [100000.0, 100000.0], [HISTORY[-1], HISTORY[-1]]),
+            "Top1: ledger opens with 2 INIT entries",
+        ),
+        (
+            ledger(["INIT", "COMMISSION"], [100000.0, -5.0], [HISTORY[-1], HISTORY[-1]]),
+            "ledger outside daily account",
+        ),
+        (
+            ledger(["INIT"], [100000.0], [HISTORY[-2]]),
+            "ledger outside daily account",
+        ),
+        (
+            ledger(["INIT"], [100000.0], [date(2025, 1, 2)]),
+            "ledger outside daily account",
+        ),
+        (
             table(
                 "Top1",
                 "fills",
@@ -1118,17 +1152,18 @@ def test_china_batch_review_grid_and_suspension_evidence():
     batch = _unified(settings, installed)
     table = batch.instances["Top1"].tables["decisions"]
     rows = table.to_pylist()
-    review = rows[1]["trading_date"]
     rows[1]["payload"] = json.dumps({"score": 0.1, "skipped_suspended": ["SSE.510050"]})
     for row in rows:
-        row["execution_date"] = next(day for day in SESSIONS if day > row["trading_date"])
+        row["execution_date"] = row["trading_date"]
     batch.instances["Top1"].tables["decisions"] = pa.Table.from_pylist(rows)
     verify(batch, *args)
-    rows[1]["execution_date"] = review
+    rows[1]["execution_date"] = next(day for day in SESSIONS if day > rows[1]["trading_date"])
     batch.instances["Top1"].tables["decisions"] = pa.Table.from_pylist(rows)
-    with pytest.raises(RuntimeError, match="execution date is not the next session"):
+    with pytest.raises(
+        RuntimeError, match="suspended-basket execution date is not the review close"
+    ):
         verify(batch, *args)
-    rows[1]["execution_date"] = next(day for day in SESSIONS if day > review)
+    rows[1]["execution_date"] = rows[1]["trading_date"]
     rows[1]["payload"] = json.dumps({"skipped_suspended": []})
     batch.instances["Top1"].tables["decisions"] = pa.Table.from_pylist(rows)
     with pytest.raises(RuntimeError, match="invalid suspended-basket evidence"):
@@ -1144,6 +1179,102 @@ def test_china_batch_uses_only_installed_components():
     ).exists()
     for group in ("factors", "signal_generators", "strategies", "portfolios"):
         assert all("." in row["klass"] for row in settings[group])
+
+
+def _verify_corporate_actions(tables, settings, base_dir=Path(".")):
+    """Derive all dividend and conversion events from prior holdings and pinned terms."""
+    dal = settings["dal"]
+    revs = dal.get("revisions", {}).get("spot-bar")
+    exp = dal.get("expected_records", {}).get("spot-bar")
+    revs = [revs] if isinstance(revs, (str, Path)) else revs
+    assert isinstance(revs, list) and len(revs) == 1 and exp, "pinned spot-bar revision required"
+    root, pin = (base_dir / revs[0]).resolve(), (base_dir / exp).resolve()
+    assert not pin.is_relative_to(root), "expected record must be independent"
+    files = {f["path"]: f["digest"] for f in json.loads(pin.read_text())["files"]}
+    docs = {}
+    for name in ("action-inventory.json", "daily-metadata.json"):
+        raw = (root / name).read_bytes()
+        assert hashlib.sha256(raw).hexdigest() == files.get(name), f"unverified {name}"
+        docs[name] = json.loads(raw)
+
+    days = tables["daily"].column("trading_date").to_pylist()
+    pos = {(r["trading_date"], r["symbol"]): r["quantity"] for r in tables["positions"].to_pylist()}
+    want = {}
+
+    def put(key, value):
+        assert key not in want, f"duplicate derived action {key}"
+        want[key] = value
+
+    def prior_q(day, symbol):
+        i = bisect_left(days, day)
+        return pos.get((days[i - 1], symbol), 0) if 0 < i < len(days) and days[i] == day else 0
+
+    for symbol, info in docs["action-inventory.json"]["symbols"].items():
+        for e in info["events"]:
+            ex, pay = date.fromisoformat(e["ex"]), date.fromisoformat(e["payment"])
+            q, j = prior_q(ex, symbol), bisect_left(days, pay)
+            if q:
+                assert j < len(days), f"dividend payment {pay} beyond window"
+                cash = float(e["cash"])
+                amt = float(Decimal(str(q)) * Decimal(str(e["cash"])))
+                k = (ex, symbol, "dividend_accrued")
+                put(
+                    k,
+                    {
+                        "units": q,
+                        "cash_per_unit": cash,
+                        "amount": amt,
+                        "payment_date": pay.isoformat(),
+                    },
+                )
+                put(
+                    (days[j], symbol, "dividend_paid"),
+                    {"amount": amt, "payment_date": pay.isoformat()},
+                )
+    for c in docs["daily-metadata.json"]["conversions"]:
+        d, symbol = date.fromisoformat(c["day"]), c["symbol"]
+        q = prior_q(d, symbol)
+        if q:
+            prod = Decimal(str(q)) * Decimal(str(c["split"]))
+            nu = float(
+                prod.to_integral_value(rounding=ROUND_CEILING if c["round_up"] else ROUND_FLOOR)
+            )
+            put((d, symbol, "conversion"), {"units": q, "ratio": c["split"], "new_units": nu})
+
+    actual = {}
+    for r in tables["daily"].to_pylist():
+        for e in json.loads(r["corporate_actions"] or "[]"):
+            key = (r["trading_date"], e["symbol"], e["action"])
+            assert (
+                e["action"] in ("dividend_accrued", "dividend_paid", "conversion")
+                and key not in actual
+            ), key
+            actual[key] = e
+    assert actual.keys() == want.keys(), f"action keys differ: {actual.keys() ^ want.keys()}"
+    for key, spec in want.items():
+        for field, value in spec.items():
+            tol = (
+                1e-9 if field == "amount" else 1e-12 if field in ("cash_per_unit", "ratio") else 0.0
+            )
+            ok = abs(actual[key][field] - value) <= tol if tol else actual[key][field] == value
+            assert ok, f"{key} {field}: {actual[key][field]} != {value}"
+
+    led = {}
+    for r in tables["ledger"].to_pylist():
+        if r["entry_type"] == "DIVIDEND":
+            k = (r["trading_date"], r["symbol"])
+            led[k] = led.get(k, 0.0) + r["amount"]
+    exp_led = {}
+    for (d, s, kind), spec in want.items():
+        if kind == "dividend_paid":
+            exp_led[(d, s)] = exp_led.get((d, s), 0.0) + spec["amount"]
+    assert led.keys() == exp_led.keys() and all(
+        abs(led[k] - exp_led[k]) <= 1e-9 for k in exp_led
+    ), "ledger DIVIDEND mismatch"
+    fills = {(r["trading_date"], r["symbol"]) for r in tables["fills"].to_pylist()}
+    assert all((d, s) not in fills for d, s, kind in want if kind == "conversion"), (
+        "fill on conversion day"
+    )
 
 
 def _verify_real_result(output, config):
@@ -1165,22 +1296,8 @@ def _verify_real_result(output, config):
     installed = {name: importlib.metadata.version(name) for name in packages}
     published = read_results(Path(output))
     account = published.instances["Equal_weight"].tables
-    events = {
-        (day.isoformat(), event["symbol"], event["action"]): event
-        for day, raw in zip(
-            account["daily"]["trading_date"].to_pylist(),
-            account["daily"]["corporate_actions"].to_pylist(),
-            strict=True,
-        )
-        for event in json.loads(raw or "[]")
-    }
-    accrued = events["2015-01-20", "SSE.510300", "dividend_accrued"]
-    paid = events["2015-01-23", "SSE.510300", "dividend_paid"]
-    assert accrued["units"] == 9315 and accrued["amount"] == paid["amount"] == pytest.approx(
-        326.025
-    )
-    conversion = events["2015-04-15", "SSE.510500", "conversion"]
-    assert (conversion["units"], conversion["new_units"]) == (18429, 5166)
+    for instance in published.instances.values():
+        _verify_corporate_actions(instance.tables, settings, Path(config).resolve().parent)
     assert date(2015, 4, 15) not in account["fills"]["trading_date"].to_pylist()
     verify(
         published,
@@ -1194,6 +1311,156 @@ def _verify_real_result(output, config):
         SESSIONS,
     )
     print("Case verification passed")
+
+
+def _action_fixture(tmp_path):
+    days = [
+        date(2015, 1, 19),
+        date(2015, 1, 20),
+        date(2015, 1, 23),
+        date(2015, 4, 14),
+        date(2015, 4, 15),
+    ]
+
+    def ev(a, s, **kw):
+        return {"action": a, "symbol": s, **kw}
+
+    events = {
+        days[1]: [
+            ev(
+                "dividend_accrued",
+                "SSE.510300",
+                units=200.0,
+                cash_per_unit=0.05,
+                amount=10.0,
+                payment_date="2015-01-23",
+            )
+        ],
+        days[2]: [ev("dividend_paid", "SSE.510300", amount=10.0, payment_date="2015-01-23")],
+        days[4]: [ev("conversion", "SSE.510500", units=1001.0, ratio=1.5, new_units=1502.0)],
+    }
+    rows = {
+        "daily": [
+            {"trading_date": d, "corporate_actions": json.dumps(events.get(d, []))} for d in days
+        ],
+        "positions": [
+            {"trading_date": days[i], "symbol": s, "quantity": q}
+            for i, s, q in [
+                (0, "SSE.510300", 200.0),
+                (1, "SSE.510300", 999.0),
+                (3, "SSE.510500", 1001.0),
+                (4, "SSE.510500", 1502.0),
+            ]
+        ],
+        "ledger": [
+            {"trading_date": days[i], "entry_type": k, "symbol": s, "amount": a}
+            for i, k, s, a in [(0, "INIT", None, 100000.0), (2, "DIVIDEND", "SSE.510300", 10.0)]
+        ],
+        "fills": [{"trading_date": days[0], "symbol": "SSE.510300"}],
+    }
+    root = tmp_path / "rev"
+    root.mkdir()
+    inv = {
+        "symbols": {
+            "SSE.510300": {
+                "events": [{"cash": "0.05", "ex": "2015-01-20", "payment": "2015-01-23"}]
+            }
+        }
+    }
+    meta = {
+        "conversions": [
+            {"day": "2015-04-15", "split": 1.5, "round_up": True, "symbol": "SSE.510500"}
+        ]
+    }
+    files = []
+    for name, doc in (("action-inventory.json", inv), ("daily-metadata.json", meta)):
+        raw = json.dumps(doc).encode()
+        (root / name).write_bytes(raw)
+        files.append({"path": name, "digest": hashlib.sha256(raw).hexdigest()})
+    pin = tmp_path / "expected.json"
+    pin.write_text(json.dumps({"files": files}))
+    settings = {
+        "dal": {"revisions": {"spot-bar": [str(root)]}, "expected_records": {"spot-bar": str(pin)}}
+    }
+    return rows, settings, root, pin
+
+
+def _action_tables(rows):
+    import pyarrow as pa
+
+    return {k: pa.Table.from_pylist(v) for k, v in rows.items()}
+
+
+def _edit_ca(rows, index, **fields):
+    evs = json.loads(rows["daily"][index]["corporate_actions"])
+    evs[0].update(fields)
+    rows["daily"][index]["corporate_actions"] = json.dumps(evs)
+
+
+def test_china_batch_action_terms_binding_and_holdings(tmp_path):
+    rows, settings, root, pin = _action_fixture(tmp_path)
+    _verify_corporate_actions(_action_tables(rows), settings)
+    # Prior-day holdings drive units (200 -> 400) while ex-day quantity (999) is ignored.
+    rows["positions"][0]["quantity"] = 400.0
+    _edit_ca(rows, 1, units=400.0, amount=20.0)
+    _edit_ca(rows, 2, amount=20.0)
+    rows["ledger"][1]["amount"] = 20.0
+    _verify_corporate_actions(_action_tables(rows), settings)
+
+    target = root / "daily-metadata.json"
+    target.write_bytes(target.read_bytes() + b" ")
+    with pytest.raises(AssertionError, match="unverified"):
+        _verify_corporate_actions(_action_tables(rows), settings)
+    files = [
+        {"path": n, "digest": hashlib.sha256((root / n).read_bytes()).hexdigest()}
+        for n in ("action-inventory.json", "daily-metadata.json")
+    ]
+    pin.write_text(json.dumps({"files": files}))
+    inside = root / "expected.json"
+    inside.write_text(pin.read_text())
+    settings["dal"]["expected_records"]["spot-bar"] = str(inside)
+    with pytest.raises(AssertionError, match="independent"):
+        _verify_corporate_actions(_action_tables(rows), settings)
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda r: _edit_ca(r, 1, amount=10.01),
+        lambda r: _edit_ca(r, 1, units=201.0),
+        lambda r: _edit_ca(r, 1, cash_per_unit=0.06),
+        lambda r: _edit_ca(r, 1, payment_date="2015-01-24"),
+        lambda r: _edit_ca(r, 2, amount=10.02),
+        lambda r: r["daily"][2].update(corporate_actions="[]"),
+        lambda r: _edit_ca(r, 4, new_units=1501.0),
+        lambda r: _edit_ca(r, 4, units=1000.0),
+        lambda r: _edit_ca(r, 4, ratio=1.4),
+        lambda r: r["ledger"][1].update(amount=9.0),
+        lambda r: r["ledger"].pop(),
+        lambda r: r["positions"][0].update(quantity=300.0),
+        lambda r: r["fills"].append({"trading_date": date(2015, 4, 15), "symbol": "SSE.510500"}),
+    ],
+    ids=[
+        "acc_amt",
+        "acc_units",
+        "cash_rate",
+        "accrual_date",
+        "paid_amt",
+        "missing_paid",
+        "conv_round",
+        "conv_units",
+        "conv_ratio",
+        "led_amt",
+        "led_missing",
+        "prior_pos",
+        "conv_fill",
+    ],
+)
+def test_china_batch_action_mutations_rejected(tmp_path, mutate):
+    rows, settings, _, _ = _action_fixture(tmp_path)
+    mutate(rows)
+    with pytest.raises(AssertionError):
+        _verify_corporate_actions(_action_tables(rows), settings)
 
 
 if __name__ == "__main__":
