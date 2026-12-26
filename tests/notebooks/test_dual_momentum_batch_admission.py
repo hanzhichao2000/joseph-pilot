@@ -64,6 +64,167 @@ def test_gem_05_uses_registered_month_end_components_and_read_only_hurdle():
     )
 
 
+def test_gem_classic_uses_internal_symbols_dal_v2_and_reconciles_adj_open(monkeypatch):
+    from joseph_api.symbol_utils import Exchange, parse_internal_symbol
+
+    root = Path(__file__).resolve().parents[2]
+    monkeypatch.syspath_prepend(str(root / "notebooks/dual-momentum"))
+    import yaml
+    from daily_inputs import gem_request
+    from symbol_identity import GEM_CLASSIC_POOL, GEM_POOL
+
+    path = root / "notebooks/dual-momentum/gem/batch_classic.yaml"
+    config = yaml.safe_load(path.read_text())
+    assert (str(config["start"]), str(config["end"])) == ("2010-01-01", "2025-12-31")
+    assert config["dal"]["sources"] == {
+        "spot-bar": ["tiingo"],
+        "trading-calendar": ["exchange_calendars"],
+    }
+    assert not (
+        {
+            "cache_dir",
+            "revisions",
+            "replay_manifests",
+            "expected_records",
+            "futures_v2",
+            "lake_snapshots",
+        }
+        & config["dal"].keys()
+    )
+    assert config["plugins"] == ["joseph_dal_tiingo"]
+    providers = config["dal"]["providers"]
+    assert all("cache" not in settings for settings in providers.values())
+    assert providers["tiingo"]["calendar"] == providers["exchange_calendars"]["calendar"] == "XNYS"
+
+    expected = {
+        "NYSE_ARCA.SPY": ("SPY", Exchange.NYSE_ARCA),
+        "NYSE_ARCA.VEU": ("VEU", Exchange.NYSE_ARCA),
+        "NASDAQ.ACWX": ("ACWX", Exchange.NASDAQ),
+        "NYSE_ARCA.AGG": ("AGG", Exchange.NYSE_ARCA),
+        "NYSE_ARCA.BIL": ("BIL", Exchange.NYSE_ARCA),
+        "NASDAQ.BND": ("BND", Exchange.NASDAQ),
+    }
+    assert set(GEM_CLASSIC_POOL) == set(expected) and GEM_POOL["NYSE_ARCA.SPY"] == "SPY"
+    assert "NASDAQ.BND" not in GEM_POOL and "NYSE_ARCA.VEU" not in GEM_POOL
+    universe = [item["symbol"] for item in config["universe"]]
+    assert set(universe) == set(expected) and len(universe) == len(set(universe))
+    mappings = {item["symbol"]: item for item in providers["tiingo"]["mappings"]}
+    assert set(mappings) == set(universe)
+    for symbol, (ticker, exchange) in expected.items():
+        assert parse_internal_symbol(symbol) == (exchange, ticker)
+        assert mappings[symbol]["ticker"] == ticker
+        assert mappings[symbol]["ticker"] == GEM_CLASSIC_POOL[symbol]
+        assert str(mappings[symbol]["start"]) == "2008-12-01"
+        assert str(mappings[symbol]["end"]) == "2025-12-31"
+
+    roles = {
+        "us": "NYSE_ARCA.SPY",
+        "international": "NYSE_ARCA.VEU",
+        "bonds": "NASDAQ.BND",
+        "hurdle": "NYSE_ARCA.BIL",
+    }
+    rotation, *benchmarks = config["strategies"]
+    assert rotation["params"]["roles"] == roles
+    assert rotation["auxiliary_signals"] == {"score": ["NYSE_ARCA.BIL"]}
+    assert set(rotation["instruments"]) == {"NYSE_ARCA.SPY", "NYSE_ARCA.VEU", "NASDAQ.BND"}
+    assert {rule["id"] for rule in benchmarks} == {
+        "Equal_weight",
+        "SPY",
+        "VEU",
+        "BND",
+        "AGG",
+        "ACWX",
+    }
+    for rule in config["strategies"]:
+        assert set(rule["instruments"]) <= set(universe)
+        assert "NYSE_ARCA.BIL" not in rule["instruments"]
+        for symbol in rule["instruments"]:
+            assert parse_internal_symbol(symbol)[0] in {Exchange.NYSE_ARCA, Exchange.NASDAQ}
+    joseph_dal_tiingo = pytest.importorskip("joseph_dal_tiingo")
+    assert joseph_dal_tiingo.TiingoProvider.validate_daily_universe(config) is True
+
+    days = pd.date_range("2008-12-01", periods=3, freq="D")
+    req_days, req_symbols = gem_request(days, pool=GEM_CLASSIC_POOL)
+    assert req_days == set(days.date)
+    assert {m.symbol: m.ticker for m in req_symbols} == GEM_CLASSIC_POOL
+
+
+def test_adj_open_derivation_and_reconciliation(monkeypatch):
+    root = Path(__file__).resolve().parents[2]
+    monkeypatch.syspath_prepend(str(root / "notebooks/dual-momentum"))
+    import gem_history
+    from symbol_identity import GEM_CLASSIC_POOL
+
+    bars = pd.DataFrame(
+        {
+            "open": [50.0, 52.0, 49.0],
+            "close": [100.0, 104.0, 98.0],
+            "adj_close": [80.0, 83.2, 78.4],
+        },
+        index=pd.to_datetime(["2024-01-02", "2024-01-03", "2024-01-04"]),
+    )
+    derived = gem_history.derive_adj_open(bars)
+    assert derived.name == "adj_open"
+    assert derived.tolist() == pytest.approx([40.0, 41.6, 39.2])
+    native = (derived * 1.0000000001).rename("adjOpen")
+    report = gem_history.reconcile_adj_open(derived, native)
+    assert report["matched"] is True and report["rows"] == 3
+    assert report["max_abs_diff"] < 1e-8
+    with pytest.raises(ValueError, match="mismatch"):
+        gem_history.reconcile_adj_open(derived, native + 0.5)
+    with pytest.raises(ValueError, match="dates differ"):
+        gem_history.reconcile_adj_open(derived, native.iloc[:2])
+    with pytest.raises(ValueError, match="dates differ"):
+        gem_history.reconcile_adj_open(derived.iloc[:2], native)
+    with pytest.raises(ValueError, match="nonempty"):
+        gem_history.reconcile_adj_open(derived.iloc[:0], native.iloc[:0])
+    with pytest.raises(ValueError, match="unique"):
+        gem_history.reconcile_adj_open(pd.concat([derived, derived.iloc[:1]]), native)
+    with pytest.raises(ValueError, match="Missing open"):
+        gem_history.derive_adj_open(bars.drop(columns="open"))
+    bad = bars.copy()
+    bad.loc[bad.index[0], "close"] = 0.0
+    with pytest.raises(ValueError, match="Invalid derived"):
+        gem_history.derive_adj_open(bad)
+    bad_neg = bars.copy()
+    bad_neg.loc[bad_neg.index[0], "open"] = -10.0
+    with pytest.raises(ValueError, match="Invalid derived"):
+        gem_history.derive_adj_open(bad_neg)
+    with pytest.raises(ValueError, match="Invalid derived"):
+        gem_history.derive_adj_open(bars.iloc[:0])
+
+    captured = {}
+
+    def fake_prices(ticker, start, end):
+        captured["ticker"] = ticker
+        return [
+            {
+                "date": f"{d:%Y-%m-%d}T00:00:00.000Z",
+                "close": 100.0,
+                "adjClose": 80.0,
+                "divCash": 0.0,
+                "splitFactor": 1.0,
+                "adjOpen": 40.0,
+            }
+            for d in pd.to_datetime(["2024-01-02", "2024-01-03"])
+        ]
+
+    monkeypatch.setattr(gem_history, "_prices", fake_prices)
+    native_open = gem_history.native_adj_open(
+        "NASDAQ.BND", "2008-12-01", "2025-12-31", GEM_CLASSIC_POOL
+    )
+    assert captured["ticker"] == "BND" and native_open.tolist() == [40.0, 40.0]
+    gem_history.daily("NYSE_ARCA.VEU", pool=GEM_CLASSIC_POOL)
+    assert captured["ticker"] == "VEU"
+    with pytest.raises(ValueError, match="Unexpected ticker"):
+        gem_history.daily("VEU.O", pool=GEM_CLASSIC_POOL)
+    with pytest.raises(ValueError, match="Unexpected ticker"):
+        gem_history.native_adj_open("NYSE_ARCA.VGTSX", "2008-12-01", "2025-12-31", GEM_CLASSIC_POOL)
+    monkeypatch.setattr(gem_history, "_prices", lambda *args: [])
+    with pytest.raises(ValueError, match="Invalid native"):
+        gem_history.native_adj_open("NASDAQ.BND", "2008-12-01", "2025-12-31", GEM_CLASSIC_POOL)
+
+
 def test_china_teaching_selection_matches_independent_reference():
     """Check the actual lesson loop and components on ties, zero, and a changed target."""
     import ast

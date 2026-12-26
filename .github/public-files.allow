@@ -66,6 +66,7 @@ notebooks/dual-momentum/gem/05_joseph_batch.ipynb
 notebooks/dual-momentum/gem/README.md
 notebooks/dual-momentum/gem/SOURCE.md
 notebooks/dual-momentum/gem/batch.yaml
+notebooks/dual-momentum/gem/batch_classic.yaml
 notebooks/dual-momentum/gem_check.py
 notebooks/dual-momentum/gem_reconcile.py
 notebooks/dual-momentum/gem_history.py

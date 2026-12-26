@@ -63,6 +63,17 @@ each month, SPY must beat BIL on 12-month adjusted returns. If it does,
 hold the stronger of SPY and ACWX. Otherwise hold AGG. Equal weight reviews
 monthly and the single-fund accounts invest once.
 
+[batch_classic.yaml](batch_classic.yaml) is a separate GEM Classic configuration
+coexisting with the pool above: it adds `NYSE_ARCA.VEU` (Tiingo ticker `VEU`) and
+`NASDAQ.BND` (Tiingo ticker `BND`) alongside SPY, ACWX, AGG and BIL through the same
+explicit Tiingo mappings, trades SPY, VEU and BND with BIL as the hurdle, keeps AGG
+and ACWX in the universe for single-fund benchmarks, and uses internal symbols end
+to end. For research reference only, `adj_open` is derived as `open * adj_close / close`
+in `gem_history.py` (`derive_adj_open`) and reconciled with native Tiingo `adjOpen`
+(`reconcile_adj_open`); Tiingo `mappings` always use bare tickers, never `.P` or `.O`
+vendor suffixes, and the configuration stays in memory without `futures_v2` or
+`lake_snapshots`.
+
 The model uses the next session’s raw close for fills and credits dividends
 on the ex-date. It assumes closing prices are available at session close.
 Actual receipt and payment times can differ. Changes to vendor history can
