@@ -42,6 +42,11 @@ verification.
 The pandas calculation only checks completed output.
 The reference expects the supplied single-account example unchanged.
 
+With the lock at joseph-mini `ea368f7` (V2-only), [batch.yaml](batch.yaml) does not
+load: Mini rejects `execution-costs` for futures configurations and asks for
+`execution-terms`. Until the synthetic provider publishes `execution-terms`, replay
+this lesson with the previous lock (joseph-mini `28c601da`, joseph-dal `af8724c5`).
+
 ## Run a local configuration
 
 Set both `JOSEPH_BATCH_CONFIG` (a standard single-account YAML with absolute
