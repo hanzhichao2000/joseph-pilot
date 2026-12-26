@@ -194,11 +194,8 @@ ContractCatalog = _provider(
     "synthetic_contract_catalog", "future-contract-catalog", "pilot-synthetic-contract-catalog-1"
 )
 Calendar = _provider("synthetic_calendar", "trading-calendar", "synthetic-calendar-1")
-Costs = _provider("synthetic_costs", "execution-costs", "1")
 Authority = _provider("synthetic_authority", "future-contract-authority", "synthetic-authority-1")
-DAL_PROVIDERS = {
-    p.provider_id: p for p in (ContractDay, ContractCatalog, Calendar, Costs, Authority)
-}
+DAL_PROVIDERS = {p.provider_id: p for p in (ContractDay, ContractCatalog, Calendar, Authority)}
 
 
 def read_symbol_maps(revision):
@@ -250,7 +247,6 @@ def _publish(provider, root, rows, start, end, extra=None):
         {
             "source": "synthetic teaching data",
             "availability": "17:00 Shanghai; decision 18:00; calendar XSHG",
-            "costs": "zero model",
         }
     )
     dst = root / "revisions" / provider.source
@@ -264,8 +260,8 @@ def _publish(provider, root, rows, start, end, extra=None):
     )
 
 
-def prepare(directory, frame, template):
-    """Publish synthetic revisions and return the standard Batch YAML path.
+def prepare(directory, frame):
+    """Publish the synthetic revisions and return their root directory.
 
     The frame contains the complete modeled history; its last two sessions are
     the decision and execution sessions. This is teaching data, not market data.
@@ -277,7 +273,7 @@ def prepare(directory, frame, template):
 
     root = Path(directory).resolve()
     root.mkdir(parents=True, exist_ok=True)
-    if (root / "revisions").exists() or (root / "batch.yaml").exists():
+    if (root / "revisions").exists():
         raise ValueError("destination already contains published data")
     days, markets, _ = market_inputs(frame)
     if len(days) < 254:
@@ -316,12 +312,9 @@ def prepare(directory, frame, template):
         symbols[r["symbol"]] = entry
     identity = {symbol: symbol for symbol in sorted(symbols)}
     symbol_maps = {"raw_to_canonical": identity, "canonical_to_raw": identity, "evidence": symbols}
-    contracts, catalog, costs = {}, {}, {}
-    all_costs = []
+    contracts, catalog = {}, {}
     for day in days:
-        previous = sessions[sessions.index(day) - 1]
-        lagged = _clock(previous, 17).isoformat()
-        contracts[day], catalog[day], costs[day] = [], [], []
+        contracts[day], catalog[day] = [], []
         for product in products:
             if day not in markets[product]:
                 raise ValueError("missing product day")
@@ -344,20 +337,6 @@ def prepare(directory, frame, template):
                         "subject": product,
                     }
                 )
-                cost = {
-                    "symbol": bar.symbol,
-                    "trading_date": day.isoformat(),
-                    "known_at": lagged,
-                    "rate": 0.0,
-                    "fixed_per_lot": 0.0,
-                    "close_rate": 0.0,
-                    "close_today_rate": 0.0,
-                    "close_fixed_per_lot": 0.0,
-                    "close_today_fixed_per_lot": 0.0,
-                    "multiplier": r["multiplier"],
-                }
-                costs[day].append({"subject": None, **cost})
-                all_costs.append(cost)
     cal = {}
     for i in range((next_day - first_calendar).days + 1):
         day = first_calendar + timedelta(days=i)
@@ -377,7 +356,6 @@ def prepare(directory, frame, template):
     )
     catalog_record = _publish(ContractCatalog, root, catalog, days[0], end)
     _publish(Calendar, root, cal, first_calendar, next_day)
-    _publish(Costs, root, costs, days[0], end, {"execution-costs.json": _encode(all_costs)})
     _publish(
         Authority,
         root,
@@ -386,15 +364,4 @@ def prepare(directory, frame, template):
         end,
         {"lineage.json": authority_lineage([contract_record, catalog_record])},
     )
-    path = root / "batch.yaml"
-    # The notebook launcher copies the YAML to its own working directory.
-    # Resolve only file bindings here, leaving the strategy and gateway intact.
-    import yaml
-
-    config = yaml.safe_load(Path(template).read_text(encoding="utf-8"))
-    for key, paths in config["dal"]["revisions"].items():
-        config["dal"]["revisions"][key] = [
-            str((root / name).resolve(strict=True)) for name in paths
-        ]
-    path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
-    return path
+    return root

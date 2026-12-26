@@ -68,9 +68,16 @@ def plot_pnl(tables, *, synthetic):
     plt.show()
 
 
+RETIRED_SYNTHETIC_CASE = (
+    "The synthetic four-factor Batch case is retired under joseph-mini V2: its configuration "
+    "used the removed futures execution-costs capability, and its daily multi-contract "
+    "execution is outside the V2 futures Batch path. Set JOSEPH_BATCH_CONFIG and "
+    "JOSEPH_BATCH_CALENDAR to run a V2 configuration; see README.md."
+)
+
+
 def load_case(env):
     from pathlib import Path
-    from tempfile import mkdtemp
 
     from joseph_mini import notebook as batch
 
@@ -80,13 +87,4 @@ def load_case(env):
             env["JOSEPH_BATCH_CALENDAR"],
             None,
         )
-
-    from commodity_sample import bars
-
-    from joseph_pilot_commodity_demo import prepare
-
-    frame = bars()
-    path = prepare(
-        Path(mkdtemp(prefix="four-factor-")), frame, Path(__file__).with_name("batch.yaml")
-    )
-    return batch.load(path), "XSHG", frame
+    raise RuntimeError(RETIRED_SYNTHETIC_CASE)

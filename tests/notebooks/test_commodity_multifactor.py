@@ -379,7 +379,7 @@ def test_native_revisions_publish_physical_contract_cells(monkeypatch, tmp_path)
     monkeypatch.syspath_prepend(str(PATH.parent))
     from commodity_sample import bars
 
-    prepare(tmp_path, bars(), PATH.parent / "batch.yaml")
+    prepare(tmp_path, bars())
     provider = DAL_PROVIDERS["synthetic_contract_day"]
     root = tmp_path / "revisions" / "synthetic_contract_day"
     record = RevisionRecord.model_validate_json((root / "receipt.json").read_text())
@@ -838,37 +838,29 @@ def test_research_host_native_snapshot_matches_reference(monkeypatch):
         assert intent.strength == pytest.approx(expected.loc[symbol, "score"])
 
 
-def test_commodity_batch_declares_universe_symbols_without_repeated_products():
-    from joseph_mini.batch_config import bind_universe_symbols, load_config, universe_filter_plugins
+def test_synthetic_batch_case_is_retired_without_publishing(monkeypatch):
+    import tempfile
 
-    from joseph_pilot.strategies.commodity_multifactor.host import CommodityResearch
+    monkeypatch.syspath_prepend(str(PATH.parent))
+    import display_case
 
-    config = load_config(PATH.parent / "batch.yaml")
-    assert config.trading_gateway.params["fill_timing"] == "next_close"
-    assert config.universe is not None
-    assert [item.symbol for item in config.universe.symbols] == [
-        "CZCE.MA%1",
-        "CZCE.TA%1",
-        "DCE.i%1",
-        "DCE.m%1",
-        "DCE.p%1",
-        "DCE.y%1",
-        "SHFE.ag%1",
-        "SHFE.al%1",
-        "SHFE.au%1",
-        "SHFE.cu%1",
-        "SHFE.rb%1",
-        "SHFE.zn%1",
-    ]
-    assert config.universe.filters == {"futures": {"min_days_before_expiry": 14}}
-    assert universe_filter_plugins(config) == ["futures"]
-    assert "products" not in config.strategies[0].params
-    assert "selector" not in config.strategies[0].params
-    assert config.universe.allow_duplicate_products is False
-    strategy = CommodityResearch()
-    bind_universe_symbols(strategy, config)
-    assert strategy.products == tuple(item.symbol[:-2] for item in config.universe.symbols)
-    assert strategy.primary_instrument == "CZCE.MA%1"
-    assert strategy.additional_instruments == tuple(
-        item.symbol for item in config.universe.symbols[1:]
+    assert not (PATH.parent / "batch.yaml").exists()
+    monkeypatch.setattr(
+        tempfile, "mkdtemp", lambda *_: pytest.fail("started the retired synthetic case")
     )
+    with pytest.raises(RuntimeError, match="retired under joseph-mini V2"):
+        display_case.load_case({})
+
+
+def test_local_batch_configuration_still_loads_through_notebook(monkeypatch, tmp_path):
+    monkeypatch.syspath_prepend(str(PATH.parent))
+    import display_case
+    from joseph_mini import notebook as batch
+
+    config = tmp_path / "local.yaml"
+    config.write_text("start: '2022-03-04'\n", encoding="utf-8")
+    monkeypatch.setattr(batch, "load", lambda path: ("loaded", path))
+    loaded, calendar, sample = display_case.load_case(
+        {"JOSEPH_BATCH_CONFIG": str(config), "JOSEPH_BATCH_CALENDAR": "XSHG"}
+    )
+    assert loaded == ("loaded", config) and calendar == "XSHG" and sample is None
