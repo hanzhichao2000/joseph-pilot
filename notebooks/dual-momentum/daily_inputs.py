@@ -16,18 +16,16 @@ def china_request():
     return days, excluded
 
 
-def gem_request(sessions):
+def gem_request(sessions, pool=GEM_POOL):
     from joseph_dal_tiingo import InstrumentMapping
 
     days = set(sessions.date)
-    symbols = [
-        InstrumentMapping(symbol, native(symbol), min(days), max(days)) for symbol in GEM_POOL
-    ]
+    symbols = [InstrumentMapping(symbol, native(symbol), min(days), max(days)) for symbol in pool]
     return days, symbols
 
 
-def gem_panel(rows, sessions):
+def gem_panel(rows, sessions, pool=GEM_POOL):
     frame = pd.DataFrame(rows).rename(columns={"adj_close": "total"})
     actions = pd.DataFrame(frame.pop("extra").tolist())
     prices = {name: part for name, part in frame.join(actions).groupby("symbol")}
-    return us.panel(prices, prices, sessions)
+    return us.panel(prices, prices, sessions, pool=pool)

@@ -68,11 +68,47 @@ def test_parser_preserves_suffix_case():
         ("NASDAQ.ACWX", "ACWX"),
         ("NYSE_ARCA.BIL", "BIL"),
         ("NYSE_ARCA.AGG", "AGG"),
+        ("NYSE_ARCA.VEU", "VEU"),
+        ("NASDAQ.BND", "BND"),
     ],
 )
 def test_native_catalog_mapping(symbol, vendor):
     assert identity().native(symbol) == vendor
     assert identity().internal(vendor) == symbol
+
+
+def test_gem_classic_pool_uses_internal_symbols_and_bare_tickers():
+    from joseph_api.symbol_utils import Exchange, parse_internal_symbol
+
+    ids = identity()
+    assert ids.GEM_POOL == {
+        "NYSE_ARCA.SPY": "SPY",
+        "NASDAQ.ACWX": "ACWX",
+        "NYSE_ARCA.BIL": "BIL",
+        "NYSE_ARCA.AGG": "AGG",
+    }
+    expected = {
+        "NYSE_ARCA.SPY": ("SPY", Exchange.NYSE_ARCA),
+        "NYSE_ARCA.VEU": ("VEU", Exchange.NYSE_ARCA),
+        "NASDAQ.ACWX": ("ACWX", Exchange.NASDAQ),
+        "NYSE_ARCA.AGG": ("AGG", Exchange.NYSE_ARCA),
+        "NYSE_ARCA.BIL": ("BIL", Exchange.NYSE_ARCA),
+        "NASDAQ.BND": ("BND", Exchange.NASDAQ),
+    }
+    assert ids.GEM_CLASSIC_POOL == {symbol: ticker for symbol, (ticker, _) in expected.items()}
+    for symbol, (ticker, exchange) in expected.items():
+        assert admission().validate_symbol(symbol) == symbol
+        assert parse_internal_symbol(symbol) == (exchange, ticker)
+        assert ids.native(symbol) == ticker
+        assert ids.internal(ticker) == symbol
+        assert "." not in ticker
+    assert "NYSE_ARCA.VGTSX" not in ids.GEM_CLASSIC_POOL
+    admission().validate_universe(
+        list(ids.GEM_CLASSIC_POOL),
+        {"us": "NYSE_ARCA.SPY", "international": "NYSE_ARCA.VEU", "bonds": "NASDAQ.BND"},
+        pool=ids.GEM_CLASSIC_POOL,
+        complete=True,
+    )
 
 
 def test_native_rejects_unknown():
