@@ -60,29 +60,28 @@ python3 -m venv "$wheel_dir/venv"
 
 ## Dependencies and releases
 
-Joseph dependencies are pinned to a full commit SHA, never to a version range: of a released
-upstream tag, or, until the owner confirms the formal review (the dev phase), of a commit on the
-upstream's `main` whose `main` CI is green. This repository is a strategy workspace, not a
-package for others to install, so it states its own dependency facts:
+Joseph dependencies are declared by release tag string `pkg @ git+<url>@vX.Y.Z`, the same
+string per upstream within a train's verified combination, resolved full commit SHA in `uv.lock`;
+`@main` only after confirming against the upstream's remote that it has no tags; before the owner
+confirms the formal review the weekly train runs and every release is a patch, and a patch carrying
+a breaking change is marked BREAKING in its release pull request and Release notes; a repository
+not yet released under this rule may keep its existing declaration until its next release or re-pin.
 
 - Install with `uv sync --locked`, adding the extras a lesson needs. `uv.lock` fixes the resolved
-  commits; a dependency upgrade refreshes the lock explicitly and verifies the CI of the selected
-  upstream `main` commit.
+  commits; a dependency upgrade refreshes the lock explicitly and verifies the selected
+  combination.
 - The direct Joseph dependencies, as declared in `pyproject.toml` (the source of truth; no SHA is
-  repeated here): `joseph-dal` and its same-repository `cnequity` and `tiingo` providers follow
-  upstream `@main`; `joseph-api`, `joseph-mini` (batch extra) and `joseph-alpha` (batch extra) are
-  pinned to a full commit SHA, and the `joseph-api` SHA is the one declared by the selected DAL
-  revision.
+  repeated here): `joseph-dal` and its same-repository `cnequity` and `tiingo` providers share the
+  DAL release tag string; `joseph-api`, `joseph-mini` (batch extra) and `joseph-alpha` (batch extra)
+  are declared by release tag string.
 - Installing the wheel with pip and extras is not a supported path: pip does not use `uv.lock` and
   requires identical direct-reference strings for a package across the tree. The wheel smoke test
   under Local checks installs the core wheel only; that stays unchanged.
 
-Keep this repository's `joseph-api` pin identical to the one declared by the selected DAL revision,
-and move the pins in a release pull
-request after the upstream tags exist or, in the dev phase, in an ordinary pull request that
-records the SHA and the upstream pull request. In the dev phase no version bump, tag or Release
-is produced. A normal `uv sync --locked` does not advance DAL; explicitly refresh its lock when
-updating and verify the selected main commit's CI. A pip install of the wheel resolves `@main`
+Keep this repository's `joseph-api` source identical to that declared by its selected DAL
+revision, and move the pins in a release pull request after the upstream tags exist. A normal
+`uv sync --locked` does not advance tags or dependencies; explicitly refresh its lock when
+updating and verify the selected combination. A pip install of the wheel resolves declarations
 independently and does not use `uv.lock`. The dependency policy is the
 `jeco-dependency-versioning` skill in `joseph-dev`.
 Declare third-party dependencies with `>=` lower bounds; exact versions live in `uv.lock`.
@@ -94,7 +93,8 @@ any re-pin. After it merges and the `main` CI is green on the merge commit, plac
 `vX.Y.Z` tag on that commit and create the GitHub Release with the changes since the previous
 tag, the resolved dependency SHAs and the CI run. Bump the patch level when nothing of the API
 changed, the minor level for backward-compatible API additions, and the major level for a
-breaking change or a large rewrite. Never push a version bump to `main` directly.
+breaking change or a large rewrite. Before the formal review every release bumps the patch level
+regardless of content. Never push a version bump to `main` directly.
 
 ## Public changes and evidence
 

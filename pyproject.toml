@@ -4,24 +4,24 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "joseph-pilot"
-version = "0.1.2"
+version = "0.1.3"
 description = "Minimal Joseph runtime host"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "pydantic-settings>=2.13.1",
-    "joseph-api @ git+https://github.com/hanzhichao2000/joseph-api.git@a7bee999b73ca7a9e90afe76a0495d884b377020",
-    "joseph-dal @ git+https://github.com/hanzhichao2000/joseph-dal.git@main",
+    "joseph-api @ git+https://github.com/hanzhichao2000/joseph-api.git@v0.2.2",
+    "joseph-dal @ git+https://github.com/hanzhichao2000/joseph-dal.git@v0.4.4",
     "pandas>=2.2",
     "pyarrow>=26.0.1",
 ]
 
 [project.optional-dependencies]
 batch = [
-    "joseph-alpha @ git+https://github.com/hanzhichao2000/joseph-alpha.git@926621605bda9580587f67b8836c59179bec35eb",
-    "joseph-dal-cnequity @ git+https://github.com/hanzhichao2000/joseph-dal.git@main#subdirectory=providers/cnequity",
-    "joseph-dal-tiingo[memory] @ git+https://github.com/hanzhichao2000/joseph-dal.git@main#subdirectory=providers/tiingo",
-    "joseph-mini @ git+https://github.com/hanzhichao2000/joseph-mini.git@ea368f75625530e9cbd93e8ebcee10271dc7a7c1",
+    "joseph-alpha @ git+https://github.com/hanzhichao2000/joseph-alpha.git@v0.4.1",
+    "joseph-dal-cnequity @ git+https://github.com/hanzhichao2000/joseph-dal.git@v0.4.4#subdirectory=providers/cnequity",
+    "joseph-dal-tiingo[memory] @ git+https://github.com/hanzhichao2000/joseph-dal.git@v0.4.4#subdirectory=providers/tiingo",
+    "joseph-mini @ git+https://github.com/hanzhichao2000/joseph-mini.git@v0.6.3",
     "exchange-calendars>=4.13.4",
     "matplotlib>=3.8",
     "ipykernel>=6",
@@ -35,7 +35,7 @@ joseph-pilot = "joseph_pilot.cli:main"
 
 [tool.uv]
 override-dependencies = [
-    "joseph-dal @ git+https://github.com/hanzhichao2000/joseph-dal.git@main",
+    "joseph-dal @ git+https://github.com/hanzhichao2000/joseph-dal.git@v0.4.4",
 ]
 
 [tool.setuptools.packages.find]
