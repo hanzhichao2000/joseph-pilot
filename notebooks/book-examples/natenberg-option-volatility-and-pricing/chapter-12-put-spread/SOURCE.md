@@ -36,11 +36,13 @@ The [Chapter 4 settlement diagnostic](../chapter-04-expiration-pnl/SOURCE.md) de
 
 ## Data revisions
 
-The data revisions are `option_contracts@lake:7b6cf46c1f784f159e452edc828136cc` (content digest `290c616df591eca9f8965ba740a317ea942ba63a8c09c108ba1b8bfb09a6108f`), `option_bars@lake:dd97f8582206451f831c53f4cc6afce2` (content digest `6be92b070ec3ebb2ae1e73963977b306526b559a2ff37e69c53a84fe195f723c`), and `index_bars@lake:f8ee741273f245019b12fb65783b01cd` (content digest `759e389d0b7b050c3b283b14b2a6fd7af0d908f6c46b514952b6183f0fda4bb1`). The notebook also pins `trading_calendar@lake:4e1c2d0c672b428183106ba1b727ce75` (content digest `959b10be5e39a288d8d9b52b0aa57cebc2189ea64be5a000b5f5a41c360d3881`). The manifest records option and index bar revision windows of 2023-11-01 through 2026-11-26 and a calendar revision window of 2023-11-26 through 2027-11-26; the example itself uses 2025-12-01 through 2025-12-19.
+The data revisions are `option_contracts@lake:7b6cf46c1f784f159e452edc828136cc` (content digest `290c616df591eca9f8965ba740a317ea942ba63a8c09c108ba1b8bfb09a6108f`), `option_bars@lake:dd97f8582206451f831c53f4cc6afce2` (content digest `6be92b070ec3ebb2ae1e73963977b306526b559a2ff37e69c53a84fe195f723c`), and `index_bars@lake:f8ee741273f245019b12fb65783b01cd` (content digest `759e389d0b7b050c3b283b14b2a6fd7af0d908f6c46b514952b6183f0fda4bb1`). The notebook also pins `trading_calendar@lake:4e1c2d0c672b428183106ba1b727ce75` (content digest `959b10be5e39a288d8d9b52b0aa57cebc2189ea64be5a000b5f5a41c360d3881`) and `exchange_parameters@cffex:20251128-20251201` (content digest `399201d418d259ca1a199fbb52bfb9e1f2693b54b8180fa4f24e26542f7784d4`), a receipt-pinned local revision holding the raw XML bytes of the November 28 and December 1 trading-parameter snapshots under `exchange_parameters/2025-11-28.xml` and `exchange_parameters/2025-12-01.xml`. The manifest records option and index bar revision windows of 2023-11-01 through 2026-11-26 and a calendar revision window of 2023-11-26 through 2027-11-26; the example itself uses 2025-12-01 through 2025-12-19.
+
+Snapshot availability is exchange daily file publication only: the receipt records the source URLs, snapshot dates and fetch timestamps, but the precise historical publication times are unknown and availability at any particular intraday decision time is not established.
 
 ## Rerun the notebook
 
-Use Python 3.11 or newer and obtain authorized access to the three pinned revision directories listed in the manifest. Raw data are not redistributed here; permission for public redistribution is unknown. The `option_contracts` revision above is background provenance; the notebook loads option bars, index bars and the trading calendar, and derives its option chain from exchange snapshots instead.
+Use Python 3.11 or newer and obtain authorized access to the four pinned revision directories listed in the manifest. Raw data are not redistributed here; permission for public redistribution is unknown. The `option_contracts` revision above is background provenance; the notebook loads option bars, index bars, the trading calendar and the pinned `exchange_parameters` revision, deriving its option chain from the verified local snapshot bytes without network access.
 
 From the repository root, in an environment with access to the pinned package dependencies, install the notebook dependencies and launch JupyterLab. Replace each placeholder with your own authorized location; do not include the angle brackets:
 
@@ -49,9 +51,10 @@ python -m pip install -e '.[ux]' jupyterlab
 export PILOT_OPTION_BARS_ROOT='<option-bars-revision-directory>'
 export PILOT_INDEX_BARS_ROOT='<index-bars-revision-directory>'
 export PILOT_CALENDAR_ROOT='<calendar-revision-directory>'
+export PILOT_EXCHANGE_PARAMETERS_ROOT='<exchange-parameters-revision-directory>'
 python -m jupyter lab
 ```
 
 Open `notebooks/book-examples/natenberg-option-volatility-and-pricing/chapter-12-put-spread/put-spread.ipynb` and select the kernel from that same Python environment. The notebook uses repository-root-relative paths. If its kernel starts in the notebook directory, first run `%cd <repository-root>` in a temporary cell, replacing the placeholder with your checkout root, then run the notebook cells in order. Avoid saving that local path in the notebook.
 
-The notebook checks each loaded revision's ID, window and content digest against its manifest. It also needs internet access to download the exchange's November 28 and December 1 trading-parameter snapshots and checks their raw SHA-256 hashes against the manifest. An unavailable or changed snapshot causes the rerun to fail; the hashes do not establish when the snapshots were historically available. Revision availability and independent verification depend on the reader's data access; the pins do not prove executable prices.
+The notebook checks each loaded revision's ID, window and content digest against its manifest, and admits the `exchange_parameters` receipt before reading any snapshot file. It does not need internet access. A missing revision, a missing or changed snapshot file, a changed receipt, or a snapshot whose raw SHA-256 differs from the manifest hash causes the rerun to fail closed; the hashes do not establish when the snapshots were historically available. Revision availability and independent verification depend on the reader's data access; the pins do not prove executable prices.

@@ -9,6 +9,11 @@
   },
   "experiment_id": "educational_put_spread_diagnostic",
   "inputs": {
+    "exchange_parameters": {
+      "content_digest": "399201d418d259ca1a199fbb52bfb9e1f2693b54b8180fa4f24e26542f7784d4",
+      "revision_id": "exchange_parameters@cffex:20251128-20251201",
+      "window": null
+    },
     "index_bars": {
       "content_digest": "759e389d0b7b050c3b283b14b2a6fd7af0d908f6c46b514952b6183f0fda4bb1",
       "revision_id": "index_bars@lake:f8ee741273f245019b12fb65783b01cd",
