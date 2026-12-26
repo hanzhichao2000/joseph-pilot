@@ -17,6 +17,8 @@ def test_gem_05_uses_registered_month_end_components_and_read_only_hurdle():
     assert config["trading_gateway"] == {
         "klass": "joseph_trading_gw_bar.BarGateway",
         "params": {
+            "fill_timing": "next_close",
+            "bar_class": "daily",
             "participation": 1.0,
             "commission_bp": 5,
             "round_fees": False,
