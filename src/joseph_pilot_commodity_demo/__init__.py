@@ -375,7 +375,7 @@ def prepare(directory, frame, template):
     contract_record = _publish(
         ContractDay, root, contracts, days[0], end, {"symbols.json": _encode(symbol_maps)}
     )
-    _publish(ContractCatalog, root, catalog, days[0], end)
+    catalog_record = _publish(ContractCatalog, root, catalog, days[0], end)
     _publish(Calendar, root, cal, first_calendar, next_day)
     _publish(Costs, root, costs, days[0], end, {"execution-costs.json": _encode(all_costs)})
     _publish(
@@ -384,7 +384,7 @@ def prepare(directory, frame, template):
         {d: [{"subject": None}] for d in days},
         days[0],
         end,
-        {"lineage.json": authority_lineage([contract_record])},
+        {"lineage.json": authority_lineage([contract_record, catalog_record])},
     )
     path = root / "batch.yaml"
     # The notebook launcher copies the YAML to its own working directory.

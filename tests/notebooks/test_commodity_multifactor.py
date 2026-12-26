@@ -432,6 +432,20 @@ def test_native_revisions_publish_physical_contract_cells(monkeypatch, tmp_path)
         for _, _, row in events
     )
 
+    from joseph_dal.republication import validate_authority
+
+    authority_root = tmp_path / "revisions" / "synthetic_authority"
+    authority_receipt = (authority_root / "receipt.json").read_text()
+    authority_record = RevisionRecord.model_validate_json(authority_receipt)
+    authority_rev = admit_revision(authority_root, authority_receipt, authority_record)
+    bar_root = tmp_path / "revisions" / "synthetic_contract_day"
+    bar_receipt = (bar_root / "receipt.json").read_text()
+    bar_rev = admit_revision(bar_root, bar_receipt, RevisionRecord.model_validate_json(bar_receipt))
+    catalog_rev = admit_revision(
+        tmp_path / "revisions" / "synthetic_contract_catalog", receipt, record
+    )
+    validate_authority(authority_rev, [bar_rev, catalog_rev], path="lineage.json")
+
 
 def test_hand_calculation_excludes_execution_day(monkeypatch):
     monkeypatch.syspath_prepend(str(PATH.parent))
