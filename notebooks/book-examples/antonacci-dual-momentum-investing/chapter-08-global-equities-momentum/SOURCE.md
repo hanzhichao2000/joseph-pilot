@@ -15,3 +15,11 @@ The lesson uses the existing `notebooks/dual-momentum/gem_history.py` Tiingo dai
 The common XNYS session grid covers 2013-12-31 through 2024-12-31, with evaluation beginning in 2015 and 13 valid month-end adjusted closes required for a 12-month return. Tiingo `adjClose` is used as supplied for momentum; raw close is used for the next-session execution assumption. BIL only sets the hurdle and is never purchased; SPY must strictly beat BIL, equity ties favor SPY, and otherwise AGG is held. The final December 2024 decision has no next-session fill within the window. Crediting distributions to opening shares on the ex-date is an explicit simplifying assumption and may precede actual payment. Trades use whole shares, USD 100,000 starting capital, 5 basis points per trade, no tax or slippage, and no forced final sale. The funded comparators use the same account conventions: US equity, international equity, 50/50 global equity, 30/30/40 global 60/40, relative-only momentum and absolute-only momentum. They review monthly on the same entry dates; comparisons are illustrative rather than authoritative book series. Fee sensitivity repeats GEM at 0, 5, 10, 25 and 50 basis points per transaction.
 
 The notebook displays only aggregate account performance, not source prices or daily account paths. These retrospective observations do not establish receipt times, executable point-in-time availability or actual trading results. Aggregate derived output may also be subject to provider terms; verify permission before retaining or distributing it. This educational example is not investment advice.
+
+## Capability ID decision
+
+`gem.ipynb` uses no DAL capability ID: `gem_history.py` calls Tiingo's daily-price HTTPS endpoint
+directly and keeps prices in memory. Its instrument names (such as SPY on `NYSE_ARCA`) are tickers,
+not capability identifiers. This direct vendor HTTPS path is documented as-is and unchanged;
+migrating to the Tiingo plugin's canonical `spot-bar` capability would be a separate change. See
+the shared [capability decisions](../../README.md#legacy-capability-decisions).

@@ -73,3 +73,13 @@ The reader verifies the revision and its files in both modes. The provider requi
 symbols across its calendar and accepts cash dividends. The Notebook requires a separate
 record session before ex, at most one cash dividend per ETF and ex-date, a native bar on
 the ex-date, and a payment session when payment falls inside the replay calendar.
+
+## Capability ID decision
+
+`etf_daily_inputs` (`etf_data.py`, schema `cne-etf-inputs-v1`) is retained read-only as a CNE bundle
+capability ID. It is declared by `CnequityProvider` when configured with `EtfBundleConfig` and by
+the `cnequity_etf` Batch provider (`CnequityEtfBatchProvider`); it is not part of core DAL's
+canonical `spot-bar` family and is not accepted directly as a Mini Batch `dal.sources` key. It is
+therefore not migrated to `spot-bar` here. Preconditions: the original revision pin is unchanged,
+and `admit_receipt_file` receipt verification, `revision_id` equality, schema and price, calendar
+and dividend assertions all pass. See the shared [capability decisions](../../README.md#legacy-capability-decisions).
