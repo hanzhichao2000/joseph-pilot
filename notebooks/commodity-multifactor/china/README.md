@@ -1,9 +1,10 @@
 # Commodity four-factor strategy
 
-Open [05 · Joseph Batch](05_joseph_batch.ipynb) for a complete run and its
-account table, settlement chart and reconciliation. All five notebooks save
-**synthetic** outputs. The [Huatai report](SOURCE.md) supplies the ranking
-idea. The numbers below exercise the implementation only.
+[05 · Joseph Batch](05_joseph_batch.ipynb) keeps the saved account table, settlement
+chart and reconciliation of the earlier run; under joseph-mini V2 its synthetic Batch
+configuration is retired (see below). All five notebooks save **synthetic** outputs.
+The [Huatai report](SOURCE.md) supplies the ranking idea. The numbers below exercise
+the implementation only.
 
 | Step | Question answered |
 | --- | --- |
@@ -11,7 +12,7 @@ idea. The numbers below exercise the implementation only.
 | [02 · pandas](02_independent_replication.ipynb) | What do the four ranks, signed lots and settlement imply? |
 | [03 · Joseph DAL](03_joseph_dal.ipynb) | Are the 253 closes and far leg identical for each product? |
 | [04 · Joseph Alpha](04_joseph_full.ipynb) | Do the factors, ranks and weights agree with pandas? |
-| [05 · Joseph Batch](05_joseph_batch.ipynb) | Do orders, fills, margin and closing equity reconcile? |
+| [05 · Joseph Batch](05_joseph_batch.ipynb) (saved run; synthetic configuration retired) | Do orders, fills, margin and closing equity reconcile? |
 
 ## Run any notebook
 
@@ -35,20 +36,33 @@ Providers with
 field-level publication times must include the time for turnover (`amount`)
 and any original code used for ranking.
 
-The synthetic example also publishes `trading-calendar`, `execution-costs`
-and `future-contract-authority`. Saved notebook results describe the earlier
-example run. The current synthetic Batch workflow still needs end-to-end
-verification.
+The synthetic example also publishes `trading-calendar` and
+`future-contract-authority`. Saved notebook results describe the earlier
+example run.
 The pandas calculation only checks completed output.
 The reference expects the supplied single-account example unchanged.
+
+## Retired under joseph-mini V2
+
+With the lock at joseph-mini `ea368f7` (V2-only), the synthetic Batch
+configuration that lived in `batch.yaml` was removed. Mini rejects futures
+`execution-costs` without `execution-terms`, and this lesson decides on the daily
+`future-bar` clock with `next_close` fills across twelve contracts, which the V2
+futures Batch path does not run. A configuration-only migration would load but
+never run, so the synthetic case is retired instead: `05` keeps its saved
+outputs, and rerunning it raises the retirement error. Any later V2 Batch
+configuration for this lesson publishes `execution-terms` as a synthetic scenario
+snapshot, never as vendor-native terms, and says so. Replay the earlier run with
+the previous lock (joseph-mini `28c601da`, joseph-dal `af8724c5`). The
+"Run a local configuration" section below still works for V2 configurations.
 
 ## Run a local configuration
 
 Set both `JOSEPH_BATCH_CONFIG` (a standard single-account YAML with absolute
 revision paths) and `JOSEPH_BATCH_CALENDAR` (a reporting calendar accepted by
 exchange-calendars). Install the corresponding authorized providers in the
-kernel environment. Run 05 in a private directory. Invalid inputs fail instead
-of switching to the demo. Inspect non-filled orders and use `tables` for
+kernel environment. Run 05 in a private directory. Invalid inputs fail; there is
+no synthetic fallback. Inspect non-filled orders and use `tables` for
 details. Keep local results private and never commit them to the example.
 
 The original [factor helpers](factors.py) and [weekly selection](weekly_selection.py)

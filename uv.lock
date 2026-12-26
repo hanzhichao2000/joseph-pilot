@@ -935,7 +935,7 @@ dependencies = [
 [[package]]
 name = "joseph-dal"
 version = "0.4.2"
-source = { git = "https://github.com/hanzhichao2000/joseph-dal.git?rev=main#af8724c5d46a13194dc77fbd1e532320e99cb0a6" }
+source = { git = "https://github.com/hanzhichao2000/joseph-dal.git?rev=main#090ee0dc69d6dd922bdbe6b66b17d9f9bd0f71eb" }
 dependencies = [
     { name = "joseph-api" },
 ]
@@ -943,7 +943,7 @@ dependencies = [
 [[package]]
 name = "joseph-dal-cnequity"
 version = "0.1.4"
-source = { git = "https://github.com/hanzhichao2000/joseph-dal.git?subdirectory=providers%2Fcnequity&rev=main#af8724c5d46a13194dc77fbd1e532320e99cb0a6" }
+source = { git = "https://github.com/hanzhichao2000/joseph-dal.git?subdirectory=providers%2Fcnequity&rev=main#090ee0dc69d6dd922bdbe6b66b17d9f9bd0f71eb" }
 dependencies = [
     { name = "joseph-api" },
     { name = "joseph-dal" },
@@ -953,7 +953,7 @@ dependencies = [
 [[package]]
 name = "joseph-dal-tiingo"
 version = "0.1.0"
-source = { git = "https://github.com/hanzhichao2000/joseph-dal.git?subdirectory=providers%2Ftiingo&rev=main#af8724c5d46a13194dc77fbd1e532320e99cb0a6" }
+source = { git = "https://github.com/hanzhichao2000/joseph-dal.git?subdirectory=providers%2Ftiingo&rev=main#090ee0dc69d6dd922bdbe6b66b17d9f9bd0f71eb" }
 dependencies = [
     { name = "joseph-dal" },
 ]
@@ -983,7 +983,7 @@ dependencies = [
 [[package]]
 name = "joseph-mini"
 version = "0.6.1"
-source = { git = "https://github.com/hanzhichao2000/joseph-mini.git?rev=28c601da5f66326be23cdd1072e687571f96636a#28c601da5f66326be23cdd1072e687571f96636a" }
+source = { git = "https://github.com/hanzhichao2000/joseph-mini.git?rev=ea368f75625530e9cbd93e8ebcee10271dc7a7c1#ea368f75625530e9cbd93e8ebcee10271dc7a7c1" }
 dependencies = [
     { name = "joseph-api" },
     { name = "joseph-dal" },
@@ -1051,7 +1051,7 @@ requires-dist = [
     { name = "joseph-dal", git = "https://github.com/hanzhichao2000/joseph-dal.git?rev=main" },
     { name = "joseph-dal-cnequity", marker = "extra == 'batch'", git = "https://github.com/hanzhichao2000/joseph-dal.git?subdirectory=providers%2Fcnequity&rev=main" },
     { name = "joseph-dal-tiingo", extras = ["memory"], marker = "extra == 'batch'", git = "https://github.com/hanzhichao2000/joseph-dal.git?subdirectory=providers%2Ftiingo&rev=main" },
-    { name = "joseph-mini", marker = "extra == 'batch'", git = "https://github.com/hanzhichao2000/joseph-mini.git?rev=28c601da5f66326be23cdd1072e687571f96636a" },
+    { name = "joseph-mini", marker = "extra == 'batch'", git = "https://github.com/hanzhichao2000/joseph-mini.git?rev=ea368f75625530e9cbd93e8ebcee10271dc7a7c1" },
     { name = "matplotlib", marker = "extra == 'batch'", specifier = ">=3.8" },
     { name = "matplotlib", marker = "extra == 'ux'", specifier = ">=3.8" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=2.4.1" },
