@@ -1,0 +1,21 @@
+# Corporate action research inputs
+
+`action_research.py` provides in-memory research candidates and independent payment
+assumptions. These are not historical publication facts. The caller supplies an input
+digest, a tolerance justified by source precision, adjacent exchange sessions, and
+per-share prices in a common currency. The return formula is valid only when the
+adjustment convention supports total returns. Split days are isolated as ambiguous;
+other corporate actions may also make a derived cash amount ambiguous.
+
+`derive` produces low-quality cash candidates and warnings. `reconcile` matches on
+symbol, ex date and type; duplicate and conflicting keys are isolated. Native-only and
+derived-only keys are reported. Convert source amounts such as cash per ten shares to
+per-share units before calling. Use `conversion_ratio` for DAL split inputs; the account
+adapter translates that field to its own `split` representation.
+
+`payment_scenarios` returns separate assumptions, leaving facts untouched. It uses the
+fifth exchange session after ex date and the next open session for availability, or
+preserves a supplied actual payment date. Supply the exchange calendar, including
+sessions on which an individual security is suspended. Missing coverage raises an
+error. Its warning identifies the simulated dates as research assumptions. Real
+publication clocks and record dates remain unknown and cannot be invented for release.
