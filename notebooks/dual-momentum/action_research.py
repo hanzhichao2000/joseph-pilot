@@ -15,13 +15,14 @@ def derive(rows, *, tolerance, input_digest, sessions):
         raise ValueError("sessions must be nonempty, sorted and unique")
     session_index = {day: index for index, day in enumerate(sessions)}
     candidates, warnings = [], ["WARNING: derived events have low quality and simulated time"]
-    previous = None
+    previous_by_symbol = {}
     for row in rows:
         symbol, day = row["symbol"], row["date"]
+        previous = previous_by_symbol.get(symbol)
         close, adjusted = row.get("close"), row.get("adjusted_close")
         if close is None or adjusted is None:
             warnings.append(f"{symbol} {day}: missing price")
-            previous = None
+            previous_by_symbol.pop(symbol, None)
             continue
         if not all(math.isfinite(x) and x > 0 for x in (close, adjusted)):
             raise ValueError("invalid price")
@@ -32,7 +33,7 @@ def derive(rows, *, tolerance, input_digest, sessions):
                 raise ValueError("dates must be strictly increasing")
             if session_index[day] != session_index[previous["date"]] + 1:
                 warnings.append(f"{symbol} {day}: missing adjacent session")
-                previous = row
+                previous_by_symbol[symbol] = row
                 continue
             split = row.get("conversion_ratio", 1)
             if not math.isfinite(split) or split <= 0:
@@ -52,6 +53,7 @@ def derive(rows, *, tolerance, input_digest, sessions):
                             "cash_dividend": amount,
                             "event_id": sha256(json.dumps(key).encode()).hexdigest(),
                             "quality": "low",
+                            "derived": True,
                             "input_digest": input_digest,
                             "algorithm": "total-return-v1",
                             "tolerance": tolerance,
@@ -59,7 +61,7 @@ def derive(rows, *, tolerance, input_digest, sessions):
                             "time_semantics": "simulated; publication time unknown",
                         }
                     )
-        previous = row
+        previous_by_symbol[symbol] = row
     return candidates, warnings
 
 
@@ -76,7 +78,7 @@ def reconcile(native, derived, *, tolerance):
         if len(n) > 1 or len(d) > 1:
             differences.append((key, "ambiguous"))
         elif n and d:
-            field = "split" if key[2] == "split" else "cash_dividend"
+            field = "conversion_ratio" if key[2] == "split" else "cash_dividend"
             if abs(n[0][field] - d[0][field]) > tolerance:
                 differences.append((key, "conflict", n[0][field], d[0][field]))
             else:
@@ -94,11 +96,15 @@ def payment_scenarios(events, sessions):
         raise ValueError("sessions must be nonempty, sorted and unique")
     assumptions, symbols = [], set()
     for event in events:
+        if event.get("type") == "split" and not event.get("cash_dividend"):
+            continue
         ex = event["ex_date"]
         if ex not in sessions:
             raise ValueError("ex date outside calendar")
         real_payment = event.get("payment_date")
         if real_payment:
+            if real_payment < ex:
+                raise ValueError("payment date precedes ex date")
             payment = real_payment
         else:
             index = bisect_right(sessions, ex) + 4
@@ -115,11 +121,22 @@ def payment_scenarios(events, sessions):
                 "payment_date": payment,
                 "available_date": sessions[available_index],
                 "assumed": not bool(real_payment),
+                "payment_date_basis": "provided" if real_payment else "fifth-session-v1",
+                "evidence": event.get("payment_date_evidence")
+                if real_payment
+                else "exchange calendar scenario",
+                "quality": event.get("quality", "unknown") if real_payment else "low",
             }
         )
     identity = sha256(
         json.dumps(
-            {"rule": "fifth-session-v1", "assumptions": assumptions}, sort_keys=True
+            {
+                "rule": "fifth-session-v1",
+                "assumptions": assumptions,
+                "events": events,
+                "sessions": sessions,
+            },
+            sort_keys=True,
         ).encode()
     ).hexdigest()
     return assumptions, {

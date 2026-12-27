@@ -66,3 +66,22 @@ def test_actual_holiday_and_scenario_identity():
         [{k: v for k, v in facts[0].items() if k != "payment_date"}], sessions
     )
     assert summary["scenario_digest"] != alternative["scenario_digest"]
+
+
+def test_interleaved_symbols_and_split_without_cash():
+    rows = [
+        {"symbol": s, "date": d, "close": c, "adjusted_close": 10}
+        for d, c in [("01", 10), ("02", 9.8)]
+        for s in ("A", "B")
+    ]
+    candidates, _ = m.derive(rows, tolerance=0.001, input_digest="x", sessions=["01", "02"])
+    assert {e["symbol"] for e in candidates} == {"A", "B"}
+    assumptions, _ = m.payment_scenarios(
+        [{"type": "split", "ex_date": "01", "event_id": "a"}], ["01", "02"]
+    )
+    assert not assumptions
+    with pytest.raises(ValueError, match="precedes"):
+        m.payment_scenarios(
+            [{"symbol": "A", "ex_date": "02", "event_id": "a", "payment_date": "01"}],
+            ["01", "02", "03"],
+        )
