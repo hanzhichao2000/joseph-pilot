@@ -6,11 +6,15 @@ from bisect import bisect_right
 from hashlib import sha256
 
 
-def derive(rows, *, tolerance, input_digest):
+def derive(rows, *, tolerance, input_digest, sessions):
     """Derive cash candidates from adjacent valid sessions; split days are ambiguous."""
     if not math.isfinite(tolerance) or tolerance < 0 or not input_digest:
         raise ValueError("tolerance and input digest required")
-    candidates, warnings = [], []
+    sessions = list(sessions)
+    if not sessions or sessions != sorted(set(sessions)):
+        raise ValueError("sessions must be nonempty, sorted and unique")
+    session_index = {day: index for index, day in enumerate(sessions)}
+    candidates, warnings = [], ["WARNING: derived events have low quality and simulated time"]
     previous = None
     for row in rows:
         symbol, day = row["symbol"], row["date"]
@@ -21,10 +25,16 @@ def derive(rows, *, tolerance, input_digest):
             continue
         if not all(math.isfinite(x) and x > 0 for x in (close, adjusted)):
             raise ValueError("invalid price")
+        if day not in session_index:
+            raise ValueError("date outside calendar")
         if previous and previous["symbol"] == symbol:
             if day <= previous["date"]:
                 raise ValueError("dates must be strictly increasing")
-            split = row.get("split", 1)
+            if session_index[day] != session_index[previous["date"]] + 1:
+                warnings.append(f"{symbol} {day}: missing adjacent session")
+                previous = row
+                continue
+            split = row.get("conversion_ratio", 1)
             if not math.isfinite(split) or split <= 0:
                 raise ValueError("invalid split")
             if split != 1:
@@ -107,7 +117,13 @@ def payment_scenarios(events, sessions):
                 "assumed": not bool(real_payment),
             }
         )
+    identity = sha256(
+        json.dumps(
+            {"rule": "fifth-session-v1", "assumptions": assumptions}, sort_keys=True
+        ).encode()
+    ).hexdigest()
     return assumptions, {
+        "scenario_digest": identity,
         "rule": "fifth-session-v1",
         "assumed_count": sum(a["assumed"] for a in assumptions),
         "symbols": sorted(symbols),

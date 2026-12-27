@@ -19,3 +19,9 @@ preserves a supplied actual payment date. Supply the exchange calendar, includin
 sessions on which an individual security is suspended. Missing coverage raises an
 error. Its warning identifies the simulated dates as research assumptions. Real
 publication clocks and record dates remain unknown and cannot be invented for release.
+
+A tolerance is an input, not an inferred property of binary floating-point storage.
+Without documented source rounding precision, report sensitivity to candidate thresholds
+and do not claim an error bound or use event counts to select a threshold. Calendar
+sessions are mandatory for derivation: a missing intervening session suppresses that
+pair rather than bridging the gap. Scenario digests identify the assumptions and rule.
