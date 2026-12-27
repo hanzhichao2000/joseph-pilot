@@ -19,7 +19,10 @@ def test_derive_and_reconcile():
     assert events[0]["cash_dividend"] == pytest.approx(0.2)
     assert "WARNING" in warnings[0]
     native = [{"symbol": "X", "ex_date": "02", "cash_dividend": 0.2}]
-    assert m.reconcile(native, events, tolerance=0.001) == (native, [])
+    assert m.reconcile(native, events, tolerance=0.001) == (
+        [dict(native[0], matched_derived_id=events[0]["event_id"])],
+        [],
+    )
     assert m.reconcile(native * 2, events, tolerance=0.001)[1][0][1] == "ambiguous"
     rows[1]["conversion_ratio"] = 2
     assert m.derive(rows, tolerance=0.001, input_digest="abc", sessions=["01", "02"])[0] == []
@@ -85,3 +88,49 @@ def test_interleaved_symbols_and_split_without_cash():
             [{"symbol": "A", "ex_date": "02", "event_id": "a", "payment_date": "01"}],
             ["01", "02", "03"],
         )
+
+
+def test_matching_events_keep_both_ids_and_normalize_units():
+    native = {
+        "symbol": "X",
+        "ex_date": "02",
+        "cash_dividend": 2,
+        "cash_per_shares": 10,
+        "event_id": "n",
+    }
+    derived = {"symbol": "X", "ex_date": "02", "cash_dividend": 0.2, "event_id": "d"}
+    accepted, diff = m.reconcile([native], [derived], tolerance=0.0001)
+    assert not diff
+    assert accepted[0]["cash_dividend"] == 0.2
+    assert accepted[0]["event_id"] == "n"
+    assert accepted[0]["matched_derived_id"] == "d"
+    assert native["cash_dividend"] == 2
+    for bad in (float("nan"), float("inf"), -1):
+        with pytest.raises(ValueError):
+            m.reconcile([native], [derived], tolerance=bad)
+        with pytest.raises(ValueError):
+            m.reconcile([native], [dict(derived, cash_dividend=bad)], tolerance=0.01)
+
+
+def test_mixed_calendar_and_payment_evidence():
+    sessions = ["01", "02", "03", "05", "06", "07", "08"]
+    events = [
+        {"symbol": "A", "event_id": "a", "ex_date": "01", "cash_dividend": 2},
+        {
+            "symbol": "B",
+            "event_id": "b",
+            "ex_date": "01",
+            "cash_dividend": 2,
+            "payment_date": "04",
+            "quality": "low",
+        },
+        {"symbol": "C", "event_id": "c", "ex_date": "01", "conversion_ratio": 2},
+    ]
+    (assumed, actual), summary = m.payment_scenarios(iter(events), sessions)
+    assert assumed["payment_date_basis"] == "assumed_default"
+    assert assumed["payment_date_evidence"] == "unavailable"
+    assert assumed["quality"] == actual["quality"] == "low"
+    assert actual["available_date"] == "05"
+    assert summary["assumed_count"] == 1
+    assert "WARNING" in summary["warning"]
+    assert summary == m.payment_scenarios(events, sessions)[1]

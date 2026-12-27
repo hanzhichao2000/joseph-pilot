@@ -25,3 +25,10 @@ Without documented source rounding precision, report sensitivity to candidate th
 and do not claim an error bound or use event counts to select a threshold. Calendar
 sessions are mandatory for derivation: a missing intervening session suppresses that
 pair rather than bridging the gap. Scenario digests identify the assumptions and rule.
+
+Call `derive` only after confirming the total-return convention for the source.
+Dates must be sortable strings on one exchange calendar per call. For a native cash
+amount quoted per ten shares, set `cash_per_shares=10` before `reconcile`; the
+returned amount is per share. A matched native event retains its ID and the
+`matched_derived_id`. Assumed payments carry `payment_date_basis=assumed_default`
+and `payment_date_evidence=unavailable`. The caller must surface returned warnings.

@@ -67,10 +67,28 @@ def derive(rows, *, tolerance, input_digest, sessions):
 
 def reconcile(native, derived, *, tolerance):
     """Match by economic key; isolate duplicate or conflicting keys."""
+    if not math.isfinite(tolerance) or tolerance < 0:
+        raise ValueError("invalid tolerance")
     groups = {}
     for source, events in (("native", native), ("derived", derived)):
         for event in events:
-            key = (event["symbol"], event["ex_date"], event.get("type", "cash"))
+            event = dict(event)
+            kind = event.get(
+                "type",
+                "split"
+                if event.get("conversion_ratio") and not event.get("cash_dividend")
+                else "cash",
+            )
+            field = "conversion_ratio" if kind == "split" else "cash_dividend"
+            value = event[field]
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError("invalid event value")
+            if kind == "cash":
+                shares = event.pop("cash_per_shares", 1)
+                if not math.isfinite(shares) or shares <= 0:
+                    raise ValueError("invalid cash unit")
+                event[field] = value / shares
+            key = (event["symbol"], event["ex_date"], kind)
             groups.setdefault(key, {"native": [], "derived": []})[source].append(event)
     accepted, differences = [], []
     for key, group in sorted(groups.items()):
@@ -82,6 +100,8 @@ def reconcile(native, derived, *, tolerance):
             if abs(n[0][field] - d[0][field]) > tolerance:
                 differences.append((key, "conflict", n[0][field], d[0][field]))
             else:
+                if "event_id" in d[0]:
+                    n[0]["matched_derived_id"] = d[0]["event_id"]
                 accepted.append(n[0])
         else:
             differences.append((key, "native_only" if n else "derived_only"))
@@ -94,9 +114,12 @@ def payment_scenarios(events, sessions):
     sessions = list(sessions)
     if not sessions or sessions != sorted(set(sessions)):
         raise ValueError("sessions must be nonempty, sorted and unique")
+    events = list(events)
     assumptions, symbols = [], set()
     for event in events:
-        if event.get("type") == "split" and not event.get("cash_dividend"):
+        if (event.get("type") == "split" or event.get("conversion_ratio")) and not event.get(
+            "cash_dividend"
+        ):
             continue
         ex = event["ex_date"]
         if ex not in sessions:
@@ -121,10 +144,10 @@ def payment_scenarios(events, sessions):
                 "payment_date": payment,
                 "available_date": sessions[available_index],
                 "assumed": not bool(real_payment),
-                "payment_date_basis": "provided" if real_payment else "fifth-session-v1",
-                "evidence": event.get("payment_date_evidence")
+                "payment_date_basis": "provided" if real_payment else "assumed_default",
+                "payment_date_evidence": event.get("payment_date_evidence", "provided")
                 if real_payment
-                else "exchange calendar scenario",
+                else "unavailable",
                 "quality": event.get("quality", "unknown") if real_payment else "low",
             }
         )
@@ -144,5 +167,5 @@ def payment_scenarios(events, sessions):
         "rule": "fifth-session-v1",
         "assumed_count": sum(a["assumed"] for a in assumptions),
         "symbols": sorted(symbols),
-        "warning": "Research assumptions are not historical knowledge",
+        "warning": "WARNING: low-quality assumed payment dates" if symbols else None,
     }
