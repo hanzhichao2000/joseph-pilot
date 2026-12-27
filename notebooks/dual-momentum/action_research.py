@@ -73,12 +73,11 @@ def reconcile(native, derived, *, tolerance):
     for source, events in (("native", native), ("derived", derived)):
         for event in events:
             event = dict(event)
-            kind = event.get(
-                "type",
-                "split"
-                if event.get("conversion_ratio") and not event.get("cash_dividend")
-                else "cash",
-            )
+            split = event.get("conversion_ratio") not in (None, 1)
+            cash = event.get("cash_dividend") not in (None, 0)
+            kind = event.get("type", "split" if split else "cash")
+            if split == cash or kind != ("split" if split else "cash"):
+                raise ValueError("unsupported or ambiguous action type")
             field = "conversion_ratio" if kind == "split" else "cash_dividend"
             value = event[field]
             if not math.isfinite(value) or value <= 0:
@@ -89,6 +88,9 @@ def reconcile(native, derived, *, tolerance):
                     raise ValueError("invalid cash unit")
                 event[field] = value / shares
             key = (event["symbol"], event["ex_date"], kind)
+            other = "cash" if split else "split"
+            if (event["symbol"], event["ex_date"], other) in groups:
+                raise ValueError("same-day split and cash actions require independent verification")
             groups.setdefault(key, {"native": [], "derived": []})[source].append(event)
     accepted, differences = [], []
     for key, group in sorted(groups.items()):

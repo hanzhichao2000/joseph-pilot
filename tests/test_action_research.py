@@ -134,3 +134,17 @@ def test_mixed_calendar_and_payment_evidence():
     assert summary["assumed_count"] == 1
     assert "WARNING" in summary["warning"]
     assert summary == m.payment_scenarios(events, sessions)[1]
+
+
+def test_reconcile_rejects_unknown_or_combined_actions():
+    cash = {"symbol": "X", "ex_date": "02", "cash_dividend": 0.2}
+    split = {"symbol": "X", "ex_date": "02", "conversion_ratio": 2}
+    for native, derived in [
+        ([dict(cash, type="rights")], []),
+        ([dict(cash, conversion_ratio=2)], []),
+        ([split], [cash]),
+        ([dict(cash, type="split")], []),
+    ]:
+        with pytest.raises(ValueError, match="action"):
+            m.reconcile(native, derived, tolerance=0.01)
+    assert m.reconcile([split], [split], tolerance=0.01) == ([split], [])

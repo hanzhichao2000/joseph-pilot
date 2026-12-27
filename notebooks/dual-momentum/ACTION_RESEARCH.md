@@ -32,3 +32,6 @@ amount quoted per ten shares, set `cash_per_shares=10` before `reconcile`; the
 returned amount is per share. A matched native event retains its ID and the
 `matched_derived_id`. Assumed payments carry `payment_date_basis=assumed_default`
 and `payment_date_evidence=unavailable`. The caller must surface returned warnings.
+
+Reconciliation accepts only cash or split events. Verify same-day splits and cash
+distributions independently before using them; combined or unknown actions are rejected.
