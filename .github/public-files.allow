@@ -58,6 +58,17 @@ notebooks/dual-momentum/china_history.py
 notebooks/dual-momentum/china_inputs.py
 notebooks/dual-momentum/compare.py
 notebooks/dual-momentum/daily_inputs.py
+notebooks/dual-momentum/gem-classic/01_strategy_idea.ipynb
+notebooks/dual-momentum/gem-classic/02_independent_replication.ipynb
+notebooks/dual-momentum/gem-classic/03_joseph_dal.ipynb
+notebooks/dual-momentum/gem-classic/04_joseph_alpha.ipynb
+notebooks/dual-momentum/gem-classic/05_joseph_batch.ipynb
+notebooks/dual-momentum/gem-classic/README.md
+notebooks/dual-momentum/gem-classic/SOURCE.md
+notebooks/dual-momentum/gem-classic/classic_batch.py
+notebooks/dual-momentum/gem-classic/classic_checks.py
+notebooks/dual-momentum/gem-classic/classic_data.py
+notebooks/dual-momentum/gem-classic/study.yaml
 notebooks/dual-momentum/gem/01_strategy_idea.ipynb
 notebooks/dual-momentum/gem/02_independent_replication.ipynb
 notebooks/dual-momentum/gem/03_joseph_dal.ipynb
@@ -112,6 +123,7 @@ tests/notebooks/test_dual_momentum.py
 tests/notebooks/test_dual_momentum_batch_admission.py
 tests/notebooks/test_dual_momentum_china.py
 tests/notebooks/test_dual_momentum_outputs.py
+tests/notebooks/test_gem_classic.py
 tests/notebooks/test_gem_reconciliation.py
 tests/notebooks/test_symbol_identity.py
 tests/test_china_select_all.py

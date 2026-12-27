@@ -1,0 +1,26 @@
+# The account lesson selects Rotation from the shared YAML.
+reference:
+  charge_terminal_liquidation: false
+trading_gateway:
+  klass: NaiveBarGateway
+  params:
+    bar_class: daily
+    fill_timing: next_open
+    commission_bp: 10
+    round_fees: false
+funded:
+  gross: 0.97
+  trading_sessions:
+    timezone: America/New_York
+    windows:
+      - {start: "09:30", end: "16:00"}
+research:
+  calendar_start: 2006-01-01
+  calendar_end: 2026-01-30
+  tolerance: 0.00001
+  sensitivity: [0.0000001, 0.0001]
+  conversion: {symbol: NYSE_ARCA.BIL, date: 2017-11-30, ratio: 0.5}
+example:
+  end: 2010-06-30
+  distribution_day: 2010-03-10
+  distribution_fraction: 0.005
