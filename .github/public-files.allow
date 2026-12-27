@@ -147,3 +147,6 @@ notebooks/commodity-multifactor/china/commodity_reference.py
 notebooks/commodity-multifactor/china/commodity_sample.py
 notebooks/commodity-multifactor/china/constructor_check.py
 src/joseph_pilot_commodity_demo/__init__.py
+notebooks/dual-momentum/action_research.py
+notebooks/dual-momentum/ACTION_RESEARCH.md
+tests/test_action_research.py
