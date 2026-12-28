@@ -108,8 +108,8 @@ All warnings apply even when the sensitivity counts agree.
 The [checks](classic_checks.py) trace fills to the original decision
 and next session open, verify daily holdings against signed fills,
 match the cash ledger and test dividend entitlements against prior
-holdings. Review actual exposure after a switch. A sale can leave cash
-idle when a buy was sized before the sale. The chart shows closing
+holdings. Review actual exposure after a switch. Compare the filled buy with
+the available cash and net sale proceeds. The chart shows closing
 account equity. Do not compare the final December close directly to
 the earlier opening boundary in 04.
 
@@ -145,16 +145,17 @@ of the base YAML alone omits that preparation.
 
 The 3% reserve is a target. Overnight gaps can still make an order
 unaffordable. Check available cash at submission and again at the open.
-The locked Mini version sizes a new buy from cash on hand at submission.
-Sale proceeds can sit idle until the next monthly decision. The account
-omits `funding_policy` because this version does not accept the field.
+For this daily cash account, omitting `accounts[].funding_policy` selects
+`sell_then_buy`. Mini links both orders before the open. The simulation
+assumes the buy can use net proceeds from a confirmed sale in the same
+opening batch. An incomplete sale cannot fund the linked buy. A first
+purchase from cash alone can still be cancelled in full after a gap.
 
-On versions supporting linked daily opening orders, the default
-`sell_then_buy` can use net proceeds from a confirmed sale in the same
-opening batch. This is a simulation assumption. An explicit `sell_and_buy`
-limits the buy to cash available before the sale. Neither mode spends
-unpaid dividends. Compare the first closing weight after each switch
-with the intended weight.
+To compare simultaneous submission, set `funding_policy: sell_and_buy`
+on the Rotation account in [batch.yaml](batch.yaml), next to `lot_size`.
+That mode limits the buy to cash available before the sale. Neither mode
+spends unpaid dividends. Compare the first closing weight after each
+switch with the intended weight.
 
 Check both status and filled quantity. A cancelled buy can have one
 opening fill and a cancelled remainder. The checks reconcile the fill

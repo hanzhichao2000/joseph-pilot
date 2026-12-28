@@ -81,7 +81,19 @@ assert audit["reviews"] == 6 and audit["sessions"] == 124
 assert audit["dividend_credits"] == 1 and audit["fills"] > 1
 assert cfg["trading_gateway"]["params"]["fill_timing"] == "next_open"
 assert "participation" not in cfg["trading_gateway"]["params"]
+assert "funding_policy" not in cfg["accounts"][0]
 assert targets.weight.eq(0.97).all()
+
+# The synthetic switch must spend confirmed sale proceeds at the same open.
+day = review.loc[switch, "entry"].iloc[0]
+legs = fills.loc[fills.trading_date == day].set_index("side")
+assert legs.index.is_unique and set(legs.index) == {"SELL", "BUY"}
+sale, buy = legs.loc["SELL"], legs.loc["BUY"]
+assert sale.filled_at == buy.filled_at
+before = daily.cash.shift().at[day]
+proceeds = sale.fill_price * sale.fill_quantity - sale.fee
+spent = buy.fill_price * buy.fill_quantity + buy.fee
+assert before < spent <= before + proceeds + 1e-6
 assert (daily.receivable > 0).any()
 
 def reject(table, key, value, row=0):
