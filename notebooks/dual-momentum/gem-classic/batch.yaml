@@ -56,7 +56,7 @@ strategies:
 portfolios:
   - {id: rotation, klass: joseph_alpha.components.EqualWeight, params: {gross: 0.97}}
 accounts:
-  # Leave funding_policy unset for compatibility with the locked Mini version.
+  # Daily next_open defaults to sell_then_buy. For comparison set funding_policy: sell_and_buy.
   - {id: Rotation, initial_capital: 100000, lot_size: 1}
 trading_sessions:
   timezone: America/New_York

@@ -11,7 +11,7 @@ requires-python = ">=3.11"
 dependencies = [
     "pydantic-settings>=2.13.1",
     "joseph-api @ git+https://github.com/hanzhichao2000/joseph-api.git@v0.2.2",
-    "joseph-dal @ git+https://github.com/hanzhichao2000/joseph-dal.git@v0.4.7",
+    "joseph-dal @ git+https://github.com/hanzhichao2000/joseph-dal.git@v0.4.9",
     "pandas>=2.2",
     "pyarrow>=26.0.1",
 ]
@@ -19,10 +19,10 @@ dependencies = [
 [project.optional-dependencies]
 batch = [
     "joseph-alpha @ git+https://github.com/hanzhichao2000/joseph-alpha.git@v0.4.1",
-    "joseph-dal-cnequity @ git+https://github.com/hanzhichao2000/joseph-dal.git@v0.4.7#subdirectory=providers/cnequity",
-    "joseph-dal-ifind @ git+https://github.com/hanzhichao2000/joseph-dal-plugin-ifind.git@v0.1.5",
-    "joseph-dal-tiingo[memory] @ git+https://github.com/hanzhichao2000/joseph-dal.git@v0.4.7#subdirectory=providers/tiingo",
-    "joseph-mini @ git+https://github.com/hanzhichao2000/joseph-mini.git@v0.6.6",
+    "joseph-dal-cnequity @ git+https://github.com/hanzhichao2000/joseph-dal.git@v0.4.9#subdirectory=providers/cnequity",
+    "joseph-dal-ifind @ git+https://github.com/hanzhichao2000/joseph-dal-plugin-ifind.git@v0.1.8",
+    "joseph-dal-tiingo[memory] @ git+https://github.com/hanzhichao2000/joseph-dal.git@v0.4.9#subdirectory=providers/tiingo",
+    "joseph-mini @ git+https://github.com/hanzhichao2000/joseph-mini.git@v0.6.10",
     "exchange-calendars>=4.13.4",
     "matplotlib>=3.8",
     "ipykernel>=6",
@@ -33,11 +33,6 @@ ux = ["rich>=14.3.3", "vectorbt>=0.28.1", "matplotlib>=3.8", "plotly>=6,<7", "nb
 
 [project.scripts]
 joseph-pilot = "joseph_pilot.cli:main"
-
-[tool.uv]
-override-dependencies = [
-    "joseph-dal @ git+https://github.com/hanzhichao2000/joseph-dal.git@v0.4.7",
-]
 
 [tool.setuptools.packages.find]
 where = ["src"]
