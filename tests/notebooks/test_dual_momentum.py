@@ -7,19 +7,19 @@ import pytest
 ROOT = Path("notebooks/dual-momentum")
 
 
-@pytest.mark.parametrize("case", ["gem", "china"])
-def test_lesson(case, monkeypatch):
+def test_china_lesson(monkeypatch):
+    case = "china"
     monkeypatch.syspath_prepend(str(ROOT.resolve()))
     import reference
     import sample
     from compare import compare
     from dual_momentum_fixture import dal_sample, fixture, fixture_window, validate
 
-    paths = sorted((ROOT / ("china-etf" if case == "china" else case)).glob("*.ipynb"))
+    paths = sorted((ROOT / "china-etf").glob("*.ipynb"))
     assert [p.name[:2] for p in paths] == ["01", "02", "03", "04", "05"]
     for path in paths:
         nbformat.validate(nbformat.read(path, 4))
-    source = (ROOT / ("china-etf" if case == "china" else case) / "SOURCE.md").read_text()
+    source = (ROOT / "china-etf" / "SOURCE.md").read_text()
     for field in ("Publication:", "Edition:", "Chapter:", "Published parameters:"):
         assert field in source
     raw = fixture(case)
@@ -32,7 +32,7 @@ def test_lesson(case, monkeypatch):
     monkeypatch.setattr(reference, "window", fixture_window)
     book = reference.run(verified, case)
     assert book.signal.iloc[0] == pd.Timestamp("2020-12-31")
-    assert book.symbol.iloc[0] == ("NYSE_ARCA.SPY" if case == "gem" else "SSE.512100")
+    assert book.symbol.iloc[0] == "SSE.512100"
     assert book.cash.min() >= 0 and book.dividend.sum() > 0
     assert (book.sold.gt(0) & book.bought.gt(0) & book.fee.gt(0)).any()
     changed = book.copy()
@@ -51,8 +51,7 @@ def test_lesson(case, monkeypatch):
 def test_gem_history_calendar_and_actions(monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT.resolve()))
     from gem_history import panel
-    from sample import window
-    from symbol_identity import GEM_POOL
+    from symbol_identity import GEM_CLASSIC_POOL
 
     days = pd.DatetimeIndex(["2014-12-31", "2015-01-02"])
     rows = {
@@ -65,35 +64,17 @@ def test_gem_history_calendar_and_actions(monkeypatch):
                 "split": [1, 1],
             }
         )
-        for name in GEM_POOL
+        for name in GEM_CLASSIC_POOL
     }
     frame = panel(rows, rows, days)
-    sessions, first = window(frame, "gem")
-    assert sessions.equals(days) and first == 1
+    assert frame.index.unique("date").equals(days)
     assert frame.at[(days[-1], "NYSE_ARCA.SPY"), "dividend"] == 1
     with pytest.raises(ValueError, match="calendar"):
         panel({**rows, "NYSE_ARCA.SPY": rows["NYSE_ARCA.SPY"].iloc[:1]}, rows, days)
     with pytest.raises(ValueError, match="calendar"):
-        panel(rows, {**rows, "NYSE_ARCA.AGG": rows["NYSE_ARCA.AGG"].assign(date=days[0])}, days)
+        panel(rows, {**rows, "NASDAQ.BND": rows["NASDAQ.BND"].assign(date=days[0])}, days)
     with pytest.raises(ValueError, match="conversion"):
-        panel(rows, {**rows, "NASDAQ.ACWX": rows["NASDAQ.ACWX"].assign(split=2)}, days)
-
-
-def test_gem_month_end_decisions_follow_configured_start(monkeypatch):
-    monkeypatch.syspath_prepend(str(ROOT.resolve()))
-    from reference import signals
-
-    dates = pd.date_range("2013-12-31", "2015-03-31", freq="ME")
-    levels = pd.DataFrame(
-        100.0,
-        index=dates,
-        columns=["NYSE_ARCA.SPY", "NASDAQ.ACWX", "NYSE_ARCA.BIL", "NYSE_ARCA.AGG"],
-    )
-    levels.loc[dates[12], "NYSE_ARCA.SPY"] = 110
-    levels.loc[dates[13], ["NYSE_ARCA.SPY", "NASDAQ.ACWX"]] = [101, 105]
-    choices = signals(levels.stack().to_frame("total"), "gem", 12, dates, 13, 5)
-    assert choices.index.equals(dates[12:-1])
-    assert choices.tolist() == ["NYSE_ARCA.SPY", "NASDAQ.ACWX", "NYSE_ARCA.AGG"]
+        panel(rows, {**rows, "NYSE_ARCA.VEU": rows["NYSE_ARCA.VEU"].assign(split=2)}, days)
 
 
 def test_benchmarks_wait_for_eligibility_and_drift_between_reviews(monkeypatch):

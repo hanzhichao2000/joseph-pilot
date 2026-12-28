@@ -75,20 +75,14 @@ DAL_PROVIDERS = {
 
 
 def settings(source):
-    cfg = yaml.safe_load((HERE.parent / "gem/batch_classic.yaml").read_text())
+    cfg = yaml.safe_load((HERE / "batch.yaml").read_text())
     study = yaml.safe_load((HERE / "study.yaml").read_text())
     warmup = min(m["start"] for m in cfg["dal"]["providers"]["tiingo"]["mappings"])
     if source == "example":
         cfg["end"] = study["example"]["end"]
-    strategy = next(s for s in cfg["strategies"] if s["id"] == "Rotation")
-    cfg["strategies"] = [strategy]
-    cfg["portfolios"] = [p for p in cfg["portfolios"] if p["id"] == strategy["portfolio"]]
-    cfg["accounts"] = [a for a in cfg["accounts"] if a["id"] in strategy["accounts"]]
-    cfg["portfolios"][0]["params"]["gross"] = study["funded"]["gross"]
+    (strategy,) = cfg["strategies"]
     symbols = list(strategy["params"]["roles"].values())
-    cfg["universe"] = [r for r in cfg["universe"] if r["symbol"] in symbols]
-    cfg["trading_gateway"] = study["trading_gateway"]
-    cfg["trading_sessions"] = study["funded"]["trading_sessions"]
+    # Replay the admitted four-role scenario instead of fetching during settlement.
     cfg["plugins"] = ["classic_batch"]
     del cfg["dal"]
     return cfg, study, symbols, warmup

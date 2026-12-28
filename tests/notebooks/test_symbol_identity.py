@@ -39,9 +39,9 @@ def test_invalid_symbols_are_rejected(symbol):
 
 
 def test_universe_rejects_absent_role_and_duplicate():
-    with pytest.raises(ValueError, match="NYSE_ARCA.AGG"):
+    with pytest.raises(ValueError, match="NASDAQ.BND"):
         admission().validate_universe(
-            ["NYSE_ARCA.SPY"], {"bonds": "NYSE_ARCA.AGG"}, pool=identity().GEM_POOL
+            ["NYSE_ARCA.SPY"], {"bonds": "NASDAQ.BND"}, pool=identity().GEM_CLASSIC_POOL
         )
     with pytest.raises(ValueError, match="SSE.510050"):
         admission().validate_universe(["SSE.510050", "SSE.510050"], pool=identity().CHINA_POOL)
@@ -81,17 +81,9 @@ def test_gem_classic_pool_uses_internal_symbols_and_bare_tickers():
     from joseph_api.symbol_utils import Exchange, parse_internal_symbol
 
     ids = identity()
-    assert ids.GEM_POOL == {
-        "NYSE_ARCA.SPY": "SPY",
-        "NASDAQ.ACWX": "ACWX",
-        "NYSE_ARCA.BIL": "BIL",
-        "NYSE_ARCA.AGG": "AGG",
-    }
     expected = {
         "NYSE_ARCA.SPY": ("SPY", Exchange.NYSE_ARCA),
         "NYSE_ARCA.VEU": ("VEU", Exchange.NYSE_ARCA),
-        "NASDAQ.ACWX": ("ACWX", Exchange.NASDAQ),
-        "NYSE_ARCA.AGG": ("AGG", Exchange.NYSE_ARCA),
         "NYSE_ARCA.BIL": ("BIL", Exchange.NYSE_ARCA),
         "NASDAQ.BND": ("BND", Exchange.NASDAQ),
     }
@@ -147,8 +139,8 @@ def test_china_notice_locations(tmp_path):
 def test_dataset_universe_admission():
     for symbols, pool, complete, offending in [
         (["NYSE_ARCA.SPY"], identity().CHINA_POOL, False, "NYSE_ARCA.SPY"),
-        (["SSE.510050"], identity().GEM_POOL, True, "SSE.510050"),
-        (list(identity().GEM_POOL)[:-1], identity().GEM_POOL, True, "NYSE_ARCA.AGG"),
+        (["SSE.510050"], identity().GEM_CLASSIC_POOL, True, "SSE.510050"),
+        (list(identity().GEM_CLASSIC_POOL)[:-1], identity().GEM_CLASSIC_POOL, True, "NASDAQ.BND"),
     ]:
         with pytest.raises(ValueError, match=re.escape(offending)):
             admission().validate_universe(symbols, pool=pool, complete=complete)

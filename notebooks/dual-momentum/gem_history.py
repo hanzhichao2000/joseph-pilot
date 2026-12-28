@@ -6,9 +6,9 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import numpy as np
 import pandas as pd
-from symbol_identity import GEM_POOL, native
+from symbol_identity import GEM_CLASSIC_POOL, native
 
-START, END = "2013-12-31", "2024-12-31"
+START, END = "2008-12-01", "2025-12-31"
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -28,7 +28,7 @@ def _prices(ticker, start, end):
         return json.load(response)
 
 
-def daily(ticker, pool=GEM_POOL):
+def daily(ticker, pool=GEM_CLASSIC_POOL):
     """Fetch prices and actions together. Never put credentials in the URL."""
     if ticker not in pool:
         raise ValueError("Unexpected ticker")
@@ -38,7 +38,7 @@ def daily(ticker, pool=GEM_POOL):
     )
 
 
-def native_adj_open(ticker, start, end, pool=GEM_POOL):
+def native_adj_open(ticker, start, end, pool=GEM_CLASSIC_POOL):
     """Return native Tiingo adjOpen indexed by session date, in memory only."""
     if ticker not in pool:
         raise ValueError("Unexpected ticker")
@@ -96,7 +96,7 @@ def reconcile_adj_open(derived, native, *, rtol=1e-9, atol=1e-9):
     }
 
 
-def panel(prices, actions, sessions, pool=GEM_POOL):
+def panel(prices, actions, sessions, pool=GEM_CLASSIC_POOL):
     """Check dates before joining the plugin's prices to the original action fields."""
 
     def align(data, fields):

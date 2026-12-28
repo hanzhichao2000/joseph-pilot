@@ -4,7 +4,7 @@ import china_history as cn
 import exchange_calendars as xc
 import gem_history as us
 import pandas as pd
-from symbol_identity import GEM_POOL, native
+from symbol_identity import GEM_CLASSIC_POOL, native
 
 
 def china_request():
@@ -16,7 +16,7 @@ def china_request():
     return days, excluded
 
 
-def gem_request(sessions, pool=GEM_POOL):
+def gem_request(sessions, pool=GEM_CLASSIC_POOL):
     from joseph_dal_tiingo import InstrumentMapping
 
     days = set(sessions.date)
@@ -24,7 +24,7 @@ def gem_request(sessions, pool=GEM_POOL):
     return days, symbols
 
 
-def gem_panel(rows, sessions, pool=GEM_POOL):
+def gem_panel(rows, sessions, pool=GEM_CLASSIC_POOL):
     frame = pd.DataFrame(rows).rename(columns={"adj_close": "total"})
     actions = pd.DataFrame(frame.pop("extra").tolist())
     prices = {name: part for name, part in frame.join(actions).groupby("symbol")}

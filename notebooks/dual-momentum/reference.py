@@ -6,18 +6,13 @@ import pandas as pd
 from sample import CAPITAL, POOLS, window
 
 
-def signals(frame, case, months, dates, start, interval):
+def signals(frame, case, start, interval):
     levels = frame.total.unstack()[POOLS[case]]
-    if case == "china":
-        scores = levels.pct_change(180, fill_method=None).iloc[start - 1 : -1 : interval]
-        return scores.idxmax(axis=1).where(scores.max(axis=1) > 0, "")
-    ends = levels.groupby(dates.to_period("M")).tail(1)
-    scores = ends.pct_change(months, fill_method=None).loc[dates[start - 1] :].iloc[:-1]
-    leader = scores[["NYSE_ARCA.SPY", "NASDAQ.ACWX"]].idxmax(axis=1)
-    return leader.where(scores["NYSE_ARCA.SPY"] > scores["NYSE_ARCA.BIL"], "NYSE_ARCA.AGG")
+    scores = levels.pct_change(180, fill_method=None).iloc[start - 1 : -1 : interval]
+    return scores.idxmax(axis=1).where(scores.max(axis=1) > 0, "")
 
 
-def run(frame, case, months=12, bp=5, benchmark=False, interval=5):
+def run(frame, case, bp=5, benchmark=False, interval=5):
     if case == "china" and "tradable" in frame:
         from china_history import FIRST
 
@@ -27,9 +22,7 @@ def run(frame, case, months=12, bp=5, benchmark=False, interval=5):
             raise ValueError("Insufficient warm-up or missing evaluation window.")
     else:
         dates, start = window(frame, case)
-    if months not in (6, 12):
-        raise ValueError("Use 12 months or the exploratory 6 months.")
-    orders = signals(frame, case, months, dates, start, interval).to_dict()
+    orders = signals(frame, case, start, interval).to_dict()
     if benchmark:
         orders = {dates[start - 1]: POOLS[case][0]}
     cash, held, units = CAPITAL, "", 0

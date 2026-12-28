@@ -18,8 +18,6 @@ def fixture(case):
     frames = []
     for i, symbol in enumerate(POOLS[case]):
         growth = 0.0002 + 0.002 * np.cos(t / 94 + i * 1.7)
-        if case == "gem" and i >= 2:
-            growth = np.full(len(t), 0.00005 * (i - 1))
         level = 100 * np.exp(np.cumsum(growth))
         split = np.where(t == START + 55, 2, 1)
         dividend = np.where(t % 63 == 0, 0.15, 0.0)

@@ -10,20 +10,18 @@ import yaml
 
 
 def test_gem_05_uses_registered_month_end_components_and_read_only_hurdle():
-    path = Path(__file__).resolve().parents[2] / "notebooks/dual-momentum/gem/batch.yaml"
+    path = Path(__file__).resolve().parents[2] / "notebooks/dual-momentum/gem-classic/batch.yaml"
     config = yaml.safe_load(path.read_text())
     assert config["decision_path"] == "composed" and config["mode"] == "event"
     assert config["timezone"] == "America/New_York"
-    assert config["trading_gateway"] == {
-        "klass": "joseph_trading_gw_bar.BarGateway",
-        "params": {
-            "fill_timing": "next_close",
-            "bar_class": "daily",
-            "participation": 1.0,
-            "commission_bp": 5,
-            "round_fees": False,
-        },
+    assert config["trading_gateway"]["params"] == {
+        "fill_timing": "next_open",
+        "bar_class": "daily",
+        "commission_bp": 10,
+        "round_fees": False,
     }
+    assert config["portfolios"][0]["params"]["gross"] == 0.97
+    assert [a["id"] for a in config["accounts"]] == ["Rotation"]
     assert config["dal"]["sources"]["spot-bar"] == ["tiingo"]
     assert not (
         {"cache_dir", "revisions", "expected_records", "replay_manifests"} & config["dal"].keys()
@@ -35,7 +33,7 @@ def test_gem_05_uses_registered_month_end_components_and_read_only_hurdle():
     (signal,) = config["signal_generators"]
     assert signal["klass"] == "joseph_alpha.signals.ReturnScore"
     assert signal["factors"] == [factor["id"]]
-    tradeable = {"NYSE_ARCA.SPY", "NASDAQ.ACWX", "NYSE_ARCA.AGG"}
+    tradeable = {"NYSE_ARCA.SPY", "NYSE_ARCA.VEU", "NASDAQ.BND"}
     hurdle = "NYSE_ARCA.BIL"
     assert {item["symbol"] for item in config["universe"]} == tradeable | {hurdle}
     assert "memory" not in config["dal"]
@@ -43,14 +41,14 @@ def test_gem_05_uses_registered_month_end_components_and_read_only_hurdle():
     assert all("cache" not in settings for settings in providers.values())
     assert providers["tiingo"]["calendar"] == providers["exchange_calendars"]["calendar"] == "XNYS"
     assert {item["symbol"] for item in providers["tiingo"]["mappings"]} == tradeable | {hurdle}
-    assert all(str(item["start"]) == "2013-12-31" for item in providers["tiingo"]["mappings"])
+    assert all(str(item["start"]) == "2008-12-01" for item in providers["tiingo"]["mappings"])
     rotation, *benchmarks = config["strategies"]
     assert rotation["klass"] == "joseph_alpha.gem.GEM"
     assert rotation["params"]["gate"] == "us_gate"
     assert rotation["params"]["roles"] == {
         "us": "NYSE_ARCA.SPY",
-        "international": "NASDAQ.ACWX",
-        "bonds": "NYSE_ARCA.AGG",
+        "international": "NYSE_ARCA.VEU",
+        "bonds": "NASDAQ.BND",
         "hurdle": hurdle,
     }
     assert rotation["auxiliary_signals"] == {signal["id"]: [hurdle]}
@@ -58,7 +56,7 @@ def test_gem_05_uses_registered_month_end_components_and_read_only_hurdle():
     assert all(rule["schedule"]["at"] == "month_last_close" for rule in config["strategies"])
     assert all("every_trading_days" not in rule["schedule"] for rule in config["strategies"])
     assert all(hurdle not in rule["instruments"] for rule in config["strategies"])
-    assert all(rule["klass"] == "joseph_alpha.components.SelectAll" for rule in benchmarks)
+    assert not benchmarks
     assert all(
         item["klass"] == "joseph_alpha.components.EqualWeight" for item in config["portfolios"]
     )
@@ -71,9 +69,9 @@ def test_gem_classic_uses_internal_symbols_dal_v2_and_reconciles_adj_open(monkey
     monkeypatch.syspath_prepend(str(root / "notebooks/dual-momentum"))
     import yaml
     from daily_inputs import gem_request
-    from symbol_identity import GEM_CLASSIC_POOL, GEM_POOL
+    from symbol_identity import GEM_CLASSIC_POOL
 
-    path = root / "notebooks/dual-momentum/gem/batch_classic.yaml"
+    path = root / "notebooks/dual-momentum/gem-classic/batch.yaml"
     config = yaml.safe_load(path.read_text())
     assert (str(config["start"]), str(config["end"])) == ("2010-01-01", "2025-12-31")
     assert config["dal"]["sources"] == {
@@ -99,13 +97,10 @@ def test_gem_classic_uses_internal_symbols_dal_v2_and_reconciles_adj_open(monkey
     expected = {
         "NYSE_ARCA.SPY": ("SPY", Exchange.NYSE_ARCA),
         "NYSE_ARCA.VEU": ("VEU", Exchange.NYSE_ARCA),
-        "NASDAQ.ACWX": ("ACWX", Exchange.NASDAQ),
-        "NYSE_ARCA.AGG": ("AGG", Exchange.NYSE_ARCA),
         "NYSE_ARCA.BIL": ("BIL", Exchange.NYSE_ARCA),
         "NASDAQ.BND": ("BND", Exchange.NASDAQ),
     }
-    assert set(GEM_CLASSIC_POOL) == set(expected) and GEM_POOL["NYSE_ARCA.SPY"] == "SPY"
-    assert "NASDAQ.BND" not in GEM_POOL and "NYSE_ARCA.VEU" not in GEM_POOL
+    assert set(GEM_CLASSIC_POOL) == set(expected)
     universe = [item["symbol"] for item in config["universe"]]
     assert set(universe) == set(expected) and len(universe) == len(set(universe))
     mappings = {item["symbol"]: item for item in providers["tiingo"]["mappings"]}
@@ -127,14 +122,7 @@ def test_gem_classic_uses_internal_symbols_dal_v2_and_reconciles_adj_open(monkey
     assert rotation["params"]["roles"] == roles
     assert rotation["auxiliary_signals"] == {"score": ["NYSE_ARCA.BIL"]}
     assert set(rotation["instruments"]) == {"NYSE_ARCA.SPY", "NYSE_ARCA.VEU", "NASDAQ.BND"}
-    assert {rule["id"] for rule in benchmarks} == {
-        "Equal_weight",
-        "SPY",
-        "VEU",
-        "BND",
-        "AGG",
-        "ACWX",
-    }
+    assert not benchmarks
     for rule in config["strategies"]:
         assert set(rule["instruments"]) <= set(universe)
         assert "NYSE_ARCA.BIL" not in rule["instruments"]
