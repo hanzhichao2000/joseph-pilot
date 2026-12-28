@@ -114,3 +114,33 @@ def test_china_selection():
     assert select_holding({"B": 0.05, "A": 0.1}) == "A"
     with pytest.raises(ValueError):
         select_holding({"A": float("nan")})
+
+
+def test_cash_round_trip_earns_the_old_holding_return_until_each_fill(inputs):
+    from reference import run
+
+    dates = pd.bdate_range("2024-01-02", periods=193)
+    symbols = inputs.POOLS["china"]
+    first, second = symbols[:2]
+    index = pd.MultiIndex.from_product([dates, symbols], names=["date", "symbol"])
+    frame = pd.DataFrame({"close": 100.0, "volume": 100}, index=index)
+    # Review at 180, 185 and 190. All four returns are zero at the middle review.
+    frame.at[(dates[180], first), "close"] = 125
+    frame.at[(dates[186], first), "close"] = 121
+    frame.at[(dates[190], second), "close"] = 125
+    frame.at[(dates[191], second), "close"] = 50
+    frame.at[(dates[192], second), "close"] = 55
+
+    book = run(inputs.panel(frame.copy(), dates, []), "china", bp=0)
+    assert book.index.equals(dates[181:])
+    assert book.signal.dropna().tolist() == dates[[180, 185, 190]].tolist()
+    assert book.symbol.tolist() == [first] * 5 + [""] * 5 + [second] * 2
+    # Sell 1,000 at 121, then spend the same cash on 2,420 at 50.
+    assert book.shares.tolist() == [1000] * 5 + [0] * 5 + [2420] * 2
+    assert book.cash.tolist() == [0] * 5 + [121000] * 5 + [0] * 2
+    assert book.nav.tolist() == [100000] * 5 + [121000] * 6 + [133100]
+
+    frame.at[(dates[190], second), "close"] = 90
+    revised = run(inputs.panel(frame, dates, []), "china", bp=0)
+    pd.testing.assert_frame_equal(book.loc[: dates[190]], revised.loc[: dates[190]])
+    assert revised.cash.iloc[-2:].tolist() == [121000, 121000]
