@@ -146,7 +146,7 @@ def test_china_download_cell(name, tmp_path, monkeypatch):
 def test_reference_notebook_local_modules_without_joseph():
     notebooks = [
         ROOT / lesson / f"{name}.ipynb"
-        for lesson in ("china-etf", "gem")
+        for lesson in ("china-etf", "gem-classic")
         for name in ("01_strategy_idea", "02_independent_replication")
     ]
     modules = set()

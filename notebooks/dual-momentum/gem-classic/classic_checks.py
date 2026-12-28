@@ -8,6 +8,40 @@ import numpy as np
 import pandas as pd
 
 
+def _check_executions(orders, fills, prior_cash, policy):
+    """Reconcile one opening fill per executed order, including cancelled remainders."""
+    assert set(orders.status) <= {"CANCELLED", "FILLED"}
+    assert orders.quantity.gt(0).all() and orders.quantity.mod(1).eq(0).all()
+    assert orders.filled_quantity.between(0, orders.quantity).all()
+    assert orders.status.eq("FILLED").equals(orders.quantity.eq(orders.filled_quantity))
+    executed = orders.loc[orders.filled_quantity > 0]
+    assert fills.order_id.is_unique and set(fills.order_id) == set(executed.index)
+    assert fills.fill_id.is_unique
+    by_order = fills.set_index("order_id")
+    assert by_order.fill_quantity.eq(executed.loc[by_order.index, "filled_quantity"]).all()
+
+    partial = executed.loc[executed.status == "CANCELLED"]
+    for order_id, order in partial.iterrows():
+        assert policy in (None, "sell_then_buy")
+        assert order.side == "BUY" and order.reason == "unaffordable remainder"
+        batch = executed.loc[executed.trading_date == order.trading_date]
+        assert len(batch) == 2
+        sales = batch.index[batch.side == "SELL"]
+        assert len(sales) == 1
+        sale_id = sales[0]
+        sale, buy = by_order.loc[sale_id], by_order.loc[order_id]
+        assert batch.at[sale_id, "status"] == "FILLED" and sale.filled_at == buy.filled_at
+        assert sale.symbol != buy.symbol
+        available = (
+            prior_cash.at[order.trading_date] + sale.fill_quantity * sale.fill_price - sale.fee
+        )
+        spent = buy.fill_quantity * buy.fill_price + buy.fee
+        # This lesson charges a proportional fee without rounding and trades whole shares.
+        assert spent <= available + 1e-6
+        assert spent + spent / buy.fill_quantity > available + 1e-6
+    return len(partial)
+
+
 def check_account(tables, bars, info, cfg):
     daily = tables["daily"].set_index("trading_date", verify_integrity=True)
     orders = tables["orders"].set_index("order_id", verify_integrity=True)
@@ -29,11 +63,9 @@ def check_account(tables, bars, info, cfg):
 
     for row in decisions.itertuples():
         assert pd.Timestamp(row.timestamp) == local(calendar.session_close(row.trading_date))
-    filled = orders.loc[orders.status == "FILLED"]
-    assert set(orders.status) <= {"CANCELLED", "FILLED"}
-    assert orders.loc[orders.status == "CANCELLED", "filled_quantity"].eq(0).all()
-    assert fills.order_id.is_unique and set(fills.order_id) == set(filled.index)
-    assert fills.fill_id.is_unique
+    account = cfg["accounts"][0]
+    prior_cash = daily.cash.shift(1, fill_value=account["initial_capital"])
+    remainders = _check_executions(orders, fills, prior_cash, account.get("funding_policy"))
     allowed = set(cfg["strategies"][0]["instruments"])
     assert set(orders.symbol) <= allowed
     for order in orders.itertuples():
@@ -42,10 +74,9 @@ def check_account(tables, bars, info, cfg):
         assert order.trading_date == calendar.next_session(choice.trading_date).date()
     rate = cfg["trading_gateway"]["params"]["commission_bp"] / 10_000
     for fill in fills.itertuples():
-        order = filled.loc[fill.order_id]
+        order = orders.loc[fill.order_id]
         assert order.symbol == fill.symbol and order.side == fill.side
         assert order.trading_date == fill.trading_date and order.submitted_at == fill.submitted_at
-        assert order.quantity == fill.fill_quantity == order.filled_quantity
         assert fill.fill_quantity > 0 and float(fill.fill_quantity).is_integer()
         assert order.filled_at == fill.filled_at == fill.timestamp
         assert pd.Timestamp(fill.timestamp) == local(calendar.session_open(fill.trading_date))
@@ -59,6 +90,7 @@ def check_account(tables, bars, info, cfg):
     def close(left, right):
         np.testing.assert_allclose(left, right, atol=1e-6, rtol=0)
 
+    assert ledger.balance_after.ge(-1e-6).all()
     close(ledger.amount.cumsum(), ledger.balance_after)
     close(
         ledger.groupby("trading_date").balance_after.last().reindex(daily.index, method="ffill"),
@@ -113,7 +145,8 @@ def check_account(tables, bars, info, cfg):
         "reviews": len(targets),
         "orders": len(orders),
         "fills": len(fills),
-        "cancelled": len(orders) - len(fills),
+        "cancelled_unfilled": len(orders) - len(fills),
+        "cancelled_remainders": remainders,
         "dividend_credits": len(cash),
         "sessions": len(daily),
     }

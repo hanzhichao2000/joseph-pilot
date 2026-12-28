@@ -1,88 +1,49 @@
 # Guided ETF research
 
-Start with [GEM](gem/README.md) or try the [China adaptation](china-etf/README.md).
-GEM uses authorized live requests for historical US ETF data. China 01–05
-use historical exchange sessions and locally verified inputs.
-Open [China 05](china-etf/05_joseph_batch.ipynb) to inspect saved results.
-[GEM 05](gem/05_joseph_batch.ipynb) keeps results in memory; its markdown
-teaches the reading cues and [gem_check.py](gem_check.py) reconciles the
-independent 02 ledger with the Batch accounts. Review the market-specific
-setup and the [GEM data rights](gem/README.md#data-rights-and-what-may-be-shown)
-before executing code.
+[GEM Classic](gem-classic/README.md) follows the Keller decision tree.
+[China ETF](china-etf/README.md) adapts momentum to a different market.
+Start with the example that matches your question.
 
-## Pilot teaching standard
+| Lesson | GEM Classic | China ETF |
+|---|---|---|
+| 01 | [US stocks must clear the hurdle](gem-classic/01_strategy_idea.ipynb) | [Rank eligible funds](china-etf/01_strategy_idea.ipynb) |
+| 02 | Compare adjusted open-to-open returns with trading costs | Build an independent cash ledger |
+| 03 | Check a four-fund panel through DAL | Compare DAL and native inputs |
+| 04 | Check monthly Alpha targets against the independent rule | Evaluate Alpha signals, portfolios and accounts |
+| 05 | [Fund a switch at the next open](gem-classic/05_joseph_batch.ipynb) | [Review next-close fills](china-etf/05_joseph_batch.ipynb) |
 
-Use five standalone notebooks per strategy. Lead with the trading
-idea in 01. Draw the choice, information cutoff and earliest fill. Use a
-handwritten or third-party implementation throughout 02. In 03 change only
-data access to Joseph DAL and check both inputs and daily account results
-against the native reader. In 04 use Joseph components for data, strategy,
-analytics and an independent Batch account run. Keep independent comparisons in tests. In 05 read the
-YAML, run the installed Batch engine and interpret only funded
-profit and loss. Compare results only when inputs and assumptions are aligned; no per-decision equality is established here.
+The former simplified GEM series and its chapter 8 example have been retired.
+Use [GEM Classic’s settings](gem-classic/batch.yaml) for the instruments,
+costs and clock. The changed proxies and execution time affect comparisons
+with historical examples.
 
-### Three research questions in 01–04
+## Read three results separately
 
-1. **Factor signal** — freeze the score before looking at returns from the
-   next entry close through the next switch. Only complete windows qualify.
-2. **Simplified trading** — compound the adjusted returns of the target
-   weights. Apply each closing weight to the following return without fees, slippage or lot rounding.
-3. **End-to-end trading** — simulate whole units, cash, costs and distributions.
-   Use account Net Asset Value (NAV) to measure the outcome after fees.
+First check which fund the signal selects. Next measure the return on target
+weights over complete holding intervals. Finally inspect orders, fills, costs,
+cash and holdings. A correct target can still leave the account underinvested.
+Keep the independent reference separate from the installed Batch calculation.
+Use the same dates and inputs when comparing two implementations.
 
-01 works through a single decision. In 02–04 each lesson repeats the full
-experiment from a fresh kernel. Compare the same row across lessons.
+## Historical inputs
 
-### Reading the evidence
+For China, lesson 02 reads CNE directly. Lesson 03 uses the native reader as
+a control for DAL. Use a dedicated lake for any authorized backfill and
+protect the cache under `ETF_EVENTS`. Lessons 04 and 05 require verified
+CNE revisions, the calendar and corporate actions. See the [China replay
+guide](china-etf/README.md#batch-replay).
 
-Declare success criteria before showing results. Only consider a strategy
-a candidate for further validation when **all three stages** support it.
-Explain weak or missing evidence even when the final return is positive.
-The ETF examples ask whether mean rank correlation and the complete rule’s
-mean advantage are positive, whether exact weights beat equal weighting and
-whether the funded account still wins with no deeper maximum drawdown.
-A positive historical result alone cannot establish future performance.
-
-Use the same eligible basket at the same review frequency. Plot every main
-strategy and equal weight prominently. Draw individual holdings with thin lines.
-Show drawdown for every main strategy and the equal-weight benchmark. Include all funded paths
-in annual returns. Label shorter histories and leave unavailable years blank.
-BIL sets the GEM hurdle. Only SPY, ACWX and AGG are investable.
-China starts with three ETFs and adds the fourth after a complete lookback.
-
-### Both ETF walkthroughs
-
-| Lesson | Data | Factor and simplified portfolio | Account and performance |
-|---|---|---|---|
-| 02 | Direct CNE or Tiingo | pandas | pandas |
-| 03 | Joseph DAL | pandas | Same cash ledger and metrics as 02 |
-| 04 | Joseph DAL | Alpha factors, selection and weights, Mini analytics | Installed Batch settlement and Mini analytics |
-| 05 | Joseph DAL | Registered Alpha components | Joseph Batch and funded reports only |
-
-Pilot supplies calendar alignment and strategy-specific rules. Alpha produces the investment targets. In both 04 lessons,
-`joseph_mini.experimental.analytics` evaluates cross-sectional ranks, applies
-closing weights to subsequent returns and measures both NAV paths.
-Both 04 lessons then run the installed Batch entry used by 05. Batch calculates its own decisions from the configured rules; it does not receive the teaching targets, and their equality is not established. Only retrospective scoring sees future returns.
-
-## Standalone reference boundary
-
-For GEM, 01 and 02 read Tiingo directly. In 03–05 the DAL plugin supplies
-prices, distributions and splits together. Only 03 also makes a native control request per fund. These live
-requests produce no retained revision. The independent China 02 reads CNE directly. In 03 the native query supplies
-only the 02 control. China 03–05 read daily prices through the Joseph DAL
-CNE plugin. 02–04 offer a separate CNE backfill. Use a dedicated lake and protect the DAL cache under `ETF_EVENTS`.
-Verify network access, retention and display rights before enabling it. Never pass credentials into a notebook. If storage is forbidden,
-do not run a saving notebook, cache results or persist outputs. The China notebooks
-support offline diagnosis. Historical Pilot runs still require verified DAL
-revisions, exchange calendars, availability timestamps and corporate actions.
-Stop if any are missing. Never substitute sample data for a failed request.
+For GEM, lesson 02 can read an authorized local price panel. Lessons 03–05
+require a matching manifest for historical inputs. A failed historical
+request must stop. Run the synthetic example separately with the source
+and manifest unset.
 
 ## Run in a clean workspace
 
 Use Python 3.12, Git and uv on Linux or macOS. Keep this entire Pilot checkout
 including `src`. Run from its root in a fresh directory. Environment names are
-local. The setup below is for 01–03. Use the separate 04–05 environment below
-for the current component pins.
+local. Use the reference kernel for 01–02, the full kernel for China 03 and
+the Batch kernel for GEM 03–05 and China 04–05.
 
 ```sh
 MINI_F2_SHA="77389cbc5b5e476346e0c33abcf7606c5a5b713c"
@@ -99,7 +60,7 @@ uv pip check --python .venv-guided/bin/python
 
 For both markets, run lessons 04 and 05 in the same locked Batch environment.
 The Batch extra includes Mini, Alpha, the CNE and Tiingo providers and the bar
-gateway. China reads verified local inputs. GEM reads Tiingo in memory.
+gateway. China reads verified local inputs. GEM defaults to synthetic examples and accepts authorized local manifests.
 
 ```sh
 UV_PROJECT_ENVIRONMENT=.venv-batch uv sync --locked --no-editable --extra ux --extra batch
@@ -108,7 +69,7 @@ uv pip check --python .venv-batch/bin/python
   --env PATH "$PWD/.venv-batch/bin:\${PATH}"
 ```
 
-Before starting Jupyter, complete the [GEM setup](gem/README.md) or the
+Before starting Jupyter, complete the [GEM setup](gem-classic/README.md) or the
 [China setup](china-etf/README.md). The Batch kernel puts its own scripts
 first on PATH so the installed Joseph command and the Python runtime agree.
 Launch the server from the repository root after registering the kernels.
@@ -117,45 +78,8 @@ Launch the server from the repository root after registering the kernels.
 .venv-guided/bin/jupyter lab notebooks/dual-momentum
 ```
 
-Open a strategy folder, select **reference** for 01 and 02 and **full** for 03.
-For 04 and 05, select **batch**. Restart Kernel and Run All separately in each notebook. Start kernels
-in the notebook's directory.
-Clear Tiingo outputs before saving. For China, publish only authorized
-summaries, annual returns, unit NAV and drawdown charts. For GEM, nothing
-derived from Tiingo leaves a private session without the owner's explicit
-redistribution authorization and Tiingo attribution; see the
-[GEM data rights](gem/README.md#data-rights-and-what-may-be-shown). Keep raw
-observations, individual fills and credentials outside Git. Record the Git commit and parameters for
-each replay. Verify the landed Mini pin and its DAL dependency before a replay.
-
-## How 05 assembles the account
-
-Inspect the full component paths and price fields in each configuration.
-The momentum factor reads adjusted closes. Orders use the next session’s
-raw close. Check distributions and fund conversions separately from the
-factor series. Each strategy and benchmark has its own funded account.
-
-[China 05](china-etf/README.md) runs the installed CLI on frozen local
-CNE revisions and reads the new output directory. [GEM 05](gem/README.md)
-uses the same engine in process. Tiingo bars and results stay in memory.
-Both stop on missing required inputs. Neither requires a Pilot strategy
-plugin. The two 04 lessons call the Alpha components explicitly for teaching,
-then independently run the same Batch entry and read its published accounts.
-
-Run the admission checks in the guided environment.
-
-```sh
-JOSEPH_GUIDED_TESTS=1 PYTHONPATH=src python -m pytest -q tests/notebooks/test_dual_momentum_batch_admission.py
-```
-
-GEM adds an in-memory reconciliation of the independent 02 ledger with the 05
-accounts, [gem_check.py](gem_check.py), covered offline by
-`tests/notebooks/test_gem_reconciliation.py`. Its live driver runs both
-lessons in one process of the 04–05 environment; see the
-[GEM reconciliation](gem/README.md#reconcile-02-with-05).
-
-## Adapt the lesson
-
-Keep the five files, batch.yaml and source notes together. Use the market-specific
-calendar and action checks. Separate the independent ledger from Mini.
-Check the decision date, next close and corporate actions before interpreting returns.
+Start each notebook in its own directory with a fresh kernel. Keep historical
+inputs, credentials and private outputs outside Git. Follow the source-specific
+storage rules in the [GEM guide](gem-classic/README.md#run-the-funded-account).
+For China, publish only authorized summaries and charts. Record the software
+version, input revisions and parameters for each comparison.

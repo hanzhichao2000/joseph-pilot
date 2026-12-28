@@ -1,14 +1,15 @@
-# GEM Classic with four US-listed ETFs
+# GEM Classic · Global Equities Momentum
 
-How much of a return gap comes from the signal, and how much comes from
-implementing the trade? Compare the chosen ETF first, the return on the
-target portfolio second, and the cash account last. See [sources and
-conventions](SOURCE.md) for the distinction between the published rule
-and this experiment.
+At each month-end, compare the past 12 months of total returns. If US stocks
+(SPY) fail to beat Treasury bills (BIL), hold bonds (BND). Otherwise hold the
+stronger of SPY and international stocks (VEU), choosing SPY on a tie.
+BIL sets the threshold and never receives an order.
 
-Lessons 01 and 02 run independently in the **reference** kernel. The
-[existing GEM lessons](../gem/README.md) use different proxies and execution
-assumptions. Their results do not measure this experiment.
+This series follows the [Keller implementation of Antonacci’s rule](SOURCE.md).
+Start with [one decision](01_strategy_idea.ipynb). Then compare the signal,
+the return on a fully invested portfolio and the cash account separately.
+All five lessons use the same [four-fund configuration](batch.yaml).
+Lessons 01 and 02 run independently in the **reference** kernel.
 
 ## Run the first two lessons
 
@@ -21,9 +22,8 @@ uv pip install --python .venv-reference/bin/python exchange-calendars==4.13.4 Py
 
 Open [01](01_strategy_idea.ipynb) or [02](02_independent_replication.ipynb)
 in its own directory, select **reference**, restart and run all. Both
-examples work offline with synthetic data. Lesson 02 reads the roles and
-window from the base YAML and the comparison cost from [study.yaml](study.yaml).
-The latter contains study settings only and cannot run as a Batch job.
+examples work offline with synthetic data. Lesson 02 reads the roles, window and
+trading cost from the [Batch configuration](batch.yaml).
 
 For a private historical run of 02, set GEM_CLASSIC_PARQUET before launching
 the kernel to one authorized Parquet file or a directory containing only
@@ -125,17 +125,16 @@ the earlier opening boundary in 04.
 
 ## One configuration for the funded comparison
 
-Use the [Classic example](../gem/batch_classic.yaml) as the source of
-instrument identities, the monthly factor, score, and Rotation strategy.
-It contains six instruments, seven accounts and a next-close gateway.
-Running it unchanged will produce a different experiment.
-
-The lesson combines Rotation with [study settings](study.yaml) and displays
-the resolved account settings before running the historical experiment.
+[batch.yaml](batch.yaml) specifies the four instruments, the monthly rule,
+the Rotation account and the execution settings. Its Tiingo mapping defines
+the historical request. [study.yaml](study.yaml) contains the independent
+reference and scenario assumptions. In 05, the helper binds the selected
+input to the four prepared DAL roles before invoking Mini. A direct run
+of the base YAML alone omits that preparation.
 
 | Setting | Study value |
 | --- | --- |
-| Selection | Keep Rotation, its rotation portfolio and account, and only SPY, VEU, BND and BIL in the universe and provider mappings |
+| Selection | One Rotation account with SPY, VEU and BND as possible holdings and BIL as the hurdle |
 | Calendar | XNYS, America/New_York, regular session 09:30–16:00. Respect exchange holidays and early closes |
 | History | Warm up from 2008-12-01. Evaluate 2010-01-01 through 2025-12-31 |
 | Data | Run iFinD first and Tiingo separately on the same sessions. Use a single source for both prices and inferred events in each run |
@@ -146,9 +145,21 @@ the resolved account settings before running the historical experiment.
 
 The 3% reserve is a target. Overnight gaps can still make an order
 unaffordable. Check available cash at submission and again at the open.
-Keep cancellations visible. Do not spend unsettled dividends or assume
-that a pending sale has already funded a purchase. Eligible orders fill
-in full without a daily volume cap.
+The locked Mini version sizes a new buy from cash on hand at submission.
+Sale proceeds can sit idle until the next monthly decision. The account
+omits `funding_policy` because this version does not accept the field.
+
+On versions supporting linked daily opening orders, the default
+`sell_then_buy` can use net proceeds from a confirmed sale in the same
+opening batch. This is a simulation assumption. An explicit `sell_and_buy`
+limits the buy to cash available before the sale. Neither mode spends
+unpaid dividends. Compare the first closing weight after each switch
+with the intended weight.
+
+Check both status and filled quantity. A cancelled buy can have one
+opening fill and a cancelled remainder. The checks reconcile the fill
+and its fee against a completed sale and verify that the remaining cash
+cannot buy another share. A cancellation with zero shares has no fill.
 
 ## How to read the comparison
 

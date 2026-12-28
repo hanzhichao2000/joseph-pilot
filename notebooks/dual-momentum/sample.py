@@ -2,21 +2,13 @@
 
 import numpy as np
 import pandas as pd
-from symbol_identity import CHINA_POOL, GEM_POOL
+from symbol_identity import CHINA_POOL
 
-POOLS = {"gem": list(GEM_POOL), "china": list(CHINA_POOL)}
+POOLS = {"china": list(CHINA_POOL)}
 CAPITAL = 100_000
 
 
 def window(frame, case):
-    if case == "gem":
-        if "gem_sessions" not in frame.attrs:
-            raise ValueError("Supply the historical GEM trading calendar.")
-        dates = frame.attrs["gem_sessions"]
-        expected = pd.MultiIndex.from_product([dates, sorted(POOLS[case])])
-        if not frame.index.equals(expected):
-            raise ValueError("Check historical trading dates and ETF coverage")
-        return dates, dates.searchsorted("2015-01-01")
     validate(frame, case)
     return pd.DatetimeIndex(frame.attrs["calendar"]), 181
 

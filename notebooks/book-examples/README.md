@@ -18,7 +18,7 @@ components where the contracts match.
 ## Let the reader reproduce the data
 
 - Use real historical inputs. Stop if coverage or verification fails. Never substitute
-  generated market data. For memory-only sources such as the GEM Tiingo example, use
+  generated market data. For memory-only sources, use
   the in-memory reader and check coverage against the exchange calendar. Keep prices,
   responses and restricted outputs out of files, including temporary files.
 - Introduce the instruments, their exchange and role, the benchmark, the start and end
@@ -86,14 +86,10 @@ change the revision ID and therefore the pinned manifest, and is not done here.
 | `option_bars` | Natenberg `basic-positions-io.ipynb`, `parity-io-2024-2025.ipynb` and `put-spread.ipynb` | CNE provider's own dataset capability ID (`by_date` dataset, `coverage_start` 2023-11-01). Not in core canonical or retired registries; there is no separate hyphenated canonical `option-bar` capability. | Retained as the current CNE dataset ID, read from pinned revisions. | Original pins unchanged; `calendar_unverified` prefix (`2023-11-01` to `2023-11-25`) and coverage assertions preserved. |
 | `option_contracts` | Natenberg `basic-positions-io.ipynb` and `parity-io-2024-2025.ipynb` (background provenance also recorded in the chapter-12 `SOURCE.md`; not in `put-spread.manifest.json`, not loaded by `put-spread.ipynb`) | CNE provider's own dataset capability ID (`snapshot_only` dataset, `window=None`). Not in core canonical or retired registries; there is no separate hyphenated canonical `option-contract` capability. | Retained as the current CNE dataset ID, read from pinned revisions. | Original pins unchanged; snapshot `window=None` semantics preserved. |
 | `etf_daily_inputs` | Antonacci `cn-etf-momentum.ipynb` via `etf_data.py` (`CAPABILITY = "etf_daily_inputs"`, schema `cne-etf-inputs-v1`) | CNE bundle capability declared by `CnequityProvider` (`EtfBundleConfig`) and `cnequity_etf` (`CnequityEtfBatchProvider`), not part of the core canonical `spot-bar` family and not accepted directly as a Mini Batch `dal.sources` key. | Read-only retained as the CNE bundle capability ID for pinned replay; not migrated to `spot-bar`. | Original `etf_daily_inputs` revision pin unchanged; receipt admission, `revision_id`, `cne-etf-inputs-v1` schema, price, calendar and dividend checks pass. |
-| No DAL capability ID (`gem.ipynb`) | Antonacci `gem.ipynb` via `gem_history.py` | Direct Tiingo HTTPS REST daily prices (`https://api.tiingo.com/tiingo/daily/...`) held in memory only. `NYSE_ARCA` / ticker names are instrument symbols, not capability IDs. Canonical `spot-bar` (Tiingo plugin) would be a separate future integration. | Documented as direct vendor HTTPS access; unchanged. | Authorized Tiingo token supplied at run time (never written to repository files or logs); prices stay in memory and only aggregate tables are displayed. |
 
 `put-spread.ipynb` also pins a local `exchange_parameters` receipt of exchange XML snapshots and
 verifies their file hashes; that snapshot pin follows the same unchanged-pin rule.
 
-Verification on the current `uv.lock` (DAL `af8724c5`, Mini `28c601da`, Alpha `9266216`):
-all ten Natenberg manifest pin checks above pass, `tests/test_revision.py` and
-`tests/notebooks/book-examples/test_cn_etf_inputs.py` pass (36 tests), and both Antonacci
-notebooks (`cn-etf-momentum.ipynb` and `gem.ipynb`) pass strict fresh-kernel `nbconvert`
-execution with unchanged source cells and original pins. Executed Antonacci notebooks are kept
-outside Git because of market-data redistribution terms.
+For Antonacci’s Global Equities Momentum, follow the
+[GEM Classic series](../dual-momentum/gem-classic/README.md).
+It uses the Keller decision rule and includes a separate cash-account lesson.

@@ -1,19 +1,6 @@
-# The account lesson selects Rotation from the shared YAML.
+# Reference and scenario settings for the four-fund GEM lessons.
 reference:
   charge_terminal_liquidation: false
-trading_gateway:
-  klass: NaiveBarGateway
-  params:
-    bar_class: daily
-    fill_timing: next_open
-    commission_bp: 10
-    round_fees: false
-funded:
-  gross: 0.97
-  trading_sessions:
-    timezone: America/New_York
-    windows:
-      - {start: "09:30", end: "16:00"}
 research:
   calendar_start: 2006-01-01
   calendar_end: 2026-01-30

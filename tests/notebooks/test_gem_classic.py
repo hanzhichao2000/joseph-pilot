@@ -5,6 +5,8 @@ from pathlib import Path
 
 import nbformat
 import numpy as np
+import pandas as pd
+import pytest
 from nbclient import NotebookClient
 
 ROOT = Path("notebooks/dual-momentum/gem-classic").resolve()
@@ -33,16 +35,21 @@ print(json.dumps({
 """
 
 
-def run_lesson(number):
+def run_lesson(number, report=REPORT):
     (path,) = ROOT.glob(f"{number}_*.ipynb")
     book = nbformat.read(path, as_version=4)
     nbformat.validate(book)
     assert all(not c.outputs for c in book.cells if c.cell_type == "code")
-    book.cells.append(nbformat.v4.new_code_cell(REPORT))
+    book.cells.append(nbformat.v4.new_code_cell(report))
     NotebookClient(
         book, kernel_name="python3", timeout=120, resources={"metadata": {"path": str(ROOT)}}
     ).execute()
     return json.loads(book.cells[-1].outputs[0].text)
+
+
+def test_keller_hurdle_and_equity_ties():
+    choices = run_lesson("01", "import json; print(json.dumps(answer.tolist()))")
+    assert choices == ["BND", "VEU", "BND", "SPY"]
 
 
 def test_classic_dal_and_alpha_match_reference(monkeypatch):
@@ -112,3 +119,60 @@ else:
     NotebookClient(
         book, kernel_name="python3", timeout=180, resources={"metadata": {"path": str(ROOT)}}
     ).execute()
+
+
+def test_linked_buy_reconciles_a_cancelled_remainder(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT))
+    from classic_checks import _check_executions
+
+    # Selling ten shares nets 99.90. With 0.20 cash, five shares at 20
+    # plus commission exhaust the balance exactly.
+    orders = pd.DataFrame(
+        {
+            "side": ["SELL", "BUY"],
+            "quantity": [10, 6],
+            "filled_quantity": [10, 5],
+            "status": ["FILLED", "CANCELLED"],
+            "trading_date": [1, 1],
+            "reason": [None, "unaffordable remainder"],
+        },
+        index=["sale", "buy"],
+    )
+    fills = pd.DataFrame(
+        {
+            "order_id": ["sale", "buy"],
+            "fill_id": [1, 2],
+            "symbol": ["A", "B"],
+            "fill_quantity": [10, 5],
+            "fill_price": [10, 20],
+            "fee": [0.1, 0.1],
+            "filled_at": [1, 1],
+        }
+    )
+    cash = pd.Series({1: 0.20})
+    assert _check_executions(orders, fills, cash, "sell_then_buy") == 1
+    assert _check_executions(orders, fills, cash, None) == 1
+    for malformed in (
+        orders.assign(filled_quantity=[10, 0]),
+        orders.assign(filled_quantity=[10, 6]),
+        orders.assign(filled_quantity=[10, 7]),
+        orders.assign(status=["FILLED", "FILLED"]),
+        orders.assign(reason=[None, "other"]),
+        orders.assign(side=["SELL", "SELL"]),
+        orders.assign(trading_date=[0, 1]),
+    ):
+        with pytest.raises(AssertionError):
+            _check_executions(malformed, fills, cash, None)
+    for malformed in (
+        fills.iloc[:1],
+        fills.assign(fill_quantity=[10, 4]),
+        fills.assign(filled_at=[0, 1]),
+        pd.concat([fills, fills.iloc[:1]]),
+    ):
+        with pytest.raises(AssertionError):
+            _check_executions(orders, malformed, cash, None)
+    for balance in (0.19, 20.22, 20.23):
+        with pytest.raises(AssertionError):
+            _check_executions(orders, fills, pd.Series({1: balance}), None)
+    with pytest.raises(AssertionError):
+        _check_executions(orders, fills, cash, "sell_and_buy")

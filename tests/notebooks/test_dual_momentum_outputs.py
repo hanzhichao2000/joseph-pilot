@@ -20,19 +20,13 @@ INSTANCES = [*STRATEGIES, "Equal_weight", *POOL]
 PLUGINS = ["joseph_dal_cnequity"]
 
 
-@pytest.mark.parametrize("market", ["china", "gem"])
-def test_dual_momentum_notebooks_save_executed_examples(market, monkeypatch):
+def test_china_notebooks_save_executed_examples(monkeypatch):
     monkeypatch.syspath_prepend(
         str(Path(__file__).resolve().parents[2] / "notebooks/dual-momentum")
     )
     from symbol_identity import CHINA_POOL
 
-    root = (
-        Path(__file__).resolve().parents[2]
-        / "notebooks/dual-momentum"
-        / ("china-etf" if market == "china" else market)
-    )
-    paths = sorted(root.glob("*.ipynb"))
+    paths = sorted(CHINA.glob("*.ipynb"))
     assert [p.name[:2] for p in paths] == ["01", "02", "03", "04", "05"]
     reconciliations = []
     reports = []
@@ -40,18 +34,15 @@ def test_dual_momentum_notebooks_save_executed_examples(market, monkeypatch):
         cells = json.loads(path.read_text())["cells"]
         code = [cell for cell in cells if cell["cell_type"] == "code"]
         outputs = [out for cell in code for out in cell["outputs"]]
-        if market == "china" and path.name.startswith(("04", "05")):
+        if path.name.startswith(("04", "05")):
             display = json.dumps(outputs)
             assert "spot-bar: cnequity_daily" in display
             assert "trading-calendar: cnequity_calendar" in display
         if path.name.startswith("05"):
             assert len(code) == 5
             assert code[0]["execution_count"] == 1 and code[0]["outputs"]
-            if market == "gem":
-                assert all(not cell["outputs"] for cell in code[1:])
-            else:
-                assert [cell["execution_count"] for cell in code] == [1, 2, 3, 4, 5]
-                assert any("image/png" in out.get("data", {}) for out in outputs)
+            assert [cell["execution_count"] for cell in code] == [1, 2, 3, 4, 5]
+            assert any("image/png" in out.get("data", {}) for out in outputs)
             assert "redirect_stdout(StringIO())" in "".join(code[2]["source"])
             steps = (
                 "batch.show_config(",
@@ -74,15 +65,10 @@ def test_dual_momentum_notebooks_save_executed_examples(market, monkeypatch):
                     )
                 )
             continue
-        # GEM 04 requests Tiingo and runs the Batch in memory like 05, so it saves no outputs.
-        saved = not (market == "gem" and path.name.startswith("04"))
-        if saved:
-            counts = list(range(1, len(code) + 1))
-            assert [cell["execution_count"] for cell in code] == counts, path
-            assert all(out["output_type"] != "error" for out in outputs), path
-            assert any("image/png" in out.get("data", {}) for out in outputs), path
-        else:
-            assert not outputs and all(cell["execution_count"] is None for cell in code), path
+        counts = list(range(1, len(code) + 1))
+        assert [cell["execution_count"] for cell in code] == counts, path
+        assert all(out["output_type"] != "error" for out in outputs), path
+        assert any("image/png" in out.get("data", {}) for out in outputs), path
         tables = ["".join(o.get("data", {}).get("text/plain", [])) for o in outputs]
         if path.name.startswith("05"):
             continue
@@ -99,13 +85,6 @@ def test_dual_momentum_notebooks_save_executed_examples(market, monkeypatch):
         ), path
         source = "".join("".join(cell["source"]) for cell in code)
         assert "copilot" not in source.lower(), path
-        if market == "gem":
-            assert "gem_history" in source and "fixture(" not in source
-            assert "synthetic" not in source.lower()
-            if path.name.startswith(("03", "04")):
-                assert "provider.daily(symbols=symbols, days=days, include_actions=True)" in source
-                if path.name.startswith("04"):
-                    assert "daily(ticker)" not in source
         if path.name.startswith("02"):
             assert "from joseph_" not in source and "from reference import run" in source
         if path.name.startswith("03"):
@@ -113,18 +92,17 @@ def test_dual_momentum_notebooks_save_executed_examples(market, monkeypatch):
             assert "from joseph_mini" not in source
         if path.name.startswith("04"):
             assert "from joseph_alpha." in source
-            if market == "china":
-                assert "TopK(" in source and "InverseVolatility(" in source
-                assert "rule.select(" in source and "portfolio.allocate(" in source
-                assert "revisions_root=frozen" in source
-                assert 'dal["revisions"]["spot-bar"]' in source
-                assert 'dal["expected_records"]["spot-bar"]' in source
-                assert "CnequityDailyBatchProvider" not in source
-                assert "daily_adapter(" in source and "open_stream(" in source
-                assert "redirect_stdout(StringIO())" in source
-                visible = json.dumps(outputs)
-                assert "Configuration" in visible and "session coverage checked" in visible
-                assert "joseph-batch-" not in visible
+            assert "TopK(" in source and "InverseVolatility(" in source
+            assert "rule.select(" in source and "portfolio.allocate(" in source
+            assert "revisions_root=frozen" in source
+            assert 'dal["revisions"]["spot-bar"]' in source
+            assert 'dal["expected_records"]["spot-bar"]' in source
+            assert "CnequityDailyBatchProvider" not in source
+            assert "daily_adapter(" in source and "open_stream(" in source
+            assert "redirect_stdout(StringIO())" in source
+            visible = json.dumps(outputs)
+            assert "Configuration" in visible and "session coverage checked" in visible
+            assert "joseph-batch-" not in visible
             assert "from joseph_mini.experimental.analytics import" in source
             assert "from joseph_mini import notebook as batch" in source
             assert all(
@@ -150,19 +128,17 @@ def test_dual_momentum_notebooks_save_executed_examples(market, monkeypatch):
             (reconciliation,) = [t for t in tables if "Change in P&L" in t]
             assert "Target weights" in reconciliation and "Account with fees" in reconciliation
             reconciliations.append(reconciliation.split())
-        if saved and not path.name.startswith("01"):
-            if market == "china":
-                assert "chart(values, drawdowns, main)" in source
-                for marker in ("Mean Rank IC", "Total return (%)", "Calendar year (%)"):
-                    for table in tables:
-                        if marker in table:
-                            assert all(
-                                name in table for name in ("Top1", "Top2 equal", "Top2 inverse vol")
-                            )
-
+        if not path.name.startswith("01"):
+            assert "chart(values, drawdowns, main)" in source
+            for marker in ("Mean Rank IC", "Total return (%)", "Calendar year (%)"):
+                for table in tables:
+                    if marker in table:
+                        assert all(
+                            name in table for name in ("Top1", "Top2 equal", "Top2 inverse vol")
+                        )
             text = "\n".join(tables)
             # Compare the same ETFs even when the engine uses exchange-prefixed symbols.
-            if market == "china" and path.name.startswith("04"):
+            if path.name.startswith("04"):
                 for symbol, ticker in CHINA_POOL.items():
                     assert symbol in text
                     tables = [table.replace(symbol, ticker) for table in tables]
@@ -172,12 +148,8 @@ def test_dual_momentum_notebooks_save_executed_examples(market, monkeypatch):
                 line.split() for line in text.splitlines() if line.startswith("Total return (%)")
             ]
             assert len(rows) == 2, path
-            assets = (
-                ("SPY", "ACWX", "AGG")
-                if market == "gem"
-                else ("510050.SH", "510300.SH", "510500.SH", "512100.SH")
-            )
-            width = 7 if market == "china" else 5
+            assets = ("510050.SH", "510300.SH", "510500.SH", "512100.SH")
+            width = 7
             assert len(rows[0]) == width and len(rows[1]) == width + len(assets)
             # Compare the full displayed signal, both risk tables and annual results.
             markers = ("Mean Rank IC", "Total return (%)", "Calendar year (%)")
@@ -201,7 +173,7 @@ def test_dual_momentum_notebooks_save_executed_examples(market, monkeypatch):
             assert not any(
                 key in str(outputs) for key in ("trade_date", "<th>shares</th>", "<th>close</th>")
             )
-        elif market == "china":
+        else:
             assert "load_with_receipt" in source and "require_replayable=True" in source
             assert "window.dropna(axis=1)" in source
             assert "synthetic" not in json.dumps(cells).lower() and "fixture(" not in source
@@ -209,8 +181,7 @@ def test_dual_momentum_notebooks_save_executed_examples(market, monkeypatch):
             assert "signal cutoff 2014-12-31" in output
             assert "earliest trade 2015-01-05" in output
             assert "Account P&L" in output
-    # China compares 02, 03 and the saved 04; GEM compares 02 and 03 (04 saves no outputs).
-    assert len(reports) == (3 if market == "china" else 2)
+    assert len(reports) == 3
     assert all(report == reports[0] for report in reports)
     assert all(table == reconciliations[0] for table in reconciliations[1:])
 

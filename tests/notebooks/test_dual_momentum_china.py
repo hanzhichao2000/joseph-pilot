@@ -69,7 +69,7 @@ def test_late_listing_needs_181_closes(inputs):
     levels = pd.DataFrame(100.0, index=dates, columns=symbols)
     levels.iloc[:182, -1] = float("nan")
     levels.iloc[182:, -1] = range(100, 283)
-    decisions = signals(levels.stack().to_frame("total"), "china", 12, dates, 181, 1)
+    decisions = signals(levels.stack().to_frame("total"), "china", 181, 1)
     assert decisions.loc[dates[361]] == ""
     assert decisions.loc[dates[362]] == symbols[-1]
 

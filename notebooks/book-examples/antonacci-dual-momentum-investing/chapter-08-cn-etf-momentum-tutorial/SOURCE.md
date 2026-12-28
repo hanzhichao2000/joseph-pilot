@@ -8,8 +8,8 @@ Published parameters: The [author's public GEM description](https://www.optimalm
 This fixed teaching example reviews four China equity ETFs every five exchange sessions.
 It ranks 180-session total returns and holds cash when no candidate has a positive return.
 The equal-weight comparator keeps a 120-session eligibility lookback and monthly entry checks. Next-session
-unadjusted closes and proportional trading costs are simulation conventions. The neighboring
-[GEM notebook](../chapter-08-global-equities-momentum/gem.ipynb) describes the published model.
+unadjusted closes and proportional trading costs are simulation conventions. The
+[GEM Classic series](../../../dual-momentum/gem-classic/README.md) explains the Keller implementation.
 
 Run the notebook in an installed Pilot environment with the `ux` extra. This lesson requires
 historical `etf_daily_inputs` from Joseph DAL. Supply either a source configuration
