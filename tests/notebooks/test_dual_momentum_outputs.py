@@ -7,6 +7,7 @@ import re
 from bisect import bisect_left
 from datetime import date, datetime, time
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
+from fractions import Fraction
 from pathlib import Path
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
@@ -639,7 +640,7 @@ def _verify_fill_ledger(name, ledger, orders, fills, stamp):
         # Funded ETF accounting posts signed decimal proceeds before the commission.
         value = float(Decimal(str(fill["fill_quantity"])) * Decimal(str(price)))
         values.setdefault(fill["order_id"], []).append(value)
-        fees.setdefault(fill["trading_date"], []).append(fee)
+        fees.setdefault(fill["trading_date"], []).append(Fraction(str(fee)))
         if fill["side"] == "BUY":
             value = -value
         for kind, amount in (("TRADE_VALUE", value), ("COMMISSION", -fee)):
@@ -666,7 +667,7 @@ def _verify_fill_ledger(name, ledger, orders, fills, stamp):
                 ),
                 f"{name}: order average differs from account fills",
             )
-    return {day: math.fsum(amounts) for day, amounts in fees.items()}
+    return {day: sum(amounts, Fraction()) for day, amounts in fees.items()}
 
 
 def _verify_final_sales(name, tables, sessions, orders, fills):
@@ -936,7 +937,9 @@ def _check_trade_structure(name, tables, history, sessions):
             f"{name}: daily fill count differs",
         )
         require(
-            row.get("fees") == daily_fees.get(row["trading_date"], 0),
+            type(row.get("fees")) in (int, float)
+            and math.isfinite(row["fees"])
+            and Fraction(str(row["fees"])) == daily_fees.get(row["trading_date"], 0),
             f"{name}: daily fees differ from account fills",
         )
 
@@ -1237,30 +1240,6 @@ def _check_course_consistency(
     )
 
 
-def verify(
-    batch, settings, benchmarks, first_review, history, lookback, late_listing, installed, sessions
-):
-    """Require independent evidence before attributing published trades to accounts."""
-    _check_course_consistency(
-        batch,
-        settings,
-        benchmarks,
-        first_review,
-        history,
-        lookback,
-        late_listing,
-        installed,
-        sessions,
-    )
-    # The installed reader resolves input revision receipts and checks result
-    # paths. It exposes no independent binding of output contents to owners.
-    # Hashing the supplied tables here would only attest to the current copy.
-    raise RuntimeError(
-        "independent account origin missing for published trades. "
-        "next_close funding behavior awaits independent verification"
-    )
-
-
 def test_china_batch_verification_stops_on_unpublished_results():
     import pyarrow as pa
 
@@ -1284,7 +1263,7 @@ def test_china_batch_verification_stops_on_unpublished_results():
     _check_course_consistency(warm_init, *args)
     tables["ledger"] = tables["ledger"].slice(0, 1)
     with pytest.raises(RuntimeError, match="Top1: missing or duplicate account ledger"):
-        verify(warm_init, *args)
+        _check_course_consistency(warm_init, *args)
 
     def table(name, key, columns):
         return lambda batch: batch.instances[name].tables.__setitem__(key, pa.table(columns))
@@ -1522,7 +1501,7 @@ def test_china_batch_verification_stops_on_unpublished_results():
         batch = _unified(settings, installed)
         change(batch)
         with pytest.raises(RuntimeError, match=message):
-            verify(batch, *args)
+            _check_course_consistency(batch, *args)
     # A warm-up ending the session before the first review also counts the review close.
     for warmup in (HISTORY[-181:-1], WARMUP[:-1]):
         batch = _unified(settings, installed)
@@ -1550,7 +1529,7 @@ def test_china_batch_review_grid_and_suspension_evidence():
     table = batch.instances["Top1"].tables["decisions"]
     batch.instances["Top1"].tables["decisions"] = table.slice(0, 1)
     with pytest.raises(RuntimeError, match="Top1: missing reviews"):
-        verify(batch, *args)
+        _check_course_consistency(batch, *args)
 
     batch = _unified(settings, installed)
     table = batch.instances["SSE.510050"].tables["decisions"]
@@ -1564,7 +1543,7 @@ def test_china_batch_review_grid_and_suspension_evidence():
         [table, pa.Table.from_pylist([row], schema=table.schema)]
     )
     with pytest.raises(RuntimeError, match="once-only strategy has repeated reviews"):
-        verify(batch, *args)
+        _check_course_consistency(batch, *args)
 
     batch = _unified(settings, installed)
     table = batch.instances["Top1"].tables["decisions"]
@@ -1585,12 +1564,12 @@ def test_china_batch_review_grid_and_suspension_evidence():
     with pytest.raises(
         RuntimeError, match="suspended-basket execution date is not the review close"
     ):
-        verify(batch, *args)
+        _check_course_consistency(batch, *args)
     rows[1]["execution_date"] = rows[1]["trading_date"]
     rows[1]["payload"] = json.dumps({"skipped_suspended": []})
     batch.instances["Top1"].tables["decisions"] = pa.Table.from_pylist(rows)
     with pytest.raises(RuntimeError, match="invalid suspended-basket evidence"):
-        verify(batch, *args)
+        _check_course_consistency(batch, *args)
 
 
 def test_china_batch_uses_only_installed_components():
@@ -1925,7 +1904,27 @@ def _read_historical_result(output):
     return read_results(output)
 
 
-def _verify_real_result(output, config):
+def _read_audited(output, receipt):
+    from joseph_mini import batch_results
+
+    # Account identities come from the tracked course, never from the output.
+    course = yaml.safe_load((CHINA / "batch.yaml").read_text())
+    owners = {
+        rule["id"]: rule["accounts"][0]
+        for rule in course["strategies"]
+        if len(rule["accounts"]) == 1
+    }
+    require(owners == {name: name for name in INSTANCES}, "unexpected course accounts")
+    path = Path(receipt).resolve(strict=True)
+    require(not path.is_relative_to(Path(output).resolve()), "external receipt required")
+    run_id = json.loads(path.read_text())
+    require(isinstance(run_id, str) and run_id.strip(), "invalid ownership receipt")
+    audit = getattr(batch_results, "audit_results", None)
+    require(callable(audit), "installed reader lacks account audit support")
+    return audit(Path(output), run_id=run_id, owners=owners)
+
+
+def _verify_real_result(output, config, *, receipt=None):
     """Run the same case checks on a published Batch output directory."""
     import importlib.metadata
 
@@ -1936,7 +1935,9 @@ def _verify_real_result(output, config):
     installed = {name: importlib.metadata.version(name) for name in PACKAGES}
     _reject_retired(settings, "config")
     try:
-        published = read_results(Path(output))
+        published = (
+            read_results(Path(output)) if receipt is None else _read_audited(output, receipt)
+        )
     except ValueError as exc:
         raise RuntimeError("installed reader rejected run format 2 or its evidence") from exc
     _verify_execution_identity(manifest, run, settings, published)
@@ -1944,7 +1945,7 @@ def _verify_real_result(output, config):
     for instance in published.instances.values():
         _verify_corporate_actions(instance.tables, settings, Path(config).resolve().parent)
     assert date(2015, 4, 15) not in account["fills"]["trading_date"].to_pylist()
-    verify(
+    _check_course_consistency(
         published,
         settings,
         BENCHMARKS,
@@ -1955,6 +1956,8 @@ def _verify_real_result(output, config):
         installed,
         SESSIONS,
     )
+    require(receipt is not None, "independent account origin missing for published trades")
+    raise RuntimeError("next_close funding behavior awaits independent verification")
 
 
 def _action_fixture(tmp_path):
@@ -2467,10 +2470,12 @@ def _formal_fixture(tmp_path, monkeypatch, funding="sell_and_buy"):
 
 
 @pytest.mark.parametrize("funding", ["sell_and_buy", "sell_then_buy"])
-def test_formal_entry_never_accepts_unverified_funding(tmp_path, monkeypatch, capsys, funding):
+def test_formal_entry_rejects_missing_receipt_or_wrong_funding(
+    tmp_path, monkeypatch, capsys, funding
+):
     _, config = _formal_fixture(tmp_path, monkeypatch, funding)
     expected = (
-        "funding behavior awaits" if funding == "sell_and_buy" else "funding policy conflicts"
+        "independent account origin" if funding == "sell_and_buy" else "funding policy conflicts"
     )
     with pytest.raises(RuntimeError, match=expected):
         _verify_real_result(tmp_path, config)
@@ -2947,5 +2952,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Verify published China ETF Batch results")
     parser.add_argument("output", type=Path)
     parser.add_argument("config", type=Path)
+    parser.add_argument("--receipt", type=Path, help="independently retained JSON run receipt")
     arguments = parser.parse_args()
-    _verify_real_result(arguments.output, arguments.config)
+    _verify_real_result(arguments.output, arguments.config, receipt=arguments.receipt)

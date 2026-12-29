@@ -214,30 +214,61 @@ different comparison, edit the strategy or portfolio in YAML and rerun the cells
 Results are read through `joseph_mini.batch_results.read_results`. Before display,
 Mini verifies configured strategy ownership and requires exactly one
 account record per valuation session, as well as complete daily instance tables.
-Run the independent case checks on the original eight-account configuration
-from the repository root. The output directory is available as `run.output`.
+For the independent case checks, use the original eight-account configuration.
+The teaching lock supports inspection only. An audit-capable installation of
+Mini must provide both the run callback and the result audit. In that
+environment, run a fresh batch with the prepared configuration. Keep the
+callback value separately from the published directory. For example, from
+a new private working directory containing the prepared `batch.yaml`:
+
+```python
+import json
+from pathlib import Path
+
+from joseph_mini.batch import run_batch
+from joseph_mini.batch_config import load_config
+
+work = Path.cwd()
+receipts = []
+run_batch(
+    load_config(work / "batch.yaml"),
+    base_dir=work,
+    output=work / "output",
+    ownership_audit=True,
+    ownership_receipt=receipts.append,
+)
+(run_id,) = receipts
+with (work / "receipt.json").open("x") as stream:
+    json.dump(run_id, stream)
+```
+
+Run the following from the repository root in the same environment.
+Never copy the run identifier from the results into a receipt.
 
 ```sh
-python tests/notebooks/test_dual_momentum_outputs.py /path/to/work/output /path/to/work/batch.yaml
+python tests/notebooks/test_dual_momentum_outputs.py /path/to/work/output /path/to/work/batch.yaml --receipt /path/to/work/receipt.json
 ```
 
 The command currently exits with a nonzero status. It requires a traced v3
 manifest and a format 2 run with dates from the configuration. It checks each
 decision fill against its order and next eligible Shanghai close. A later
 fill needs evidence that the order remained active through the delay.
+Daily fees must equal the exact sum of the decimal values of the fill fees.
 
 A window-end sale can reconcile with the holdings and cash ledger while
 its origin remains unknown. The checker rejects the timing exemption
 until Batch independently identifies the order as an engine-initiated
 exit. The order ID prefix, label and submission time cannot establish that.
 
-IDs can repeat across accounts. The checker compares each instance’s paths,
-orders, trades and ledger with the declared account. These checks cannot
-detect a swap of identical records or internally consistent sets of tables.
-The installed reader’s revision receipts cover inputs. Certification also
-requires independent evidence from Batch linking output contents to each
-account, a compatible reader and verification of next-close funding across
-all eight accounts. For historical lesson 04 and 05 runs, use a separate read-only command
+IDs can repeat across accounts. The audit reader checks the independent
+receipt and the course account mapping against the published tables.
+These checks detect accidental substitutions. They cannot authenticate
+a receipt supplied by an untrusted party. Missing receipts or an unsupported
+reader prevent certification. Even with matching accounts, next-close
+funding still needs independent evidence of order priority, reserved cash
+and costs at execution. Closing balances alone cannot establish these facts.
+
+For historical lesson 04 and 05 runs, use a separate read-only command
 with the original prepared configuration and the locked teaching environment.
 
 ```sh
