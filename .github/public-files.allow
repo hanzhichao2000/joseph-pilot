@@ -110,6 +110,7 @@ tests/notebooks/test_commodity_multifactor.py
 tests/notebooks/test_dual_momentum.py
 tests/notebooks/test_dual_momentum_batch_admission.py
 tests/notebooks/test_dual_momentum_china.py
+tests/notebooks/test_dual_momentum_history.py
 tests/notebooks/test_dual_momentum_outputs.py
 tests/notebooks/test_gem_classic.py
 tests/notebooks/test_symbol_identity.py

@@ -221,6 +221,39 @@ from the repository root. The output directory is available as `run.output`.
 python tests/notebooks/test_dual_momentum_outputs.py /path/to/work/output /path/to/work/batch.yaml
 ```
 
+The command currently exits with a nonzero status. It requires a traced v3
+manifest and a format 2 run with dates from the configuration. It checks each
+decision fill against its order and next eligible Shanghai close. A later
+fill needs evidence that the order remained active through the delay.
+
+A window-end sale can reconcile with the holdings and cash ledger while
+its origin remains unknown. The checker rejects the timing exemption
+until Batch independently identifies the order as an engine-initiated
+exit. The order ID prefix, label and submission time cannot establish that.
+
+IDs can repeat across accounts. The checker compares each instance’s paths,
+orders, trades and ledger with the declared account. These checks cannot
+detect a swap of identical records or internally consistent sets of tables.
+The installed reader’s revision receipts cover inputs. Certification also
+requires independent evidence from Batch linking output contents to each
+account, a compatible reader and verification of next-close funding across
+all eight accounts. For historical lesson 04 and 05 runs, use a separate read-only command
+with the original prepared configuration and the locked teaching environment.
+
+```sh
+python tests/notebooks/test_dual_momentum_history.py /path/to/work/output /path/to/work/batch.yaml
+```
+
+This command reads a v2 or v3 trace with integer run format 1. It preserves
+ordinal v2 IDs and named v3 IDs. The composed v3 writer can record a null
+decision timing. The checker keeps it null and verifies the configured
+gateway, effective next-close policy and individual order and fill times.
+A fund with only a cash cancellation must have a matching cancellation
+record and no position. Counts distinguish fills from cancellations.
+The command reports `certified: false`. It cannot establish independent
+account ownership, engine exit origin or funding behavior. The audit command
+above never falls back to this inspection.
+
 Use the same installed environment for the command and the checker. The tests
 exercise missing records, account ownership, warm-up, review scheduling, late
 listing, suspended baskets, decision links, fills and package versions. They do
