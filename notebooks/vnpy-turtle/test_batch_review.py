@@ -109,6 +109,21 @@ class BatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unfilled order"):
             reconcile(data)
 
+    def test_window_end_has_no_placement_price_or_other_session(self):
+        data = deepcopy(self.tables)
+        order = data["orders"][-1]
+        for key, bad in (
+            ("trading_date", date(2020, 1, 1)),
+            ("placed_at", order["submitted_at"]),
+            ("average_fill_price", 999),
+        ):
+            with (
+                self.subTest(key=key),
+                patch.dict(order, {key: bad}),
+                self.assertRaises(ValueError),
+            ):
+                reconcile(data)
+
     def test_one_allocation_per_decision(self):
         data = deepcopy(self.tables)
         data["allocations"].append(deepcopy(data["allocations"][-1]))
@@ -221,12 +236,8 @@ class LowLiquidityTests(unittest.TestCase):
 
     def test_partial_close_blocks_reversal(self):
         tables = self.replay(60)
-        opening = next(o for o in tables["orders"] if o["reason"] == "dependency unfilled")
-        (close,) = [
-            o
-            for o in tables["orders"]
-            if o["decision_id"] == opening["decision_id"] and o["offset"] == "CLOSE"
-        ]
+        close, opening = self.reversal(tables)
+        self.assertEqual(opening["reason"], "dependency unfilled")
         self.assertEqual((close["quantity"], close["filled_quantity"]), (147, 6))
         self.assertEqual((opening["quantity"], opening["filled_quantity"]), (184, 0))
         tables["orders"].reverse()
@@ -249,8 +260,38 @@ class LowLiquidityTests(unittest.TestCase):
             ):
                 reconcile(tables)
 
+    def test_reversal_cannot_merge_open_into_partial_close(self):
+        tables = self.replay(60)
+        close, entry = self.reversal(tables)
+        close["quantity"] += entry["quantity"]
+        tables["orders"].remove(entry)
+        with self.assertRaises(ValueError):
+            reconcile(tables)
+
+    def test_partial_open_requires_a_completed_close(self):
+        tables = self.replay(60, reversal_volume=1480)
+        close, entry = self.reversal(tables)
+        self.assertEqual((close["filled_quantity"], entry["filled_quantity"]), (147, 1))
+        close.update(quantity=148, status="CANCELLED", reason="participation")
+        entry.update(quantity=183)
+        with self.assertRaises(ValueError):
+            reconcile(tables)
+
+    def reversal(self, tables):
+        legs = {
+            order["offset"]: order
+            for order in tables["orders"]
+            if order["trading_date"] == date(2020, 3, 15)
+        }
+        return legs["CLOSE"], legs["OPEN"]
+
     def test_zero_lot_budget(self):
         tables = self.replay(5)
+        close, entry = self.reversal(tables)
+        self.assertEqual(close["reason"], "no fill at the bar")
+        self.assertEqual(entry["reason"], "dependency unfilled")
+        with patch.dict(entry, reason="no fill at the bar"), self.assertRaises(ValueError):
+            reconcile(tables)
         order = next(o for o in tables["orders"] if o["reason"] == "no fill at the bar")
         self.assertEqual((order["quantity"], order["filled_quantity"]), (111, 0))
         with patch.dict(order, reason="dependency unfilled"), self.assertRaises(ValueError):
@@ -262,12 +303,8 @@ class LowLiquidityTests(unittest.TestCase):
 
     def test_complete_close_exhausts_shared_budget(self):
         tables = self.replay(60, reversal_volume=1470)
-        opening = next(o for o in tables["orders"] if o["reason"] == "no fill at the bar")
-        (close,) = [
-            o
-            for o in tables["orders"]
-            if o["decision_id"] == opening["decision_id"] and o["offset"] == "CLOSE"
-        ]
+        close, opening = self.reversal(tables)
+        self.assertEqual(opening["reason"], "no fill at the bar")
         self.assertEqual((close["quantity"], close["filled_quantity"]), (147, 147))
         self.assertEqual((opening["offset"], opening["filled_quantity"]), ("OPEN", 0))
         with patch.dict(opening, reason="dependency unfilled"), self.assertRaises(ValueError):
