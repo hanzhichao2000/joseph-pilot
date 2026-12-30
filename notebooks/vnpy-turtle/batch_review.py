@@ -233,9 +233,50 @@ def reference_check(tables):
     }
 
 
+def check_zero_fill(order, legs, target, capacity):
+    """A reversal must close the old side before the new side can use any volume."""
+    require(
+        order["placed_at"] is None and order["average_fill_price"] is None,
+        "unexpected placement or price on zero fill",
+    )
+    closing = [leg for leg in legs if leg["offset"] in {"CLOSE", "CLOSE_YESTERDAY"}]
+    opening = [leg for leg in legs if leg["offset"] == "OPEN"]
+    require(
+        len(closing) + len(opening) == len(legs) and len(closing) <= 1 and len(opening) <= 1,
+        "invalid daily order legs",
+    )
+    direction = 1 if order["side"] == "BUY" else -1
+    if closing and opening:
+        close, entry = closing[0], opening[0]
+        require(
+            close["side"] == entry["side"]
+            and close["trading_date"] == entry["trading_date"]
+            and target == direction * entry["quantity"],
+            "invalid reversal legs",
+        )
+        if order["offset"] == "OPEN":
+            if close["filled_quantity"] < close["quantity"]:
+                require(order["reason"] == "dependency unfilled", "unfinished reversal close")
+                return
+            capacity -= close["filled_quantity"]
+    elif closing:
+        require(direction * target <= 0, "invalid closing offset")
+    else:
+        require(direction * target >= order["quantity"], "invalid opening offset")
+    require(
+        order["reason"] == "no fill at the bar" and capacity == 0,
+        "zero fill without exhausted capacity",
+    )
+
+
 def check_fills(tables, days, prices, participation):
     total = Counter()
     require(0 < participation <= 1, "invalid participation")
+
+    def capacity(day):
+        volume = prices[str(day)]["volume"] if MODE == "lake_close" else TERMS["volume"]
+        return int(Decimal(str(volume)) * Decimal(str(participation)))
+
     decisions = {r["decision_id"]: r for r in tables["decisions"]}
     orders = {r["order_id"]: r for r in tables["orders"]}
     require(
@@ -254,18 +295,25 @@ def check_fills(tables, days, prices, participation):
     filled = Counter()
     fill_ids = set()
     clock = "T17:00:00" if MODE == "lake_close" else "T15:00:00"
+    require({r["trading_date"] for r in decisions.values()} == set(days), "decision calendar")
     for record in decisions.values():
         require(
             record["timestamp"] == str(record["trading_date"]) + clock,
             "unexpected daily decision time",
         )
+    legs = defaultdict(list)
     for order in orders.values():
+        require(order["decision_id"] in decisions, "orphan order")
         decision = decisions[order["decision_id"]]
+        legs[order["decision_id"]].append(order)
         stamp = str(decision["trading_date"]) + clock
         require(
             order["submitted_at"] == decision["timestamp"] == stamp
             and decision["symbol"] == PRODUCT
-            and order["symbol"] == SYMBOL,
+            and order["symbol"] == SYMBOL
+            and order["side"] in {"BUY", "SELL"}
+            and order["quantity"] > 0
+            and order["quantity"] == int(order["quantity"]),
             "order linkage",
         )
     for f in tables["fills"]:
@@ -309,9 +357,7 @@ def check_fills(tables, days, prices, participation):
         quantity = f["fill_quantity"]
         require(quantity > 0 and quantity == int(quantity), "invalid lot")
         total[day] += quantity
-        volume = prices[str(day)]["volume"] if MODE == "lake_close" else TERMS["volume"]
-        limit = int(Decimal(str(volume)) * Decimal(str(participation)))
-        require(total[day] <= limit, "session participation exceeded")
+        require(total[day] <= capacity(day), "session participation exceeded")
         filled[f["order_id"]] += quantity
     for oid, order in orders.items():
         require(
@@ -321,24 +367,31 @@ def check_fills(tables, days, prices, participation):
         if not filled[oid]:
             require(order["filled_at"] is None, "unfilled order has a fill time")
         if order["status"] == "FILLED":
-            require(filled[oid] == order["quantity"], "incomplete fill")
-        elif order["reason"] == "participation":
-            index = calendar[decisions[order["decision_id"]]["trading_date"]]
             require(
-                order["status"] == "CANCELLED"
-                and 0 <= filled[oid] < order["quantity"]
-                and index + 1 < len(days)
-                and order["trading_date"] == days[index + 1]
-                and order["placed_at"] == str(days[index + 1]) + clock,
-                "invalid capacity cancellation",
+                filled[oid] == order["quantity"] and order["reason"] is None, "invalid fill status"
             )
+            continue
+        key = order["decision_id"]
+        index = calendar[decisions[key]["trading_date"]]
+        require(
+            order["status"] == "CANCELLED" and filled[oid] < order["quantity"],
+            "invalid cancellation",
+        )
+        if index == len(days) - 1:
+            require(
+                order["reason"] == "window end" and not filled[oid], "unexpected unfilled order"
+            )
+            continue
+        day = days[index + 1]
+        require(order["trading_date"] == day, "cancellation outside next session")
+        if not filled[oid]:
+            check_zero_fill(order, legs[key], allocations[key]["admitted_quantity"], capacity(day))
         else:
             require(
-                order["status"] == "CANCELLED"
-                and order["reason"] == "window end"
-                and decisions[order["decision_id"]]["trading_date"] == days[-1]
-                and not filled[oid],
-                "unexpected unfilled order",
+                order["reason"] == "participation"
+                and total[day] == capacity(day)
+                and order["placed_at"] == str(day) + clock,
+                "invalid capacity cancellation",
             )
     require(fill_ids, "no fills to verify")
 
