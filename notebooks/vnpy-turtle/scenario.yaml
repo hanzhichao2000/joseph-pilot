@@ -1,0 +1,10 @@
+# Common teaching terms. Only the synthetic venues use invented liquidity and prices.
+margin: 0.12
+volume: 10000
+open_interest: 30000
+listing: "2019-01-01"
+maturity: "2022-09-16"
+# Independent of all Lake prices. This triangular path is only a test of execution.
+anchor: 4000
+half_cycle: 10
+step: 2
