@@ -67,6 +67,8 @@ notebooks/dual-momentum/gem-classic/batch.yaml
 notebooks/dual-momentum/gem-classic/classic_batch.py
 notebooks/dual-momentum/gem-classic/classic_checks.py
 notebooks/dual-momentum/gem-classic/classic_data.py
+notebooks/dual-momentum/gem-classic/classic_evaluation.py
+notebooks/dual-momentum/gem-classic/classic_lake.py
 notebooks/dual-momentum/gem-classic/study.yaml
 notebooks/dual-momentum/gem_history.py
 notebooks/dual-momentum/metrics.py

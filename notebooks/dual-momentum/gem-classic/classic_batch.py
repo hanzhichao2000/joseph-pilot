@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 import exchange_calendars as xc
 import pandas as pd
 import yaml
-from classic_data import read_panel
+from classic_data import read_panel, require_formal_account
 from joseph_dal import (
     CoverageCell,
     role_from_preflight_manifest,
@@ -88,11 +88,27 @@ def settings(source):
     return cfg, study, symbols, warmup
 
 
-def _history(source, manifest, cfg, study, symbols, warmup):
+def _history(source, manifest, cfg, study, symbols, warmup, account_mode):
     rules = study["research"]
     cal = xc.get_calendar("XNYS", start=rules["calendar_start"], end=rules["calendar_end"])
     sessions = cal.sessions_in_range(warmup, cfg["end"])
-    bars, receipt = read_panel(symbols, sessions, source, manifest)
+    # Historical manifests bind the complete declared demand, even for a shorter run.
+    if source == "example":
+        input_sessions = sessions
+    else:
+        declared = yaml.safe_load((HERE / "batch.yaml").read_text())
+        input_end = max(m["end"] for m in declared["dal"]["providers"]["tiingo"]["mappings"])
+        input_sessions = cal.sessions_in_range(warmup, input_end)
+    bars, receipt = read_panel(symbols, input_sessions, source, manifest)
+    bars = {field: panel.loc[sessions] for field, panel in bars.items()}
+    print("Input preflight:", receipt["pilot_preflight"])
+    print("Selected run sessions:", len(sessions))
+    print(
+        "Execution fee scenario (basis points per side):",
+        cfg["trading_gateway"]["params"]["commission_bp"],
+    )
+    if account_mode == "formal":
+        require_formal_account(receipt)
     if source != "example" and (
         receipt["read_policy"] != "strict_local"
         or receipt["strict_local_zero_host_live"] is not True
@@ -216,9 +232,15 @@ def _rows(cfg, study, bars, cal, info):
     return result
 
 
-def prepare(root, source="example", manifest=None):
+def prepare(root, source="example", manifest=None, account_mode="research", end=None):
+    if account_mode not in {"research", "formal"}:
+        raise ValueError("Expected account_mode research or formal")
     cfg, study, symbols, warmup = settings(source)
-    cal, bars, digest = _history(source, manifest, cfg, study, symbols, warmup)
+    if end is not None:
+        if not pd.Timestamp(cfg["start"]) <= pd.Timestamp(end) <= pd.Timestamp(cfg["end"]):
+            raise ValueError("End must lie within the configured study window")
+        cfg["end"] = pd.Timestamp(end).date()
+    cal, bars, digest = _history(source, manifest, cfg, study, symbols, warmup, account_mode)
     info = _scenario(bars, cal, digest, study["research"])
     scenario = info["scenario_digest"]
     roles = {}

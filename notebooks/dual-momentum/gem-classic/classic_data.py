@@ -1,7 +1,7 @@
 """Read a complete four-fund panel through installed DAL components."""
 
 import json
-from importlib.metadata import entry_points
+from importlib.metadata import entry_points, version
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -88,6 +88,99 @@ def _installed(source, symbols, sessions, directory):
     return spec.provider_id, register_row_provider(spec, registry=default_registry())
 
 
+def validate_rows(rows, symbols, sessions, require_clock=False):
+    """Validate the exact daily grid and report the first malformed key."""
+    expected = {(d.date(), s) for d in sessions for s in symbols}
+    counts = {}
+    for row in rows:
+        key = (pd.Timestamp(row["day"]).date(), row["symbol"])
+        counts[key] = counts.get(key, 0) + 1
+    duplicates = sorted(k for k, count in counts.items() if count > 1)
+    missing = sorted(expected - counts.keys())
+    extra = sorted(counts.keys() - expected)
+    for kind, keys in (("duplicate", duplicates), ("missing", missing), ("unexpected", extra)):
+        if keys:
+            raise ValueError(f"{kind} symbol/session {keys[0]} (count={len(keys)})")
+    for row in sorted(rows, key=lambda r: (r["day"], r["symbol"])):
+        if require_clock:
+            clock = row.get("timestamp") or row.get("known_at")
+            try:
+                parsed = pd.Timestamp(clock) if clock is not None else pd.NaT
+            except (TypeError, ValueError) as error:
+                raise ValueError(f"invalid clock at {(row['day'], row['symbol'])}") from error
+            if pd.isna(parsed) or parsed.tzinfo is None:
+                raise ValueError(f"missing or invalid clock at {(row['day'], row['symbol'])}")
+        for field in FIELDS:
+            value = row.get(field)
+            if (
+                value is None
+                or not np.isfinite(value)
+                or (value < 0 if field == "volume" else value <= 0)
+            ):
+                raise ValueError(f"invalid {field} at {(row['day'], row['symbol'])}")
+        for field in ("open", "close"):
+            if not row["low"] <= row[field] <= row["high"]:
+                raise ValueError(f"{field} outside daily range at {(row['day'], row['symbol'])}")
+    return len(expected)
+
+
+def validate_manifest_demand(document, symbols, sessions):
+    """Reject a mismatched declared demand before DAL replay, with the first key."""
+    demand = document.get("demand")
+    if not isinstance(demand, list):
+        raise TypeError("Manifest is missing its declared demand")
+    counts = {}
+    for item in demand:
+        if item.get("capability_id") != "spot-bar":
+            raise ValueError("Manifest contains a non-spot-bar demand")
+        key = (pd.Timestamp(item["day"]).date(), item["symbol"])
+        counts[key] = counts.get(key, 0) + 1
+    expected = {(d.date(), symbol) for d in sessions for symbol in symbols}
+    for kind, keys in (
+        ("duplicate", sorted(k for k, value in counts.items() if value > 1)),
+        ("missing", sorted(expected - counts.keys())),
+        ("unexpected", sorted(counts.keys() - expected)),
+    ):
+        if keys:
+            raise ValueError(f"manifest {kind} symbol/session {keys[0]} (count={len(keys)})")
+
+
+def account_input_gaps(rows, source):
+    """Report missing observed account inputs; do not turn defaults into facts."""
+    ordered = sorted(rows, key=lambda r: (r["day"], r["symbol"]))
+    gaps = {}
+    if source != "example":
+        for field in ("dividend", "split", "payment"):
+            absent = [
+                r for r in ordered if r.get(field) is None or field in (r.get("missing") or [])
+            ]
+            if absent:
+                gaps[field] = {
+                    "count": len(absent),
+                    "first": [str(absent[0]["day"]), absent[0]["symbol"]],
+                }
+        # The spot reader's tradable flag is a provider default, not an observed status role.
+        if ordered:
+            gaps["security_status"] = {
+                "count": len(ordered),
+                "first": [str(ordered[0]["day"]), ordered[0]["symbol"]],
+            }
+    return gaps
+
+
+def require_formal_account(receipt):
+    """Fail closed until observed security status and corporate actions are bound."""
+    audit = receipt.get("pilot_preflight", {})
+    if audit.get("source") == "example":
+        raise ValueError("Synthetic inputs cannot be used for a formal account")
+    gaps = audit.get("account_role_gaps")
+    if gaps is None:
+        raise ValueError("Account input preflight was not performed")
+    if gaps:
+        field = min(gaps)
+        raise ValueError(f"Unverified account role {field}: {gaps[field]}")
+
+
 def read_panel(symbols, sessions, source="example", manifest_path=None):
     """Replay one authorized revision, or run an isolated synthetic DAL example."""
     if (source == "example") != (manifest_path is None):
@@ -101,6 +194,7 @@ def read_panel(symbols, sessions, source="example", manifest_path=None):
         else:
             name, registration = _installed(source, symbols, sessions, directory)
             document = json.loads(Path(manifest_path).read_text())
+            validate_manifest_demand(document, symbols, sessions)
             options = {"manifest": document, "read_policy": "strict_local"}
             if source == "tiingo":
                 options["provider_settings"] = {name: {"cache": True}}
@@ -121,11 +215,27 @@ def read_panel(symbols, sessions, source="example", manifest_path=None):
             finally:
                 stream.close()
         receipt = result.manifest
+    count = validate_rows(rows, symbols, sessions, require_clock=source != "example")
+    receipt = dict(receipt)
+    receipt["pilot_preflight"] = {
+        "source": source,
+        "versions": {
+            name: version(name)
+            for name in ("joseph-dal", "joseph-api")
+            + (("joseph-dal-ifind",) if source == "ifind" else ())
+        },
+        "rows": count,
+        "sessions": len(sessions),
+        "first": str(sessions[0].date()),
+        "last": str(sessions[-1].date()),
+        "fields": list(FIELDS),
+        "zero_volume": sum(r["volume"] == 0 for r in rows),
+        "rows_without_clock": sum(
+            r.get("timestamp") is None and r.get("known_at") is None for r in rows
+        ),
+        "account_role_gaps": account_input_gaps(rows, source),
+    }
     frame = pd.DataFrame(rows)
-    if len(frame) != len(demand) or set(zip(frame.day, frame.symbol)) != {
-        (c.day, c.symbol) for c in demand
-    }:
-        raise ValueError("Missing, unexpected or duplicate symbol/session")
     frame["day"] = pd.to_datetime(frame.day)
     panel = {
         f: frame.pivot(index="day", columns="symbol", values=f)[symbols].astype(float)
