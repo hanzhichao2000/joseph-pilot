@@ -97,21 +97,18 @@ class LakeComparisonTests(unittest.TestCase):
         plugin.DAL_PROVIDERS = {
             "lake_" + cap.replace("-", "_"): Factory(rows) for cap, rows in fixtures.items()
         }
-        library = types.ModuleType("joseph_dal_lake.library")
-        library._scope_from_json = lambda value: value
+        symbols = {"future-bar": "CFFEX.IF2209", "future-contract-catalog": "CFFEX.IF"}
         fake_pins = [
             (
                 cap,
                 Path("/fixture") / cap,
                 "a" * 64,
-                {"scope": [{"symbol": "CFFEX.IF2209" if cap == "future-bar" else "CFFEX.IF"}]},
+                {"scope": [{"day": day, "capability_id": cap, "symbol": symbols.get(cap)}]},
             )
             for cap in fixtures
         ]
         with (
-            patch.dict(
-                "sys.modules", {"joseph_dal_lake": plugin, "joseph_dal_lake.library": library}
-            ),
+            patch.dict("sys.modules", {"joseph_dal_lake": plugin}),
             patch("lake_compare.pins", return_value=fake_pins),
             self.assertRaisesRegex(ValueError, "dates do not match"),
         ):

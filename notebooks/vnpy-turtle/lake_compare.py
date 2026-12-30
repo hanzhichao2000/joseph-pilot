@@ -10,7 +10,8 @@ import re
 import stat
 import subprocess
 import sys
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from importlib.metadata import version
 from pathlib import Path
 
 from lesson import config, load_input, run, synthetic
@@ -70,22 +71,48 @@ def check_membership(catalog):
             raise ValueError("outside contract lifetime")
 
 
-def read_plugin(path, expected_hash, start, end, symbol, *, execution=False):
+def visible(row, fields):
+    """Check metadata separately at the session close, without backdating it."""
+    cutoff = datetime.fromisoformat(str(row["day"]) + "T15:00:00+08:00")
+    clocks = row.get("field_known_at") or {}
+    stamps = [row.get("known_at"), *(clocks.get(key) for key in fields)]
+    return all(t is not None and t.utcoffset() is not None and t <= cutoff for t in stamps)
+
+
+def read_plugin(path, expected_hash, start, end, symbol, *, execution=False, coverage=False):
+    from joseph_dal import CoverageCell
     from joseph_dal_lake import DAL_PROVIDERS
-    from joseph_dal_lake.library import _scope_from_json
 
     if date.fromisoformat(start) > date.fromisoformat(end):
         raise ValueError("invalid date range")
     series = {"future-bar": [], "future-contract-catalog": [], "trading-calendar": []}
+    counts = dict.fromkeys(CAPABILITIES, 0)
     for cap, root, pin, doc in pins(path, expected_hash):
         catalog_symbol = symbol.rsplit(".", 1)[0] + ".IF"
         wanted = symbol if cap == "future-bar" else catalog_symbol
         scope = [x for x in doc["scope"] if cap == "trading-calendar" or x.get("symbol") == wanted]
         if not scope:
             raise ValueError("pin lacks expected scope")
+        cells = [
+            CoverageCell(
+                x["capability_id"], date.fromisoformat(x["day"]), x.get("symbol"), x.get("interval")
+            )
+            for x in scope
+            if start <= x["day"] <= end
+        ]
+        if not cells:
+            continue
+        if len(set(cells)) != len(cells) or any(
+            c.capability_id != cap
+            or c.interval is not None
+            or (cap == "trading-calendar" and c.symbol is not None)
+            for c in cells
+        ):
+            raise ValueError("invalid snapshot scope")
+        counts[cap] += 1
         spec = DAL_PROVIDERS["lake_" + cap.replace("-", "_")].create(root=str(root), pin=pin)
         with contextlib.redirect_stderr(io.StringIO()):
-            result = spec.fetch(_scope_from_json(scope))
+            result = spec.fetch(frozenset(cells))
         for row in result.rows:
             day = str(row["day"])
             if start <= day <= end and (cap == "trading-calendar" or row.get("symbol") == symbol):
@@ -142,8 +169,7 @@ def read_plugin(path, expected_hash, start, end, symbol, *, execution=False):
         )
         for r in bars
     ]
-    if execution:
-        from datetime import datetime
+    if execution or coverage:
         from math import isfinite
 
         keys = ("open", "high", "low", "close", "volume", "settle", "open_interest", "amount")
@@ -179,6 +205,36 @@ def read_plugin(path, expected_hash, start, end, symbol, *, execution=False):
                 known_at=bar["known_at"].isoformat(),
                 availability={k: bar["field_known_at"][k].isoformat() for k in keys},
             )
+    if coverage:
+        if any(r.get("product") != catalog_symbol for r in bars + catalog):
+            raise ValueError("wrong contract product")
+        return {
+            "pins": counts,
+            "lake": version("joseph-dal-lake"),
+            "lake_dal": version("joseph-dal"),
+            "calendar_days": len(series["trading-calendar"]),
+            "catalog_rows": len(catalog),
+            "bars": len(bars),
+            "symbol": symbol,
+            "bar_clock": "assumed 17:00 Asia/Shanghai",
+            "catalog_unavailable_at_close": sum(
+                not visible(
+                    r,
+                    (
+                        "symbol",
+                        "product",
+                        "listing_date",
+                        "maturity_date",
+                        "multiplier",
+                        "tick_size",
+                    ),
+                )
+                for r in catalog
+            ),
+            "calendar_unavailable_at_close": sum(
+                not visible(r, ("is_trading",)) for r in series["trading-calendar"]
+            ),
+        }, sessions
     return rows, sessions
 
 
@@ -248,15 +304,21 @@ def execute(settings):
     return compare(settings, ref_rows, ref_sessions, lake_rows, lake_sessions, mode)
 
 
-def plugin_input(*, execution=False):
+def plugin_input(*, execution=False, window=None):
     """Read verified research bars through the isolated plugin process."""
+    env = os.environ.copy()
+    option = "--read-execution" if execution else "--read-plugin"
+    if window:
+        env.update(TURTLE_START=window[0], TURTLE_END=window[1])
+        option = "--coverage"
     child = subprocess.run(
         [
             os.environ["TURTLE_LAKE_PYTHON"],
             "-B",
             str(Path(__file__).resolve()),
-            "--read-execution" if execution else "--read-plugin",
+            option,
         ],
+        env=env,
         check=True,
         capture_output=True,
         text=True,
@@ -266,9 +328,11 @@ def plugin_input(*, execution=False):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] not in (["--read-plugin"], ["--read-execution"]) or not stat.S_ISFIFO(
-        os.fstat(1).st_mode
-    ):
+    if sys.argv[1:] not in (
+        ["--read-plugin"],
+        ["--read-execution"],
+        ["--coverage"],
+    ) or not stat.S_ISFIFO(os.fstat(1).st_mode):
         raise SystemExit("expected --read-plugin")
     data = read_plugin(
         os.environ["TURTLE_PIN_MANIFEST"],
@@ -276,6 +340,7 @@ if __name__ == "__main__":
         os.environ["TURTLE_START"],
         os.environ["TURTLE_END"],
         "CFFEX.IF2209",
+        coverage=sys.argv[1] == "--coverage",
         execution=sys.argv[1] == "--read-execution",
     )
     print(json.dumps(data))

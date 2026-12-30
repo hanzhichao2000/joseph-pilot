@@ -7,7 +7,13 @@ from datetime import date, datetime
 from unittest.mock import patch
 
 import turtle_scenario as case
-from batch_review import effective_config, prepare_and_run, reconcile, reference_check
+from batch_review import (
+    effective_config,
+    lake_preflight,
+    prepare_and_run,
+    reconcile,
+    reference_check,
+)
 
 
 @unittest.skipUnless(case.MODE == "synthetic", "run the public checks with synthetic inputs")
@@ -125,3 +131,61 @@ class BatchTests(unittest.TestCase):
         self.assertGreater(reconcile(result, participation=cap)["fills"], 0)
         with self.assertRaisesRegex(ValueError, "participation exceeded"):
             reconcile(result, participation=cap / 2)
+
+
+class PreflightTests(unittest.TestCase):
+    def setUp(self):
+        self.days = [
+            date(2022, 7, i).isoformat() for i in range(1, 30) if date(2022, 7, i).weekday() < 5
+        ]
+        self.summary = {
+            "symbol": case.SYMBOL,
+            "bars": 21,
+            "catalog_rows": 21,
+            "catalog_unavailable_at_close": 1,
+            "calendar_unavailable_at_close": 0,
+        }
+
+    def test_july_coverage_cannot_admit_execution(self):
+        with (
+            patch.dict(os.environ, {"TURTLE_PIN_MANIFEST_SHA256": "a" * 64}),
+            patch("lake_compare.plugin_input", return_value=(self.summary, self.days)) as read,
+            patch("batch_review.invoke") as cli,
+            patch("batch_review.memory_run") as memory,
+        ):
+            result = lake_preflight("july")
+        read.assert_called_once_with(window=("2022-07-01", "2022-07-29"))
+        cli.assert_not_called()
+        memory.assert_not_called()
+        self.assertEqual(result["physical_strategy_demands"], 20)
+        self.assertEqual(result["start"], "2022-07-04")
+        self.assertEqual(result["indicator_warmup"], 60)
+        self.assertEqual(result["strict_execution"], "blocked")
+        self.assertIsNone(result["deferred"])
+        self.assertEqual(result["gateway_post_close_time"], "15:00")
+        self.assertTrue(any("future-bar" in gap for gap in result["gaps"]))
+        self.assertIn("execution-terms", result["gaps"][0])
+        self.assertTrue(any("catalog" in gap for gap in result["gaps"]))
+
+    def test_wrong_contract_or_missing_session(self):
+        for summary, days in [
+            (dict(self.summary, symbol=case.PRODUCT), self.days),
+            (dict(self.summary, symbol="CFFEX.IF2208"), self.days),
+            (self.summary, self.days[:10] + self.days[11:]),
+        ]:
+            with (
+                patch("lake_compare.plugin_input", return_value=(summary, days)),
+                self.assertRaisesRegex(ValueError, "wrong contract or incomplete"),
+            ):
+                lake_preflight("july")
+
+    def test_metadata_needs_both_clocks(self):
+        from lake_compare import visible
+
+        close = datetime.fromisoformat("2022-07-01T15:00:00+08:00")
+        late = close.replace(hour=17)
+        row = {"day": "2022-07-01", "known_at": close, "field_known_at": {"product": close}}
+        self.assertTrue(visible(row, ["product"]))
+        self.assertFalse(visible(row, ["tick_size"]))
+        self.assertFalse(visible(dict(row, known_at=late), ["product"]))
+        self.assertFalse(visible(dict(row, field_known_at={"product": late}), ["product"]))

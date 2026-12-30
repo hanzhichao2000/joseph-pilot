@@ -48,3 +48,45 @@ For `TURTLE_05_MODE=lake_close`, supply the same pinned Lake inputs and trusted 
 The runner displays the effective configuration, including the number and range of daily confirmation times. It uses Mini's in-process `run_batch` twice with no output directory. Uncached daily bars cannot use CLI cache preparation. The verified plugin reads only the specified snapshots. Mini separately admits the calendar, teaching catalog and execution terms in temporary storage. The two runs must agree on each provider, revision ID, content digest and cell count. Inspect `report["receipts"]` privately. These checks cover regenerated teaching terms and do not establish historical terms. This diagnostic checks every fill against both readers, matches decisions to the virtual reference and reconciles all eight account tables across the two runs.
 
 The physical session closes at 15:00. With assumed 17:00 publication, yesterday's pending order can be priced using today's original close and confirmed at 17:00. Today's decision can first trade on the next session. [Source and timing notes](SOURCE.md) describe the evidence limits.
+
+### Fixed-contract Lake preflight
+
+Use the locked Batch interpreter from this directory. Set only the authorized
+`TURTLE_PIN_MANIFEST`, `TURTLE_PIN_MANIFEST_SHA256` and `TURTLE_LAKE_PYTHON`
+described in 03. The commands select their own windows. They need no independent
+adapter and do not change the three 05 modes.
+
+```sh
+python -B batch_review.py --lake-preflight july
+python -B batch_review.py --lake-preflight full
+```
+
+Check the July report before running the second command. Expect exit 2 with
+`input_coverage=complete` and `strict_execution=blocked` for three verified
+input roles. A failed input check stops before this report. Keep reports private.
+Use `python -B -m unittest -v test_batch_review.PreflightTests test_lake_compare`
+without private inputs for offline regression checks.
+
+| Window | Input sessions | Framework warmup | Planned sessions |
+|---|---:|---|---|
+| July | 21 | 2022-07-01 | 2022-07-04 through 2022-07-29 |
+| Full | 158 | 2022-01-24 | 2022-01-25 through 2022-09-16 |
+
+The full check builds one continuous calendar across pins. July checks inputs
+only and cannot warm up the 60-bar indicators. Neither check computes decisions.
+The strategy requests daily bars for `CFFEX.IF2209`. The catalog uses product
+`CFFEX.IF` and must contain that contract on every session. The gateway remains
+`next_close`. The reader verifies each snapshot digest under its declared root,
+checks daily fields at the assumed 17:00 Shanghai time and counts missing or late
+row and field clocks for the calendar and catalog at 15:00 separately.
+Calendar counts include non-trading dates.
+
+The CSV reader accepts exactly those three roles. It cannot verify same-window
+`execution-terms` for this contract, account margin class and both directions
+at the required time. The preflight stops before creating a Batch manifest or
+calling Mini. No framework demand expansion or preparation stages run, so
+`deferred` is unknown. Full admission would also require a compatible installed
+Lake plugin in the Batch environment, matching provider roots and pins, source
+bindings and a verified Batch manifest path and digest. The CSV digest alone
+cannot supply that evidence. A teaching CLI `prepared` result and an in-memory
+`lake_close` simulation each use teaching terms and cannot establish admission.

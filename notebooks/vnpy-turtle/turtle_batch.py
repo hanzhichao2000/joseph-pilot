@@ -158,7 +158,7 @@ else:
     DAL_PROVIDERS["demo-" + DAILY] = provider(DAILY)
 
 
-class DailyTurtle:
+class DailySchedule:
     target_kind = "weights"
     timezone = "Asia/Shanghai"
     products = (PRODUCT,)
@@ -169,6 +169,18 @@ class DailyTurtle:
     clock = DAILY
     decision_timing = "next_close"
 
+    def plan_window(self, sessions, warmup_sessions, expected):
+        if [d.isoformat() for d in sessions] != expected:
+            raise ValueError("calendar mismatch")
+        self.previous = dict(zip(sessions, [warmup_sessions[-1], *sessions[:-1]], strict=True))
+        self.sessions = sessions
+        self.warmup_dates = warmup_sessions
+
+    def demands(self, start, end):
+        return [CoverageCell(DAILY, d, SYMBOL) for d in self.sessions]
+
+
+class DailyTurtle(DailySchedule):
     def __init__(self, primary_instrument, signal_source="synthetic", receipt=None):
         import os
 
@@ -193,14 +205,7 @@ class DailyTurtle:
         )
 
     def plan(self, sessions, warmup_sessions):
-        if [d.isoformat() for d in sessions] != replay_days():
-            raise ValueError("calendar mismatch")
-        self.previous = dict(zip(sessions, [warmup_sessions[-1], *sessions[:-1]], strict=True))
-        self.sessions = sessions
-        self.warmup_dates = warmup_sessions
-
-    def demands(self, start, end):
-        return [CoverageCell(DAILY, d, SYMBOL) for d in self.sessions]
+        self.plan_window(sessions, warmup_sessions, replay_days())
 
     def decide(self, as_of, view):
         (row,) = view.rows(DAILY)

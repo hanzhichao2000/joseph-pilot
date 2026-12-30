@@ -432,3 +432,96 @@ def reconcile(tables, *, participation=None):
         "peak_margin": round(max(r["account_margin"] for r in daily), 2),
         "ending_equity": round(daily[-1]["equity"], 2),
     }
+
+
+def lake_preflight(window):
+    """Check pinned inputs only. Never submit a partial source map to Batch."""
+    from importlib.metadata import version
+    from importlib.util import find_spec
+
+    from joseph_dal import CoverageCell
+    from lake_compare import plugin_input
+    from turtle_batch import DAILY, DailySchedule
+
+    start, end, count = {
+        "july": ("2022-07-01", "2022-07-29", 21),
+        "full": ("2022-01-24", "2022-09-16", 158),
+    }[window]
+    doc = yaml.safe_load(Path("batch.yaml").read_text())
+    strategy = doc["strategies"][0]
+    gateway = doc["trading_gateway"]["params"]
+    plan = DailySchedule()
+    require(
+        strategy["klass"] == "DailyTurtle"
+        and strategy["params"]["primary_instrument"] == SYMBOL
+        and plan.products == (PRODUCT,)
+        and plan.clock == DAILY
+        and plan.warmup_sessions == 1
+        and gateway["bar_class"] == "daily"
+        and gateway["fill_timing"] == plan.decision_timing == "next_close",
+        "expected fixed daily contract and next_close",
+    )
+    coverage, days = plugin_input(window=(start, end))
+    require(
+        coverage["symbol"] == SYMBOL
+        and coverage["bars"] == coverage["catalog_rows"] == len(days) == count
+        and days == sorted(set(days))
+        and days[0] == start
+        and days[-1] == end,
+        "wrong contract or incomplete input window",
+    )
+    warmup, *sessions = map(date.fromisoformat, days)
+    plan.plan_window(sessions, [warmup], days[1:])
+    demands = plan.demands(sessions[0], sessions[-1])
+    require(demands == [CoverageCell(DAILY, d, SYMBOL) for d in sessions], "wrong physical demand")
+    # The accepted CSV has exactly three capabilities. It cannot attest execution terms.
+    gaps = [
+        (
+            f"execution-terms: no verified {SYMBOL} {start}..{end} "
+            f"{doc['accounts'][0]['margin_class']} long/short fees and margins available by decision time"
+        )
+    ]
+    gaps.append("future-bar: assumed 17:00 publication cannot support a strict 15:00 close")
+    if find_spec("joseph_dal_lake") is None:
+        gaps.append("joseph_dal_lake unavailable in Batch interpreter")
+    for role in ("catalog", "calendar"):
+        if coverage[role + "_unavailable_at_close"]:
+            gaps.append(f"{role}: historical visibility by 15:00 unverified")
+    return {
+        "gateway_post_close_time": gateway["post_close_time"],
+        "margin_class": doc["accounts"][0]["margin_class"],
+        "input_coverage": "complete",
+        "manifest_sha256": os.environ["TURTLE_PIN_MANIFEST_SHA256"],
+        "mini": version("joseph-mini"),
+        "dal": version("joseph-dal"),
+        **coverage,
+        "product": PRODUCT,
+        "fill_timing": gateway["fill_timing"],
+        "framework_warmup": days[0],
+        "start": days[1],
+        "end": days[-1],
+        "physical_strategy_demands": len(demands),
+        "indicator_warmup": config()["warmup"],
+        "strict_execution": "blocked",
+        "gaps": gaps,
+        "batch_preparation": "not run",
+        "framework_demands": None,
+        "deferred": None,
+    }
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Fixed-contract Lake input coverage only")
+    parser.add_argument("--lake-preflight", required=True, choices=("july", "full"))
+    args = parser.parse_args()
+    try:
+        report = lake_preflight(args.lake_preflight)
+    except subprocess.CalledProcessError:
+        raise SystemExit(
+            "Lake input check failed. Check pins, scope, session coverage and clocks."
+        ) from None
+    print(json.dumps(report, indent=2, sort_keys=True))
+    if report["strict_execution"] == "blocked":
+        raise SystemExit(2)
