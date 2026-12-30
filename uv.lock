@@ -16,6 +16,9 @@ resolution-markers = [
     "python_full_version < '3.12' and sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 
+[manifest]
+overrides = [{ name = "joseph-dal", git = "https://github.com/hanzhichao2000/joseph-dal.git?rev=v0.4.10" }]
+
 [[package]]
 name = "annotated-types"
 version = "0.8.0"
@@ -931,8 +934,8 @@ dependencies = [
 
 [[package]]
 name = "joseph-dal"
-version = "0.4.9"
-source = { git = "https://github.com/hanzhichao2000/joseph-dal.git?rev=v0.4.9#fa8b0f0fa6223c618438c5510e0c017625165fd9" }
+version = "0.4.10"
+source = { git = "https://github.com/hanzhichao2000/joseph-dal.git?rev=v0.4.10#56d1c33d1999829338e1a5784f45e43d756a4989" }
 dependencies = [
     { name = "joseph-api" },
 ]
@@ -940,7 +943,7 @@ dependencies = [
 [[package]]
 name = "joseph-dal-cnequity"
 version = "0.1.11"
-source = { git = "https://github.com/hanzhichao2000/joseph-dal.git?subdirectory=providers%2Fcnequity&rev=v0.4.9#fa8b0f0fa6223c618438c5510e0c017625165fd9" }
+source = { git = "https://github.com/hanzhichao2000/joseph-dal.git?subdirectory=providers%2Fcnequity&rev=v0.4.10#56d1c33d1999829338e1a5784f45e43d756a4989" }
 dependencies = [
     { name = "joseph-api" },
     { name = "joseph-dal" },
@@ -961,7 +964,7 @@ dependencies = [
 [[package]]
 name = "joseph-dal-tiingo"
 version = "0.1.7"
-source = { git = "https://github.com/hanzhichao2000/joseph-dal.git?subdirectory=providers%2Ftiingo&rev=v0.4.9#fa8b0f0fa6223c618438c5510e0c017625165fd9" }
+source = { git = "https://github.com/hanzhichao2000/joseph-dal.git?subdirectory=providers%2Ftiingo&rev=v0.4.10#56d1c33d1999829338e1a5784f45e43d756a4989" }
 dependencies = [
     { name = "joseph-dal" },
 ]
@@ -990,8 +993,8 @@ dependencies = [
 
 [[package]]
 name = "joseph-mini"
-version = "0.6.10"
-source = { git = "https://github.com/hanzhichao2000/joseph-mini.git?rev=v0.6.10#4202336de172c441380ec81fa20531d3ea730263" }
+version = "0.6.13"
+source = { git = "https://github.com/hanzhichao2000/joseph-mini.git?rev=v0.6.13#32b10b68174ef03118f3b9eb3160790ba99098c2" }
 dependencies = [
     { name = "joseph-api" },
     { name = "joseph-dal" },
@@ -1057,11 +1060,11 @@ requires-dist = [
     { name = "ipykernel", marker = "extra == 'ux'", specifier = ">=6" },
     { name = "joseph-alpha", marker = "extra == 'batch'", git = "https://github.com/hanzhichao2000/joseph-alpha.git?rev=v0.4.1" },
     { name = "joseph-api", git = "https://github.com/hanzhichao2000/joseph-api.git?rev=v0.2.2" },
-    { name = "joseph-dal", git = "https://github.com/hanzhichao2000/joseph-dal.git?rev=v0.4.9" },
-    { name = "joseph-dal-cnequity", marker = "extra == 'batch'", git = "https://github.com/hanzhichao2000/joseph-dal.git?subdirectory=providers%2Fcnequity&rev=v0.4.9" },
+    { name = "joseph-dal", git = "https://github.com/hanzhichao2000/joseph-dal.git?rev=v0.4.10" },
+    { name = "joseph-dal-cnequity", marker = "extra == 'batch'", git = "https://github.com/hanzhichao2000/joseph-dal.git?subdirectory=providers%2Fcnequity&rev=v0.4.10" },
     { name = "joseph-dal-ifind", marker = "extra == 'batch'", git = "https://github.com/hanzhichao2000/joseph-dal-plugin-ifind.git?rev=v0.1.8" },
-    { name = "joseph-dal-tiingo", extras = ["memory"], marker = "extra == 'batch'", git = "https://github.com/hanzhichao2000/joseph-dal.git?subdirectory=providers%2Ftiingo&rev=v0.4.9" },
-    { name = "joseph-mini", marker = "extra == 'batch'", git = "https://github.com/hanzhichao2000/joseph-mini.git?rev=v0.6.10" },
+    { name = "joseph-dal-tiingo", extras = ["memory"], marker = "extra == 'batch'", git = "https://github.com/hanzhichao2000/joseph-dal.git?subdirectory=providers%2Ftiingo&rev=v0.4.10" },
+    { name = "joseph-mini", marker = "extra == 'batch'", git = "https://github.com/hanzhichao2000/joseph-mini.git?rev=v0.6.13" },
     { name = "matplotlib", marker = "extra == 'batch'", specifier = ">=3.8" },
     { name = "matplotlib", marker = "extra == 'ux'", specifier = ">=3.8" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=2.4.1" },

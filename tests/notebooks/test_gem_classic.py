@@ -79,6 +79,11 @@ def test_classic_batch_cash_and_timing(monkeypatch):
         nbformat.v4.new_code_cell("""
 assert audit["reviews"] == 6 and audit["sessions"] == 124
 assert audit["dividend_credits"] == 1 and audit["fills"] > 1
+from decimal import Decimal
+for event in scenario["events"]:
+    assert event["simulated_dividend_decimals"] == 6
+    estimate = Decimal(str(event["inferred_cash_dividend"]))
+    assert Decimal(str(event["cash_dividend"])) == round(estimate, 6)
 assert cfg["trading_gateway"]["params"]["fill_timing"] == "next_open"
 assert "participation" not in cfg["trading_gateway"]["params"]
 assert "funding_policy" not in cfg["accounts"][0]

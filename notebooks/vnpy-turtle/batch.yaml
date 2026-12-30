@@ -1,0 +1,23 @@
+start: "2020-01-01"
+end: "2020-03-20"
+plugins: [turtle_batch]
+dal:
+  cache_dir: cache
+  sources:
+    trading-calendar: [demo-trading-calendar]
+    future-bar: [demo-future-bar]
+    future-contract-catalog: [demo-future-contract-catalog]
+    execution-terms: [demo-execution-terms]
+portfolios:
+  - {id: turtle, klass: ActiveEqualNotional}
+accounts:
+  - {id: funded, initial_capital: 10000000, margin_class: speculative}
+strategies:
+  - id: breakout
+    klass: DailyTurtle
+    portfolio: turtle
+    accounts: [funded]
+    params: {primary_instrument: CFFEX.IF2209}
+trading_gateway:
+  klass: NaiveBarGateway
+  params: {bar_class: daily, fill_timing: next_close, participation: 0.1, post_close_time: "15:00"}

@@ -1,0 +1,11 @@
+{
+  "capital": 10000000,
+  "symbol": "IF2209",
+  "contract": {"size": 300, "tick": 0.2, "variable": 0.00003, "fixed": 0, "slippage": 0.2},
+  "systems": [{"entry": 20, "exit": 10, "profit_check": true}, {"entry": 55, "exit": 20, "profit_check": false}],
+  "atr_window": 20,
+  "warmup": 60,
+  "risk_fraction": 0.01,
+  "product_limit": 4,
+  "direction_limit": 10
+}
