@@ -233,9 +233,65 @@ def reference_check(tables):
     }
 
 
-def check_fills(tables, days, prices, participation):
+def check_order_legs(orders, position, target, day, capacity):
+    """Check a single net target. None means the window ended before the next bar."""
+    delta = target - position
+    closing = min(abs(delta), abs(position)) if delta * position < 0 else 0
+    requested = {"CLOSE": closing, "OPEN": abs(delta) - closing}
+    legs = {}
+    for order in orders:
+        offset = "CLOSE" if order["offset"] == "CLOSE_YESTERDAY" else order["offset"]
+        require(
+            offset not in legs and requested.get(offset) == order["quantity"],
+            "order offset or size",
+        )
+        require(order["side"] == ("BUY" if delta > 0 else "SELL"), "wrong order side")
+        require(order["trading_date"] == day, "wrong order session")
+        legs[offset] = order
+    require(legs.keys() == {k for k, qty in requested.items() if qty}, "missing order leg")
+
+    # Table order is immaterial. The old position has priority over opening a new one.
+    blocked = False
+    for offset in ("CLOSE", "OPEN"):
+        if offset not in legs:
+            continue
+        order = legs[offset]
+        qty = order["quantity"]
+        filled = order["filled_quantity"]
+        if capacity is None:
+            reason = "window end"
+        elif blocked:
+            reason = "dependency unfilled"
+        elif capacity == 0:
+            reason = "no fill at the bar"
+        else:
+            require(filled == min(capacity, qty), "fill inconsistent with remaining capacity")
+            capacity -= filled
+            reason = "participation" if filled < qty else None
+        blocked = offset == "CLOSE" and filled < qty
+        if reason in {"window end", "dependency unfilled", "no fill at the bar"}:
+            require(
+                filled == 0
+                and order["placed_at"] is None
+                and order["filled_at"] is None
+                and order["average_fill_price"] is None,
+                "unexpected execution on unfilled order",
+            )
+        require(
+            order["status"] == ("FILLED" if reason is None else "CANCELLED")
+            and order["reason"] == reason,
+            "order outcome inconsistent with capacity or close dependency",
+        )
+
+
+def check_fills(tables, days, prices, participation, signed):
     total = Counter()
     require(0 < participation <= 1, "invalid participation")
+
+    def capacity(day):
+        volume = prices[str(day)]["volume"] if MODE == "lake_close" else TERMS["volume"]
+        return int(Decimal(str(volume)) * Decimal(str(participation)))
+
     decisions = {r["decision_id"]: r for r in tables["decisions"]}
     orders = {r["order_id"]: r for r in tables["orders"]}
     require(
@@ -254,18 +310,25 @@ def check_fills(tables, days, prices, participation):
     filled = Counter()
     fill_ids = set()
     clock = "T17:00:00" if MODE == "lake_close" else "T15:00:00"
+    require({r["trading_date"] for r in decisions.values()} == set(days), "decision calendar")
     for record in decisions.values():
         require(
             record["timestamp"] == str(record["trading_date"]) + clock,
             "unexpected daily decision time",
         )
+    legs = defaultdict(list)
     for order in orders.values():
+        require(order["decision_id"] in decisions, "orphan order")
         decision = decisions[order["decision_id"]]
+        legs[order["decision_id"]].append(order)
         stamp = str(decision["trading_date"]) + clock
         require(
             order["submitted_at"] == decision["timestamp"] == stamp
             and decision["symbol"] == PRODUCT
-            and order["symbol"] == SYMBOL,
+            and order["symbol"] == SYMBOL
+            and order["side"] in {"BUY", "SELL"}
+            and order["quantity"] > 0
+            and order["quantity"] == int(order["quantity"]),
             "order linkage",
         )
     for f in tables["fills"]:
@@ -309,37 +372,24 @@ def check_fills(tables, days, prices, participation):
         quantity = f["fill_quantity"]
         require(quantity > 0 and quantity == int(quantity), "invalid lot")
         total[day] += quantity
-        volume = prices[str(day)]["volume"] if MODE == "lake_close" else TERMS["volume"]
-        limit = int(Decimal(str(volume)) * Decimal(str(participation)))
-        require(total[day] <= limit, "session participation exceeded")
+        require(total[day] <= capacity(day), "session participation exceeded")
         filled[f["order_id"]] += quantity
     for oid, order in orders.items():
         require(
             filled[oid] == order["filled_quantity"] <= order["quantity"],
             "unreconciled order",
         )
-        if not filled[oid]:
-            require(order["filled_at"] is None, "unfilled order has a fill time")
-        if order["status"] == "FILLED":
-            require(filled[oid] == order["quantity"], "incomplete fill")
-        elif order["reason"] == "participation":
-            index = calendar[decisions[order["decision_id"]]["trading_date"]]
-            require(
-                order["status"] == "CANCELLED"
-                and 0 <= filled[oid] < order["quantity"]
-                and index + 1 < len(days)
-                and order["trading_date"] == days[index + 1]
-                and order["placed_at"] == str(days[index + 1]) + clock,
-                "invalid capacity cancellation",
-            )
-        else:
-            require(
-                order["status"] == "CANCELLED"
-                and order["reason"] == "window end"
-                and decisions[order["decision_id"]]["trading_date"] == days[-1]
-                and not filled[oid],
-                "unexpected unfilled order",
-            )
+    for key, leg in allocations.items():
+        day = leg["trading_date"]
+        index = calendar[day] + 1
+        next_day = days[index] if index < len(days) else None
+        check_order_legs(
+            legs[key],
+            signed[day],
+            leg["admitted_quantity"],
+            next_day or day,
+            capacity(next_day) if next_day else None,
+        )
     require(fill_ids, "no fills to verify")
 
 
@@ -349,7 +399,6 @@ def reconcile(tables, *, participation=None):
     prices = venue()
     if participation is None:
         participation = effective_config()["trading_gateway"]["params"]["participation"]
-    check_fills(tables, days, prices, participation)
     daily = tables["daily"]
     require([r["trading_date"] for r in daily] == days, "daily calendar mismatch")
     fees = Counter()
@@ -362,6 +411,19 @@ def reconcile(tables, *, participation=None):
     flows = Counter()
     contract = settings["contract"]
     size = contract["size"]
+    for pos in tables["positions"]:
+        day = pos["trading_date"]
+        require(day in days and pos["symbol"] == SYMBOL, "unknown position")
+        signed[day] += pos["quantity"] * (1 if pos["direction"] == "LONG" else -1)
+        margins[day] += pos["margin"]
+        expected = (
+            pos["quantity"]
+            * prices[str(day)]["settle" if MODE == "lake_close" else "close"]
+            * size
+            * TERMS["margin"]
+        )
+        require(abs(pos["margin"] - expected) < 0.01, "position margin mismatch")
+    check_fills(tables, days, prices, participation, signed)
     for f in tables["fills"]:
         day = f["trading_date"]
         fees[day] += f["fee"]
@@ -377,18 +439,6 @@ def reconcile(tables, *, participation=None):
             <= 0.005001,
             "fee mismatch",
         )
-    for pos in tables["positions"]:
-        day = pos["trading_date"]
-        require(day in days and pos["symbol"] == SYMBOL, "unknown position")
-        signed[day] += pos["quantity"] * (1 if pos["direction"] == "LONG" else -1)
-        margins[day] += pos["margin"]
-        expected = (
-            pos["quantity"]
-            * prices[str(day)]["settle" if MODE == "lake_close" else "close"]
-            * size
-            * TERMS["margin"]
-        )
-        require(abs(pos["margin"] - expected) < 0.01, "position margin mismatch")
     for entry in tables["ledger"]:
         require(entry["trading_date"] in days, "off-calendar ledger")
         flows[entry["trading_date"]] += entry["amount"]
@@ -397,16 +447,6 @@ def reconcile(tables, *, participation=None):
         and tables["ledger"][0]["amount"] == settings["capital"],
         "initial capital",
     )
-    # The signed position at a decision plus its net orders must reach Mini's
-    # admitted target in this unconstrained demonstration.
-    pending = Counter()
-    for order in tables["orders"]:
-        pending[order["decision_id"]] += order["quantity"] * (1 if order["side"] == "BUY" else -1)
-    for leg in tables["allocations"]:
-        require(
-            signed[leg["trading_date"]] + pending[leg["decision_id"]] == leg["admitted_quantity"],
-            "allocation mismatch",
-        )
     prior_mark = 0.0
     for index, row in enumerate(daily):
         day = days[index]

@@ -109,6 +109,21 @@ class BatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unfilled order"):
             reconcile(data)
 
+    def test_window_end_has_no_placement_price_or_other_session(self):
+        data = deepcopy(self.tables)
+        order = data["orders"][-1]
+        for key, bad in (
+            ("trading_date", date(2020, 1, 1)),
+            ("placed_at", order["submitted_at"]),
+            ("average_fill_price", 999),
+        ):
+            with (
+                self.subTest(key=key),
+                patch.dict(order, {key: bad}),
+                self.assertRaises(ValueError),
+            ):
+                reconcile(data)
+
     def test_one_allocation_per_decision(self):
         data = deepcopy(self.tables)
         data["allocations"].append(deepcopy(data["allocations"][-1]))
@@ -161,6 +176,142 @@ class BatchTests(unittest.TestCase):
         self.assertGreater(reconcile(result, participation=cap)["fills"], 0)
         with self.assertRaisesRegex(ValueError, "participation exceeded"):
             reconcile(result, participation=cap / 2)
+
+
+class LowLiquidityTests(unittest.TestCase):
+    """Run the real daily gateway on invented 17:00 bars, without reading snapshots."""
+
+    def setUp(self):
+        import batch_review
+        import turtle_batch
+
+        for module in (case, batch_review, turtle_batch):
+            self.enterContext(patch.object(module, "MODE", "lake_close"))
+        provider = turtle_batch.LakeDaily
+        self.enterContext(patch.dict(turtle_batch.DAL_PROVIDERS, {provider.provider_id: provider}))
+        self.enterContext(
+            patch.dict(
+                os.environ,
+                TURTLE_PIN_MANIFEST_SHA256="a" * 64,
+                TURTLE_PIN_MANIFEST="fixture",
+                TURTLE_INPUT_ADAPTER="fixture",
+                TURTLE_LAKE_PYTHON="fixture",
+                TURTLE_START="2020-01-01",
+                TURTLE_END="2020-03-20",
+            )
+        )
+        for reader in (case.inputs, case.execution_inputs):
+            reader.cache_clear()
+            self.addCleanup(reader.cache_clear)
+
+    def replay(self, volume, reversal_volume=None):
+        from lesson import config, synthetic
+
+        rows, days = synthetic(config()["symbol"])
+        for i in range(68, len(rows)):
+            price = 168 - 3 * (i - 67)
+            rows[i].update(open=price, high=price + 2, low=price - 1, close=price + 1)
+        bars = deepcopy(rows)
+        fields = ("open", "high", "low", "close", "volume", "settle", "open_interest", "amount")
+        for i, bar in enumerate(bars):
+            stamp = bar["date"] + "T17:00:00+08:00"
+            lots = 10000 if i < 62 else volume
+            if i == 74 and reversal_volume is not None:
+                lots = reversal_volume
+            bar.update(
+                volume=lots,
+                settle=bar["close"] + 0.2,
+                open_interest=30000,
+                amount=bar["close"] * lots * 300,
+                timestamp=stamp,
+                known_at=stamp,
+                availability=dict.fromkeys(fields, stamp),
+            )
+        self.enterContext(patch("lake_compare.plugin_input", return_value=(bars, days)))
+        self.enterContext(patch("batch_review.load_input", return_value=(rows, days, "fixture")))
+        _, tables = prepare_and_run(effective_config())
+        self.assertEqual(reference_check(tables)["matched_decisions"], 79)
+        reconcile(tables)
+        return tables
+
+    def test_partial_close_blocks_reversal(self):
+        tables = self.replay(60)
+        close, opening = self.reversal(tables)
+        self.assertEqual(opening["reason"], "dependency unfilled")
+        self.assertEqual((close["quantity"], close["filled_quantity"]), (147, 6))
+        self.assertEqual((opening["quantity"], opening["filled_quantity"]), (184, 0))
+        tables["orders"].reverse()
+        reconcile(tables)
+        for key, bad in (
+            ("reason", "no fill at the bar"),
+            ("reason", "unknown"),
+            ("offset", "CLOSE"),
+            ("side", "BUY"),
+            ("placed_at", close["placed_at"]),
+            ("filled_at", close["filled_at"]),
+            ("average_fill_price", 148),
+            ("filled_quantity", 1),
+            ("trading_date", date(2020, 3, 16)),
+        ):
+            with (
+                self.subTest(key=key, bad=bad),
+                patch.dict(opening, {key: bad}),
+                self.assertRaises(ValueError),
+            ):
+                reconcile(tables)
+
+    def test_reversal_cannot_merge_open_into_partial_close(self):
+        tables = self.replay(60)
+        close, entry = self.reversal(tables)
+        close["quantity"] += entry["quantity"]
+        tables["orders"].remove(entry)
+        with self.assertRaises(ValueError):
+            reconcile(tables)
+
+    def test_partial_open_requires_a_completed_close(self):
+        tables = self.replay(60, reversal_volume=1480)
+        close, entry = self.reversal(tables)
+        self.assertEqual((close["filled_quantity"], entry["filled_quantity"]), (147, 1))
+        close.update(quantity=148, status="CANCELLED", reason="participation")
+        entry.update(quantity=183)
+        with self.assertRaises(ValueError):
+            reconcile(tables)
+
+    def reversal(self, tables):
+        legs = {
+            order["offset"]: order
+            for order in tables["orders"]
+            if order["trading_date"] == date(2020, 3, 15)
+        }
+        return legs["CLOSE"], legs["OPEN"]
+
+    def test_zero_lot_budget(self):
+        tables = self.replay(5)
+        close, entry = self.reversal(tables)
+        self.assertEqual(close["reason"], "no fill at the bar")
+        self.assertEqual(entry["reason"], "dependency unfilled")
+        with patch.dict(entry, reason="no fill at the bar"), self.assertRaises(ValueError):
+            reconcile(tables)
+        order = next(o for o in tables["orders"] if o["reason"] == "no fill at the bar")
+        self.assertEqual((order["quantity"], order["filled_quantity"]), (111, 0))
+        with patch.dict(order, reason="dependency unfilled"), self.assertRaises(ValueError):
+            reconcile(tables)
+        with patch.dict(order, offset="CLOSE"), self.assertRaisesRegex(ValueError, "offset"):
+            reconcile(tables)
+        with self.assertRaisesRegex(ValueError, "capacity"):
+            reconcile(tables, participation=0.2)
+
+    def test_complete_close_exhausts_shared_budget(self):
+        tables = self.replay(60, reversal_volume=1470)
+        close, opening = self.reversal(tables)
+        self.assertEqual(opening["reason"], "no fill at the bar")
+        self.assertEqual((close["quantity"], close["filled_quantity"]), (147, 147))
+        self.assertEqual((opening["offset"], opening["filled_quantity"]), ("OPEN", 0))
+        with patch.dict(opening, reason="dependency unfilled"), self.assertRaises(ValueError):
+            reconcile(tables)
+        bar = case.venue()[str(opening["trading_date"])]
+        with patch.dict(bar, volume=1480), self.assertRaises(ValueError):
+            reconcile(tables)
 
 
 class PreflightTests(unittest.TestCase):
