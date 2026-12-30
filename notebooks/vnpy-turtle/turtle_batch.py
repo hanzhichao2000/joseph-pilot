@@ -1,5 +1,6 @@
 """An offline scenario for the dual Turtle systems."""
 
+from contextvars import ContextVar
 from datetime import UTC, date, datetime, time
 from types import SimpleNamespace
 
@@ -180,6 +181,10 @@ class DailySchedule:
         return [CoverageCell(DAILY, d, SYMBOL) for d in self.sessions]
 
 
+# Bound only while Mini prepares a verified fixed bundle, never during replay.
+preparation_days = ContextVar("preparation_days", default=None)
+
+
 class DailyTurtle(DailySchedule):
     def __init__(self, primary_instrument, signal_source="synthetic", receipt=None):
         import os
@@ -205,9 +210,17 @@ class DailyTurtle(DailySchedule):
         )
 
     def plan(self, sessions, warmup_sessions):
-        self.plan_window(sessions, warmup_sessions, replay_days())
+        days = preparation_days.get()
+        if days is None:
+            self.plan_window(sessions, warmup_sessions, replay_days())
+            return
+        if list(warmup_sessions) != [days[0]]:
+            raise ValueError("wrong fixed warmup")
+        self.plan_window(sessions, warmup_sessions, [d.isoformat() for d in days[1:]])
 
     def decide(self, as_of, view):
+        if preparation_days.get() is not None:
+            raise ValueError("fixed bundle is preparation only")
         (row,) = view.rows(DAILY)
         day = date.fromisoformat(str(row["day"]))
         bar = Bar(

@@ -434,6 +434,12 @@ def reconcile(tables, *, participation=None):
     }
 
 
+WINDOWS = {
+    "july": ("2022-07-01", "2022-07-29", 21),
+    "full": ("2022-01-24", "2022-09-16", 158),
+}
+
+
 def lake_preflight(window):
     """Check pinned inputs only. Never submit a partial source map to Batch."""
     from importlib.metadata import version
@@ -443,10 +449,7 @@ def lake_preflight(window):
     from lake_compare import plugin_input
     from turtle_batch import DAILY, DailySchedule
 
-    start, end, count = {
-        "july": ("2022-07-01", "2022-07-29", 21),
-        "full": ("2022-01-24", "2022-09-16", 158),
-    }[window]
+    start, end, count = WINDOWS[window]
     doc = yaml.safe_load(Path("batch.yaml").read_text())
     strategy = doc["strategies"][0]
     gateway = doc["trading_gateway"]["params"]

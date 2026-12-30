@@ -90,3 +90,55 @@ Lake plugin in the Batch environment, matching provider roots and pins, source
 bindings and a verified Batch manifest path and digest. The CSV digest alone
 cannot supply that evidence. A teaching CLI `prepared` result and an in-memory
 `lake_close` simulation each use teaching terms and cannot establish admission.
+
+### Optional four-role preparation
+
+Run [strict_preflight.py](strict_preflight.py) only with trusted local snapshots
+and an independently supplied lowercase SHA-256 for each JSON bundle. Use a clean
+shell in the lesson directory with no teaching environment variables set. Use a
+separate copy of the locked Batch environment with Mini 0.6.10, DAL 0.4.9 and
+the file-only Lake 0.1.7 plugin installed together. The standard lock omits Lake.
+A separate reader interpreter for 03 cannot supply this plugin to Mini.
+
+Use DAL's `write_bundle_manifest` format (version 1). Each of the four roles
+must contain exactly `root`, `pin` and `scope`. Relative roots resolve from
+the bundle directory. Each role needs one snapshot covering the selected
+window. Monthly CSV pins cannot be concatenated into a single pin. The scope
+must enumerate exactly these daily cells, including the first input session.
+
+| Role | Scope symbol | Required dates |
+|---|---|---|
+| `trading-calendar` | null | All calendar dates |
+| `future-bar` | `CFFEX.IF2209` | All sessions |
+| `future-contract-catalog` | `CFFEX.IF` | All sessions |
+| `execution-terms` | null | All sessions |
+
+The catalog and terms must each identify one matching IF2209 row per session.
+The check requires row and field visibility and catalog completeness by 15:00
+Shanghai time, including effective fees and long and short speculative margins.
+The 17:00 teaching assumption fails this check. Mini applies its own admission
+rules, including any earlier applicable cutoff.
+
+Use an authorized private temporary directory outside the input roots. Mini
+creates temporary local revisions there during preparation. Keep the bundle,
+snapshots and diagnostics outside Git. Run July first and check its report
+before using the continuous window.
+
+```sh
+python -B strict_preflight.py july --bundle "$JULY_BUNDLE" --sha256 "$JULY_SHA256"
+python -B strict_preflight.py full --bundle "$FULL_BUNDLE" --sha256 "$FULL_SHA256"
+```
+
+The entry point uses the lesson's own Batch template and constructs the four
+Lake source bindings from the verified bundle. It accepts no external Batch YAML.
+Mini selects `strict_local` from the bound manifest. A successful exit requires
+four completed stages, no deferred work, matching admission counts and measured
+zero live activity. Mini plans 20 or 157 strategy sessions and additionally
+admits the warmup bar. It requests catalog and terms for the planned sessions.
+No decisions, orders or account results are produced. Preparation alone cannot
+establish historical execution or the authenticity of supplied timestamps.
+
+Run `python -B -m unittest -v test_strict_preflight` in the combined environment.
+The integration tests generate isolated, invented snapshots and calendars in a
+temporary directory. They skip when Lake is absent. The synthetic positive
+checks provide no evidence about the availability of historical terms.

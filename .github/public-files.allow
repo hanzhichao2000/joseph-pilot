@@ -172,3 +172,5 @@ notebooks/vnpy-turtle/turtle_scenario.py
 notebooks/vnpy-turtle/turtle_batch.py
 notebooks/vnpy-turtle/batch_review.py
 notebooks/vnpy-turtle/test_batch_review.py
+notebooks/vnpy-turtle/strict_preflight.py
+notebooks/vnpy-turtle/test_strict_preflight.py
