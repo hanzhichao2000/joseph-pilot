@@ -47,6 +47,8 @@ For `TURTLE_05_MODE=lake_close`, supply the same pinned Lake inputs and trusted 
 
 The runner displays the effective configuration, including the number and range of daily confirmation times. It uses Mini's in-process `run_batch` twice with no output directory. Uncached daily bars cannot use CLI cache preparation. The verified plugin reads only the specified snapshots. Mini separately admits the calendar, teaching catalog and execution terms in temporary storage. The two runs must agree on each provider, revision ID, content digest and cell count. Inspect `report["receipts"]` privately. These checks cover regenerated teaching terms and do not establish historical terms. This diagnostic checks every fill against both readers, matches decisions to the virtual reference and reconciles all eight account tables across the two runs.
 
+In all three modes, each decision has one allocation. The audit checks opening and closing quantities against the prior and ending positions. An unfilled cancellation cannot have a fill time. As an independent check on the ledger, daily equity changes must equal the prior position's move from the previous settlement to the execution close, plus the ending position's move from that close to settlement, scaled by the contract multiplier and reduced by fees.
+
 The physical session closes at 15:00. With assumed 17:00 publication, yesterday's pending order can be priced using today's original close and confirmed at 17:00. Today's decision can first trade on the next session. [Source and timing notes](SOURCE.md) describe the evidence limits.
 
 ### Fixed-contract Lake preflight

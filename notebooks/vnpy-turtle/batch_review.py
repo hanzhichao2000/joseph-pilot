@@ -239,11 +239,17 @@ def check_fills(tables, days, prices, participation):
     decisions = {r["decision_id"]: r for r in tables["decisions"]}
     orders = {r["order_id"]: r for r in tables["orders"]}
     require(
-        len(decisions) == len(days) and len(orders) == len(tables["orders"]),
+        len(decisions) == len(tables["decisions"]) == len(days)
+        and len(orders) == len(tables["orders"]),
         "duplicate id",
     )
     allocations = {r["decision_id"]: r for r in tables["allocations"]}
-    require(allocations.keys() == decisions.keys(), "missing allocation")
+    require(
+        len(allocations) == len(tables["allocations"]) and allocations.keys() == decisions.keys(),
+        "missing or duplicate allocation",
+    )
+    for key, leg in allocations.items():
+        require(leg["trading_date"] == decisions[key]["trading_date"], "allocation date")
     calendar = {day: i for i, day in enumerate(days)}
     filled = Counter()
     fill_ids = set()
@@ -312,6 +318,8 @@ def check_fills(tables, days, prices, participation):
             filled[oid] == order["filled_quantity"] <= order["quantity"],
             "unreconciled order",
         )
+        if not filled[oid]:
+            require(order["filled_at"] is None, "unfilled order has a fill time")
         if order["status"] == "FILLED":
             require(filled[oid] == order["quantity"], "incomplete fill")
         elif order["reason"] == "participation":
@@ -349,6 +357,8 @@ def reconcile(tables, *, participation=None):
     margins = Counter()
     signed = Counter()
     changes = Counter()
+    closed = Counter()
+    opened = Counter()
     flows = Counter()
     contract = settings["contract"]
     size = contract["size"]
@@ -356,7 +366,12 @@ def reconcile(tables, *, participation=None):
         day = f["trading_date"]
         fees[day] += f["fee"]
         fills[day] += 1
-        changes[day] += f["fill_quantity"] * (1 if f["side"] == "BUY" else -1)
+        require(f["side"] in {"BUY", "SELL"}, "invalid fill side")
+        require(f["offset"] in {"OPEN", "CLOSE", "CLOSE_YESTERDAY"}, "invalid daily offset")
+        quantity = f["fill_quantity"] * (1 if f["side"] == "BUY" else -1)
+        changes[day] += quantity
+        lots = opened if f["offset"] == "OPEN" else closed
+        lots[day, f["side"]] += abs(quantity)
         require(
             abs(f["fee"] - f["fill_quantity"] * f["fill_price"] * size * contract["variable"])
             <= 0.005001,
@@ -409,10 +424,21 @@ def reconcile(tables, *, participation=None):
         held = signed[day]
         old = signed[prior]
         carried = (1 if held > 0 else -1) * min(abs(old), abs(held)) if old * held > 0 else 0
+        # A reversal closes the old side before opening the new one.
+        for side, direction in (("BUY", 1), ("SELL", -1)):
+            require(
+                closed[day, side] == max(0, direction * (carried - old))
+                and opened[day, side] == max(0, direction * (held - carried)),
+                "fill offset inconsistent with position",
+            )
         expected_mark = size * (
             carried * (mark - prior_mark) + (held - carried) * (mark - price["close"])
         )
         require(abs(row["settlement_pnl"] - expected_mark) < 0.01, "daily settlement mismatch")
+        # Independently include realized P&L on closed lots. All fills use one close.
+        gross = size * (old * (price["close"] - prior_mark) + held * (mark - price["close"]))
+        opening = daily[index - 1]["equity"] if index else settings["capital"]
+        require(abs(row["equity"] - opening - gross + fees[day]) < 0.01, "equity change mismatch")
         prior_mark = mark
         previous = daily[index - 1]["equity"] if index else 0
         require(abs(row["equity"] - previous - flows[day]) < 0.01, "ledger mismatch")

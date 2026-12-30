@@ -85,6 +85,36 @@ class BatchTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     reconcile(data)
 
+    def test_ledger_and_equity_cannot_drift_together(self):
+        data = deepcopy(self.tables)
+        entry = data["ledger"][-1]
+        self.assertEqual(entry["entry_type"], "SETTLEMENT")
+        entry["amount"] += 1000
+        entry["balance_after"] += 1000
+        data["daily"][-1]["equity"] += 1000
+        with self.assertRaisesRegex(ValueError, "equity change"):
+            reconcile(data)
+
+    def test_fill_and_order_cannot_close_a_flat_position(self):
+        data = deepcopy(self.tables)
+        fill = data["fills"][0]
+        order = next(o for o in data["orders"] if o["order_id"] == fill["order_id"])
+        order["offset"] = fill["offset"] = "CLOSE"
+        with self.assertRaisesRegex(ValueError, "offset"):
+            reconcile(data)
+
+    def test_no_fill_time_on_unfilled_cancellation(self):
+        data = deepcopy(self.tables)
+        data["orders"][-1]["filled_at"] = data["fills"][-1]["filled_at"]
+        with self.assertRaisesRegex(ValueError, "unfilled order"):
+            reconcile(data)
+
+    def test_one_allocation_per_decision(self):
+        data = deepcopy(self.tables)
+        data["allocations"].append(deepcopy(data["allocations"][-1]))
+        with self.assertRaisesRegex(ValueError, "allocation"):
+            reconcile(data)
+
     def test_timing_and_future_perturbation(self):
         rows, days = case.inputs()
         previous = date.fromisoformat(days[0])
