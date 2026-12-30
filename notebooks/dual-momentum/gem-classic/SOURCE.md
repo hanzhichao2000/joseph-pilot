@@ -39,6 +39,13 @@ inferring cash distributions. Flag ambiguous differences and isolate
 share conversions. The BIL conversion affects the hurdle history even
 though the portfolio never trades BIL.
 
+For the funded simulation, keep the original price-derived estimate in
+`inferred_cash_dividend`. Round the simulated per-share payment to six
+decimal places in USD (ties to even) before multiplying by whole shares.
+This example assumption keeps floating-point noise out of the cash ledger.
+The detection threshold applies to the original estimate. The scenario
+digest covers both amounts and the chosen precision.
+
 Keep event evidence separate from payment assumptions. In the absence of
 a verified payment date, assume payment five exchange sessions after the
 ex-date for all four ETFs, including SPY. Make cash available at the next

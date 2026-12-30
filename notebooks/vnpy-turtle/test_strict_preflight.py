@@ -115,16 +115,22 @@ class BundleTests(unittest.TestCase):
         with (
             patch(
                 "strict_preflight.version",
-                side_effect=["0.6.10", "0.4.9", PackageNotFoundError("joseph-dal-lake")],
+                side_effect=["0.6.13", "0.4.10", PackageNotFoundError("joseph-dal-lake")],
             ),
             self.assertRaises(ImportError),
         ):
             local_factories()
-        with (
-            patch("strict_preflight.version", return_value="0.6.8"),
-            self.assertRaisesRegex(ValueError, "unsupported joseph-mini"),
+        for versions, package in (
+            (["0.6.10"], "joseph-mini"),
+            (["0.6.13", "0.4.9"], "joseph-dal"),
+            (["0.6.13", "0.4.10", "0.1.7"], "joseph-dal-lake"),
         ):
-            local_factories()
+            with (
+                self.subTest(package=package),
+                patch("strict_preflight.version", side_effect=versions),
+                self.assertRaisesRegex(ValueError, f"unsupported {package} version$"),
+            ):
+                local_factories()
 
     def test_reject_report_with_deferred_or_nonlocal_policy(self):
         from strict_preflight import STAGES, summarize

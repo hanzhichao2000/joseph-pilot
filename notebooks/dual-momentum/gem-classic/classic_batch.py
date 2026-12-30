@@ -2,6 +2,7 @@
 
 import importlib.util
 from datetime import UTC, date, datetime, time
+from decimal import ROUND_HALF_EVEN, Decimal
 from functools import partial
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -129,6 +130,16 @@ def _scenario(bars, cal, digest, rules):
             )
     derive = partial(actions.derive, rows, input_digest=digest, sessions=sessions)
     events, warnings = derive(tolerance=rules["tolerance"])
+    # Preserve the inference and include the simulation precision in the scenario digest.
+    decimals = rules["simulated_dividend_decimals"]
+    quantum = Decimal(1).scaleb(-decimals)
+    for event in events:
+        inferred = event["cash_dividend"]
+        event["inferred_cash_dividend"] = inferred
+        event["simulated_dividend_decimals"] = decimals
+        event["cash_dividend"] = float(
+            Decimal(str(inferred)).quantize(quantum, rounding=ROUND_HALF_EVEN)
+        )
     plans, info = actions.payment_scenarios(events, sessions)
     info["warnings"] = warnings
     info["sensitivity"] = {t: len(derive(tolerance=t)[0]) for t in rules["sensitivity"]}

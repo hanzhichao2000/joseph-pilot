@@ -5,6 +5,7 @@ research:
   calendar_start: 2006-01-01
   calendar_end: 2026-01-30
   tolerance: 0.00001
+  simulated_dividend_decimals: 6
   sensitivity: [0.0000001, 0.0001]
   conversion: {symbol: NYSE_ARCA.BIL, date: 2017-11-30, ratio: 0.5}
 example:

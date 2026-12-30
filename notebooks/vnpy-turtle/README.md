@@ -43,7 +43,7 @@ The **execution prices, terms and account results are simulated** in both modes.
 
 ### Historical closes with simulated fills
 
-For `TURTLE_05_MODE=lake_close`, supply the same pinned Lake inputs and trusted independent reader as 03. Use a separate **batch** kernel with an installed Mini build supporting `dal.memory_future_bars` and `close_confirmation_cutoffs`, its locked DAL, pandas, PyYAML and ipykernel. The current Pilot lock lacks these options. An older build stops without switching to synthetic execution. Restart the kernel in the notebook directory after changing modes. Disable autosave and keep executed outputs private.
+For `TURTLE_05_MODE=lake_close`, supply the same pinned Lake inputs and trusted independent reader as 03. Use the same locked **batch** kernel for all three modes. Mini 0.6.13 supports `dal.memory_future_bars` and `close_confirmation_cutoffs` with DAL 0.4.10. Only the external Lake reader needs a separate interpreter for this lesson. An older build stops without switching to synthetic execution. Restart the kernel in the notebook directory after changing modes. Disable autosave and keep executed outputs private.
 
 The runner displays the effective configuration, including the number and range of daily confirmation times. It uses Mini's in-process `run_batch` twice with no output directory. Uncached daily bars cannot use CLI cache preparation. The verified plugin reads only the specified snapshots. Mini separately admits the calendar, teaching catalog and execution terms in temporary storage. The two runs must agree on each provider, revision ID, content digest and cell count. Inspect `report["receipts"]` privately. These checks cover regenerated teaching terms and do not establish historical terms. This diagnostic checks every fill against both readers, matches decisions to the virtual reference and reconciles all eight account tables across the two runs.
 
@@ -96,9 +96,22 @@ cannot supply that evidence. A teaching CLI `prepared` result and an in-memory
 Run [strict_preflight.py](strict_preflight.py) only with trusted local snapshots
 and an independently supplied lowercase SHA-256 for each JSON bundle. Use a clean
 shell in the lesson directory with no teaching environment variables set. Use a
-separate copy of the locked Batch environment with Mini 0.6.10, DAL 0.4.9 and
-the file-only Lake 0.1.7 plugin installed together. The standard lock omits Lake.
+separate copy of the locked Batch environment with Mini 0.6.13, DAL 0.4.10 and
+the file-only Lake 0.1.8 plugin installed together. The standard lock omits Lake.
 A separate reader interpreter for 03 cannot supply this plugin to Mini.
+From the repository root, create the check environment and install the
+provider from the same DAL tag. Use the locked sync so the workspace
+override resolves the older provider dependency to DAL 0.4.10.
+Keep the original lesson environment unchanged.
+
+```sh
+CHECK_ENV="$(mktemp -d)"
+UV_PROJECT_ENVIRONMENT="$CHECK_ENV" uv sync --locked --no-editable --extra batch
+uv pip install --python "$CHECK_ENV/bin/python" --no-deps "joseph-dal-lake @ git+https://github.com/hanzhichao2000/joseph-dal.git@v0.4.10#subdirectory=providers/lake"
+uv pip check --python "$CHECK_ENV/bin/python"
+cd notebooks/vnpy-turtle
+source "$CHECK_ENV/bin/activate"
+```
 
 Use DAL's `write_bundle_manifest` format (version 1). Each of the four roles
 must contain exactly `root`, `pin` and `scope`. Relative roots resolve from

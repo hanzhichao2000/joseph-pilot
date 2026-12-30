@@ -41,9 +41,9 @@ def read_roles(ref):
 
 def local_factories():
     for package, expected in (
-        ("joseph-mini", "0.6.10"),
-        ("joseph-dal", "0.4.9"),
-        ("joseph-dal-lake", "0.1.7"),
+        ("joseph-mini", "0.6.13"),
+        ("joseph-dal", "0.4.10"),
+        ("joseph-dal-lake", "0.1.8"),
     ):
         require(version(package) == expected, f"unsupported {package} version")
     from joseph_dal_lake import DAL_PROVIDERS
